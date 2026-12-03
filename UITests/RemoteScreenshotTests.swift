@@ -30,6 +30,20 @@ final class RemoteScreenshotTests: XCTestCase {
         waitFor("remote.button", in: app)
     }
 
+    /// The Home button opens the panel as soon as Home shows, and again after it closes. In 0.1.102 a tap 1.5 s
+    /// after launch marked the panel open with nothing on screen, and later taps did nothing.
+    @MainActor
+    func testHomeButtonOpensThePanelEachTime() throws {
+        let app = launch(matchSystem: false, fixedMode: "light", dark: "rose-pine",
+                         arguments: ["-marquee.fakeSignedIn", "YES", "-marquee.uitest.remote", "YES", "--ui-testing-place-home"])
+        for _ in 0..<2 {
+            tap("remote.button", in: app)
+            waitFor("remote.close", in: app)
+            tap("remote.close", in: app)
+            XCTAssertTrue(element("remote.close", in: app).waitForNonExistence(timeout: 5), "The panel did not close")
+        }
+    }
+
     @MainActor
     func testMiniBarTap() async throws {
         try await remoteAccessFlow(swipe: false)
