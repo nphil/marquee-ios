@@ -11,6 +11,8 @@ struct PlaybackRequest {
     var download: DownloadRecord?
     var mediaIndex = 0
     var fromStart = false
+    /// A rewatch began then: older progress is a past viewing's, so the episode resumes only from progress made since.
+    var resumesAfter: Date?
     /// A movie time to start at instead of the resume point.
     var startAt: TimeInterval?
     var startsPaused = false
@@ -293,6 +295,8 @@ final class PlayerModel: Identifiable {
     @ObservationIgnored private var nextFromStart = false
     @ObservationIgnored private var wantsPlay: Bool
     @ObservationIgnored private var resumesAfterInterruption = false
+    /// An interruption took the audio session; the next play activates it again first.
+    @ObservationIgnored private var audioInterrupted = false
     @ObservationIgnored private var stream: Stream?
     @ObservationIgnored private var streamKey: StreamKey?
     @ObservationIgnored private var origin: TimeInterval?
@@ -644,7 +648,19 @@ final class PlayerModel: Identifiable {
         if phase == .finished {
             replay()
         } else if phase == .playing {
-            if castDevice != nil { session.cast.play() } else { backend.play() }
+            if castDevice != nil {
+                session.cast.play()
+            } else if audioInterrupted {
+                // An interruption deactivates the session, and AVPlayer then plays on without sound: in 0.1.102 the
+                // picture resumed in Picture in Picture after a Bluetooth call took the audio, silent.
+                audioSession.activate { [weak self] active in
+                    guard let self, active, wantsPlay, !closed, phase == .playing, castDevice == nil else { return }
+                    audioInterrupted = false
+                    backend.play()
+                }
+            } else {
+                backend.play()
+            }
         }
     }
 
@@ -1114,7 +1130,10 @@ final class PlayerModel: Identifiable {
             start = 0
         } else {
             let offset = Double(full.viewOffset) / 1000
-            start = offset > 0 && (duration == 0 || offset < duration * 0.95) ? offset : 0
+            // After a crash in 0.1.102 a cached rewatch card restarted an episode 13 minutes in: the fresh item says
+            // whether this rewatch has been in it.
+            let pastViewing = isFirstItem && request.resumesAfter.map { since in !(full.lastViewedAt.map { $0 > since } ?? false) } == true
+            start = !pastViewing && offset > 0 && (duration == 0 || offset < duration * 0.95) ? offset : 0
         }
         isFirstItem = false
         time = start
@@ -3044,11 +3063,6 @@ final class PlayerModel: Identifiable {
 
     // MARK: Offers
 
-    private var finalCredits: PlexMarker? {
-        let credits = item.markers(.credits)
-        return credits.first(where: \.isFinal) ?? credits.last
-    }
-
     private func updateOffers(at movie: TimeInterval) {
         // The lower-quality offer lasts as long as the wait that brought it (`endStall`).
         if case .lowerQuality? = offer { return }
@@ -3057,7 +3071,7 @@ final class PlayerModel: Identifiable {
         if let end = skippedIntroEnd, movie >= end - 1 { skippedIntroEnd = nil }
         if skippedIntroEnd == nil, let intro = item.markers(.intro).first(where: { $0.contains(ms) }), Double(intro.end) / 1000 - movie > 1 {
             next = .skipIntro(end: Double(intro.end) / 1000)
-        } else if !creditsDismissed, let credits = finalCredits, ms >= credits.start, let upcoming = queue?.item(after: item) {
+        } else if !creditsDismissed, let credits = item.endingCredits, ms >= credits.start, let upcoming = queue?.item(after: item) {
             if session.settings.autoplay.atCredits == .playNow {
                 // Binge mode: no card. The flag keeps later ticks from repeating the jump; `go` clears it for the next episode.
                 guard offer == nil, phase == .playing, isPlaying, !isBuffering, !isScrubbing, menusOpen == 0 else { return }
@@ -3352,6 +3366,7 @@ final class PlayerModel: Identifiable {
     private func interrupted(began: Bool, shouldResume: Bool) {
         Diag.event(.audio, "interruption", ["began": began, "resume": shouldResume, "wantsPlay": wantsPlay], .notice)
         if began {
+            audioInterrupted = true
             // The wish to play is kept, not the player's state: a stream still loading, or one AVPlayer
             // paused before the news arrived, plays on all the same.
             let resumes = resumesAfterInterruption || wantsPlay
@@ -4012,8 +4027,8 @@ extension PlayerModel {
             let observed = event.observedBitrate
             if observed.isFinite, observed > 0 { fields.append(("observedKbps", Int(observed / 1000))) }
         }
-        // A still picture over sound that plays on (0.1.102) left no trace: these say whether the layer still shows
-        // this player, on screen, with an enabled video track.
+        // A still picture over sound that plays on (0.1.102, on screen and in Picture in Picture) left no trace: these
+        // say whether the layer still shows this player, on screen, and how many frames a second the video track shows.
         let layer = layerView.playerLayer
         let video = backend.player?.currentItem?.tracks.first { $0.assetTrack?.mediaType == .video }
         fields.append(("picture", [
@@ -4023,6 +4038,7 @@ extension PlayerModel {
             video.map { $0.isEnabled ? "video-on" : "video-off" } ?? "no-video",
             "\(Int(layerView.bounds.width))x\(Int(layerView.bounds.height))",
         ].joined(separator: ",")))
+        if let rate = video?.currentVideoFrameRate, rate.isFinite { fields.append(("shownFps", (rate * 10).rounded() / 10)) }
         Diag.event(.player, "playhead", list: fields, .debug)
     }
 }

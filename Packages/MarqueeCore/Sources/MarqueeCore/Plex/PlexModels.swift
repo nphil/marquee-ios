@@ -307,6 +307,17 @@ public struct PlexMetadata: Sendable, Hashable, Identifiable, Decodable {
         }
         return result.sorted { $0.start < $1.start }
     }
+
+    /// The credits the title ends on, which Up Next appears over: Plex's final credits; else the last credits when
+    /// they come from a chapter, whose span says nothing of what follows, or run to within 10 s of the end. Plex's own
+    /// credits without `final` have more of the title after them: The Apothecary Diaries' season 1 finale has credits
+    /// at 1265-1296 s of 1372 s and an epilogue, which an Up Next countdown skipped (0.1.102).
+    public var endingCredits: PlexMarker? {
+        let credits = markers(.credits)
+        if let final = credits.first(where: \.isFinal) { return final }
+        guard let last = credits.last else { return nil }
+        return last.fromChapter || (duration > 0 && last.end >= duration - 10_000) ? last : nil
+    }
 }
 
 /// `"OnDeck": {"Metadata": {...}}`: one episode, sent as an object rather than a list.

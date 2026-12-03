@@ -133,3 +133,32 @@ struct PlexModelsTests {
         #expect(credits.first?.isFinal == true)
     }
 }
+
+struct EndingCreditsTests {
+    static func episode(markers: [[String: Any]], chapters: [[String: Any]] = []) throws -> PlexMetadata {
+        try decode(PlexMetadata.self, [
+            "ratingKey": "22544", "type": "episode", "duration": 1_372_159, "Marker": markers, "Chapter": chapters,
+        ])
+    }
+
+    @Test func plexCreditsWithTheEpisodeGoingOnAfterThemAreNotItsEnd() throws {
+        let finale = try Self.episode(markers: [["type": "credits", "startTimeOffset": 1_265_500, "endTimeOffset": 1_296_500]])
+        #expect(finale.endingCredits == nil)
+    }
+
+    @Test func finalOrRunningToTheEndOrFromAChapterAreItsEnd() throws {
+        let final = try Self.episode(markers: [
+            ["type": "credits", "startTimeOffset": 1_000_000, "endTimeOffset": 1_050_000],
+            ["type": "credits", "startTimeOffset": 1_265_500, "endTimeOffset": 1_296_500, "final": true],
+        ])
+        #expect(final.endingCredits?.start == 1_265_500)
+        let toTheEnd = try Self.episode(markers: [["type": "credits", "startTimeOffset": 1_300_000, "endTimeOffset": 1_365_000]])
+        #expect(toTheEnd.endingCredits?.start == 1_300_000)
+        let chapter = try Self.episode(markers: [], chapters: [
+            ["tag": "Part B", "startTimeOffset": 600_000, "endTimeOffset": 1_270_000],
+            ["tag": "Ending", "startTimeOffset": 1_270_000, "endTimeOffset": 1_356_000],
+            ["tag": "Preview", "startTimeOffset": 1_356_000, "endTimeOffset": 1_372_159],
+        ])
+        #expect(chapter.endingCredits?.fromChapter == true)
+    }
+}

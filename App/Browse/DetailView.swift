@@ -335,7 +335,7 @@ private struct DetailPage: View {
         VStack(alignment: .leading, spacing: Space.s4) {
             if let target = playTarget {
                 Button {
-                    session.play(target, mediaIndex: mediaIndex(for: target), fromStart: target.rewatchedAt != nil)
+                    session.play(target, mediaIndex: mediaIndex(for: target))
                 } label: {
                     Label(playTitle(target), systemImage: "play.fill")
                         .frame(maxWidth: .infinity)

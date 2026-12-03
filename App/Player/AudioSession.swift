@@ -35,7 +35,7 @@ final class AudioSession {
 
     /// Activation is asynchronous: the blocking `setActive` stalls the main thread while the system
     /// settles audio with other apps, and iOS 27 warns about calling it there.
-    func activate() {
+    func activate(then completion: @escaping @MainActor @Sendable (Bool) -> Void = { _ in }) {
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.playback, mode: .moviePlayback)
@@ -50,6 +50,7 @@ final class AudioSession {
                 "mode": session.mode.rawValue, "outputs": SystemMonitor.outputs(session), "channels": session.outputNumberOfChannels,
                 "maxChannels": session.maximumOutputNumberOfChannels, "rendering": SystemMonitor.word(session.renderingMode),
             ], activated ? .info : .warning)
+            Task { @MainActor in completion(activated) }
         }
     }
 
