@@ -381,7 +381,9 @@ final class AppSession {
     }
 
     func play(item: PlexMetadata, mediaIndex: Int = 0, fromStart: Bool = false) {
-        player.play(PlaybackRequest(item: item, mediaIndex: mediaIndex, fromStart: fromStart), session: self)
+        // A rewatch card starts its episode over, except where this rewatch already got to: the card may be older than that.
+        let request = PlaybackRequest(item: item, mediaIndex: mediaIndex, fromStart: fromStart, resumesAfter: fromStart ? nil : item.rewatchedAt)
+        player.play(request, session: self)
     }
 
     /// The audio and subtitle picks remembered for the item's show (or the movie) on this server and profile.

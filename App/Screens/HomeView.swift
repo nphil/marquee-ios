@@ -318,7 +318,7 @@ private struct ContinueShelf: View {
                     ForEach(Array(hub.items.enumerated()), id: \.element.id) { index, item in
                         let zoomID = "continue/\(item.ratingKey)"
                         Button {
-                            session.play(item, fromStart: item.rewatchedAt != nil)
+                            session.play(item)
                         } label: {
                             ContinueCard(item: item, width: cardWidth, zoomID: zoomID)
                         }

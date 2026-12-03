@@ -564,7 +564,7 @@ final class GlassesNavigator {
         case .show: push(showPage(item))
         case .season: push(seasonPage(item))
         case .collection: push(collectionPage(item))
-        default: play(item, fromStart: item.rewatchedAt != nil)
+        default: play(item)
         }
     }
 
@@ -698,7 +698,7 @@ final class GlassesNavigator {
             })
         } else {
             tiles.append(GlassesTile(id: "play", title: "Play", subtitle: label, art: .symbol("play.fill"), item: item) { [weak self] in
-                self?.play(item, fromStart: item.rewatchedAt != nil)
+                self?.play(item)
             })
         }
         return GlassesRow(id: "actions", title: nil, shape: .card, tiles: tiles)
