@@ -2550,7 +2550,11 @@ final class PlayerModel: Identifiable {
             runSeekPending = true
             defer { runSeekPending = false }
             do {
-                let seek = try await remux.seekReusing(to: target)
+                // The run may have written the target already, but the item seeks only inside what its live playlist
+                // lists, three target durations short of what is written: in 0.1.102 a reused run refused the
+                // auto-skip at 89 s with 58.8 s seekable, twice, and the intro played on. Such a target needs a new run.
+                let listed = itemSeekableEnd.map { end in origin.map { target - $0 <= end - 1 } ?? false } ?? true
+                let seek = listed ? try await remux.seekReusing(to: target) : RemuxSeek(url: try await remux.seek(to: target), itemTime: nil, reused: false)
                 guard serial == seekSerial, case .remux(let current) = stream, current === remux else { return }
                 if seek.reused {
                     // Same run, same item: it only needs to move.
@@ -4008,6 +4012,17 @@ extension PlayerModel {
             let observed = event.observedBitrate
             if observed.isFinite, observed > 0 { fields.append(("observedKbps", Int(observed / 1000))) }
         }
+        // A still picture over sound that plays on (0.1.102) left no trace: these say whether the layer still shows
+        // this player, on screen, with an enabled video track.
+        let layer = layerView.playerLayer
+        let video = backend.player?.currentItem?.tracks.first { $0.assetTrack?.mediaType == .video }
+        fields.append(("picture", [
+            layer.isReadyForDisplay ? "ready" : "unready",
+            layer.player == nil ? "detached" : layer.player === backend.player ? "attached" : "other-player",
+            layerView.window == nil ? "offscreen" : layerView.isHidden || layer.opacity == 0 ? "hidden" : "onscreen",
+            video.map { $0.isEnabled ? "video-on" : "video-off" } ?? "no-video",
+            "\(Int(layerView.bounds.width))x\(Int(layerView.bounds.height))",
+        ].joined(separator: ",")))
         Diag.event(.player, "playhead", list: fields, .debug)
     }
 }

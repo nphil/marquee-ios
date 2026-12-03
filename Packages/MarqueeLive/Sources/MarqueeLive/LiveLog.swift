@@ -12,7 +12,7 @@ enum LiveLog {
     static func line(_ tag: String, _ fields: KeyValuePairs<String, String> = [:]) {
         let text = fields.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
         logger.info("live-\(tag, privacy: .public) \(text, privacy: .public)")
-        if let handler = LiveLogSink.sink.withLock({ $0 }) {
+        if let handler = LiveLogSink.sink.withLock({ $0?.handler }) {
             handler(tag, fields.map { ($0.key, $0.value) })
         }
     }
@@ -27,9 +27,12 @@ enum LiveLog {
 public enum LiveLogSink {
     public typealias Sink = @Sendable (_ tag: String, _ fields: [(String, String)]) -> Void
 
-    static let sink = Mutex<Sink?>(nil)
+    /// Held in a struct: a closure stored directly in a `Mutex` gains two conversion thunks on every read (DiagHub).
+    struct Installed: Sendable { let handler: Sink }
+
+    static let sink = Mutex<Installed?>(nil)
 
     public static func install(_ handler: Sink?) {
-        sink.withLock { $0 = handler }
+        sink.withLock { $0 = handler.map(Installed.init) }
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import MarqueeCore
 
@@ -234,5 +235,22 @@ struct NtfyTests {
         calendar.timeZone = TimeZone(identifier: "UTC")!
         let name = NtfyConfig.reportFilename(device: "Isabel’s iPhone", at: Date(timeIntervalSince1970: 1_800_000_003), calendar: calendar)
         #expect(name == "marquee-isabel-s-iphone-20270115-080003.log")
+    }
+}
+
+struct DiagHubSinkTests {
+    /// 0.1.102 crashed after about an hour of playback: every event made the sink's call chain two frames deeper.
+    @Test func eventsDoNotDeepenTheSinkCallChain() {
+        let depths = Mutex<[Int]>([])
+        DiagHub.install { _, _, name, _ in
+            guard name == "sink.depth" else { return }
+            let depth = Thread.callStackSymbols.count
+            depths.withLock { $0.append(depth) }
+        }
+        defer { DiagHub.install(nil) }
+        for _ in 0..<50 { DiagHub.emit(.app, "sink.depth", level: .warning) }
+        let seen = depths.withLock { $0 }
+        #expect(seen.count == 50)
+        #expect(Set(seen).count == 1, "\(seen.first ?? 0) frames deep at first, \(seen.last ?? 0) at the end")
     }
 }
