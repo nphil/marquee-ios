@@ -18,7 +18,7 @@ struct RemotePanel: View {
         let model = remote.model
         NavigationStack(path: $stage.path) {
             RemoteFace(size: size)
-                .accessibilityAction(.escape) { remote.isPresented = false }
+                .accessibilityAction(.escape) { remote.dismiss() }
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: RemotePage.self) { page in
                     RemotePageView(page: page)

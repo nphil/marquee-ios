@@ -14,7 +14,11 @@ struct FloatingRemote: View {
     @Environment(AppSession.self) private var session
 
     var body: some View {
-        if session.remote.isEnabled { RemoteHost() }
+        // The layer is made for each opening and goes when the panel has shrunk away. One made at launch and
+        // kept drew nothing on its first open on an iPhone18,1 (iOS 27.0.1), whether the panel came in by the
+        // stage's flag, by view state or by the remote's own flag, and left the remote open with no way to
+        // close it; a layer made after launch (the remote switched off and on in Settings) always drew.
+        if session.remote.isEnabled, session.remote.isMounted { RemoteHost() }
     }
 }
 
@@ -49,6 +53,8 @@ private struct RemoteLayer: View {
     @Environment(AppSession.self) private var session
     @Environment(RemoteStage.self) private var stage
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 0 is the button, 1 the open panel. Under Reduce Motion the panel fades in and out where it is instead.
+    @State private var progress: CGFloat = 0
 
     var body: some View {
         let remote = session.remote
@@ -58,28 +64,32 @@ private struct RemoteLayer: View {
             size: size, top: insets.top, leading: insets.left, bottom: insets.bottom, trailing: insets.right,
             keyboardTop: keyboardTop
         )
-        let button = remote.origin.flatMap { $0.isEmpty ? nil : $0 }
         let panel = stage.live == nil ? RemoteStage.openingPanel(remote, in: space) : stage.panel(in: space)
-        ZStack(alignment: .topLeading) {
-            // Drawn from the remote's own flag, and grown by a transition. A flag of this view's, set when the
-            // remote's changed, left the first open after a launch on an iPhone18,1 (iOS 27.0.1) with nothing
-            // drawn, as view state and as the stage's, and with no way to close it.
-            if remote.isPresented {
-                RemotePanel(size: panel.size)
-                    .onAppear { opened(space, panel) }
-                    .onDisappear { closed() }
-                    .transition(RemoteGrow())
+        RemotePanel(size: panel.size)
+            .modifier(RemoteContainer(
+                progress: reduceMotion ? 1 : progress, from: remote.origin ?? Self.point(in: space), to: panel,
+                fromButton: remote.origin != nil
+            ))
+            .opacity(reduceMotion ? progress : 1)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .onChange(of: space, initial: true) { _, space in stage.space = space }
+            // The first frame is the button; the growth starts from it.
+            .onAppear {
+                if stage.live == nil { stage.live = panel }
+                Diag.event(.link, "remote.panel", [
+                    "window": "\(space.window.size)", "panel": "\(panel)", "origin": remote.origin.map { "\($0)" },
+                    "saved": remote.panel?.encoded,
+                ])
+                remote.panelAppeared()
+                animate(to: remote.isPresented ? 1 : 0)
             }
-        }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
-        .environment(\.remoteGrowth, RemoteGrowth(
-            from: button ?? Self.point(in: space), to: panel, fromButton: button != nil, reduceMotion: reduceMotion
-        ))
-        .animation(Motion.spring(reduceMotion: reduceMotion), value: remote.isPresented)
-        .onChange(of: space, initial: true) { _, space in stage.space = space }
-        .onChange(of: stage.path.isEmpty) { _, atFace in
-            if !atFace { stage.editing = false }
-        }
+            .onChange(of: remote.isPresented) { _, presented in
+                stage.editing = false
+                animate(to: presented ? 1 : 0)
+            }
+            .onChange(of: stage.path.isEmpty) { _, atFace in
+                if !atFace { stage.editing = false }
+            }
     }
 
     /// Where a panel with no button to grow from starts: bottom centre of the safe area.
@@ -91,67 +101,26 @@ private struct RemoteLayer: View {
         )
     }
 
-    /// The panel came into the tree: it can be moved and resized from where it opened.
-    private func opened(_ space: RemoteSpace, _ panel: CGRect) {
-        stage.editing = false
-        if stage.live == nil { stage.live = panel }
-        Diag.event(.link, "remote.panel", [
-            "window": "\(space.window.size)", "panel": "\(panel)", "origin": session.remote.origin.map { "\($0)" },
-            "saved": session.remote.panel?.encoded,
-        ])
-    }
-
-    /// The panel left the tree. One asked for again while it shrank keeps what it has.
-    private func closed() {
-        guard !session.remote.isPresented else { return }
-        stage.editing = false
-        stage.live = nil
-        stage.path = []
+    /// Grows or shrinks the panel. One that has shrunk away takes the layer with it, unless it was asked for
+    /// again meanwhile.
+    private func animate(to target: CGFloat) {
+        withAnimation(Motion.spring(reduceMotion: reduceMotion), completionCriteria: .logicallyComplete) {
+            progress = target
+        } completion: {
+            if target == 0 { session.remote.panelGone() }
+        }
     }
 }
 
 // MARK: - The button that becomes the panel
 
-/// What the growth runs between. The layer hands it down the environment, so the transition follows a panel
-/// that is moved, resized or refitted for the keyboard while it is open.
-private struct RemoteGrowth: Equatable, Sendable {
-    var from = CGRect.zero
-    var to = CGRect.zero
-    var fromButton = false
-    var reduceMotion = false
-}
-
-private extension EnvironmentValues {
-    @Entry var remoteGrowth: RemoteGrowth = RemoteGrowth()
-}
-
-/// The button before the panel is in and after it is out, the panel between.
-private struct RemoteGrow: Transition {
-    func body(content: Content, phase: TransitionPhase) -> some View {
-        content.modifier(RemoteGrown(grown: phase.isIdentity))
-    }
-}
-
-private struct RemoteGrown: ViewModifier {
-    let grown: Bool
-
-    @Environment(\.remoteGrowth) private var growth
-
-    func body(content: Content) -> some View {
-        content
-            .modifier(RemoteContainer(
-                progress: grown || growth.reduceMotion ? 1 : 0, from: growth.from, to: growth.to, fromButton: growth.fromButton
-            ))
-            // Under Reduce Motion the panel fades in and out where it is, instead of growing.
-            .opacity(grown || !growth.reduceMotion ? 1 : 0)
-    }
-}
-
-/// One surface that is the button at 0 and the panel at 1, and everything between. Its rectangle and corners
-/// move from the button's to the panel's; the glyph fades out as the panel's face fades in, laid out at its
-/// full size under the surface's clip. Every value is an ordinary modifier parameter, so the animation that
-/// changes `progress` also carries a panel that refits for the keyboard. A custom `Animatable` conformance
-/// would cross into the main actor, which Swift 6 rejects.
+/// One surface that is the button at 0 and the panel at 1, and everything between. At 0 it is the Home button
+/// exactly (its ring, its fill inside the ring's gap and its glyph), so the button can give way to it and take
+/// its place back with nothing to see. Its rectangle and corners move from the button's to the panel's; the
+/// glyph fades out as the panel's face fades in, laid out at its full size under the surface's clip. Every
+/// value is an ordinary modifier parameter, so the animation that changes `progress` also carries a panel that
+/// refits for the keyboard. A custom `Animatable` conformance would cross into the main actor, which Swift 6
+/// rejects.
 private struct RemoteContainer: ViewModifier {
     let progress: CGFloat
     let from: CGRect
@@ -175,11 +144,15 @@ private struct RemoteContainer: ViewModifier {
         let open = min(Radius.sheet, min(to.width, to.height) / 2)
         let shape = RoundedRectangle(cornerRadius: closed + (open - closed) * t, style: .continuous)
         let reveal = min(max((t - Self.handover) / (1 - Self.handover), 0), 1)
+        // The Home button's fill stops short of its ring (TVRemoteButton).
+        let gap = fromButton ? Space.s1 * (1 - t) : 0
         ZStack(alignment: .topLeading) {
             theme.remotePanel
+                .clipShape(shape)
+                .padding(gap)
             Image(systemName: "appletvremote.gen4.fill")
-                // 40% of the disc, the player controls' glyph proportion.
-                .font(.system(size: disc * Size.controlGlyph / Size.control, weight: .semibold))
+                // The Home button's glyph: 40% of its fill, the player controls' glyph proportion.
+                .font(.system(size: (disc - 2 * Space.s1) * Size.controlGlyph / Size.control, weight: .semibold))
                 .foregroundStyle(theme.accentText)
                 .frame(width: disc, height: disc)
                 .opacity(fromButton ? 1 - min(t / Self.handover, 1) : 0)
@@ -193,12 +166,16 @@ private struct RemoteContainer: ViewModifier {
         .clipShape(shape)
         .overlay {
             ZStack {
-                shape.strokeBorder(theme.edgeRaised, lineWidth: 1).opacity(1 - t)
+                if fromButton {
+                    shape.strokeBorder(theme.accent, lineWidth: 2).opacity(1 - t)
+                } else {
+                    shape.strokeBorder(theme.edgeRaised, lineWidth: 1).opacity(1 - t)
+                }
                 shape.strokeBorder(theme.edge, lineWidth: 1).opacity(t)
             }
         }
-        // Light themes' soft rest shadow (DESIGN §6). Dark themes separate by their edge alone.
-        .shadow(color: theme.mode == .light ? theme.ink.opacity(0.08) : .clear, radius: 2, y: 2)
+        // Light themes' soft rest shadow (DESIGN §6), none on the button. Dark themes separate by their edge alone.
+        .shadow(color: theme.mode == .light ? theme.ink.opacity(0.08 * t) : .clear, radius: 2, y: 2)
         .opacity(fromButton ? 1 : min(t / Self.handover, 1))
         .position(x: rect.midX, y: rect.midY)
     }
