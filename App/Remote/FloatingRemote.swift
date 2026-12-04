@@ -116,13 +116,13 @@ private struct RemoteLayer: View {
 
 /// One surface that is the button at 0 and the panel at 1, and everything between. At 0 it is the Home button
 /// exactly (its ring, its fill inside the ring's gap and its glyph), so the button can give way to it and take
-/// its place back with nothing to see. Its rectangle and corners move from the button's to the panel's; the
-/// glyph fades out as the panel's face fades in, laid out at its full size under the surface's clip. Every
-/// value is an ordinary modifier parameter, so the animation that changes `progress` also carries a panel that
-/// refits for the keyboard. A custom `Animatable` conformance would cross into the main actor, which Swift 6
-/// rejects.
-private struct RemoteContainer: ViewModifier {
-    let progress: CGFloat
+/// its place back with nothing to see. It is drawn for every frame of the growth, so it stays a circle, then a
+/// capsule, until it is wide enough for the panel's corners; the glyph is gone before the panel's face, scaled
+/// to the surface's width, begins to appear. Left to interpolate each modifier by itself, the corners ran
+/// straight from the button's radius to the panel's and the face showed in a surface barely larger than the
+/// button, which then snapped to the circle.
+private struct RemoteContainer: ViewModifier, Animatable {
+    var progress: CGFloat
     let from: CGRect
     let to: CGRect
     /// False when no button opened the panel: the surface then fades in as it grows.
@@ -133,6 +133,12 @@ private struct RemoteContainer: ViewModifier {
     /// Where in the growth the glyph is gone and the face begins to appear.
     private static let handover: CGFloat = 0.35
 
+    // Nonisolated as `Animatable` asks; `progress` is a Sendable stored property of a value type.
+    nonisolated var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
     func body(content: Content) -> some View {
         let t = min(max(progress, 0), 1)
         let rect = CGRect(
@@ -140,42 +146,40 @@ private struct RemoteContainer: ViewModifier {
             width: from.width + (to.width - from.width) * t, height: from.height + (to.height - from.height) * t
         )
         let disc = min(from.width, from.height)
-        let closed = disc / 2
-        let open = min(Radius.sheet, min(to.width, to.height) / 2)
-        let shape = RoundedRectangle(cornerRadius: closed + (open - closed) * t, style: .continuous)
+        let shape = RoundedRectangle(
+            cornerRadius: min(min(rect.width, rect.height) / 2, Radius.sheet), style: .continuous
+        )
+        let asButton = fromButton ? 1 - min(t / Self.handover, 1) : 0
         let reveal = min(max((t - Self.handover) / (1 - Self.handover), 0), 1)
-        // The Home button's fill stops short of its ring (TVRemoteButton).
-        let gap = fromButton ? Space.s1 * (1 - t) : 0
         ZStack(alignment: .topLeading) {
-            theme.remotePanel
-                .clipShape(shape)
-                .padding(gap)
             Image(systemName: "appletvremote.gen4.fill")
                 // The Home button's glyph: 40% of its fill, the player controls' glyph proportion.
                 .font(.system(size: (disc - 2 * Space.s1) * Size.controlGlyph / Size.control, weight: .semibold))
                 .foregroundStyle(theme.accentText)
-                .frame(width: disc, height: disc)
-                .opacity(fromButton ? 1 - min(t / Self.handover, 1) : 0)
+                .frame(width: rect.width, height: rect.height)
+                .opacity(asButton)
             content
                 .frame(width: to.width, height: to.height, alignment: .topLeading)
+                .scaleEffect(to.width > 0 ? rect.width / to.width : 1, anchor: .topLeading)
                 .opacity(reveal)
-                .offset(y: (1 - reveal) * Space.s2)
-                .allowsHitTesting(reveal >= 1)
+                .allowsHitTesting(t >= 1)
         }
         .frame(width: rect.width, height: rect.height, alignment: .topLeading)
         .clipShape(shape)
+        .background {
+            // The Home button's fill stops short of its ring (TVRemoteButton). The shadow is the fill's alone,
+            // so the face is not drawn off screen for it on every frame: light themes' soft rest shadow
+            // (DESIGN §6), none on the button. Dark themes separate by their edge alone.
+            shape.inset(by: Space.s1 * asButton)
+                .fill(theme.remotePanel)
+                .shadow(color: theme.mode == .light ? theme.ink.opacity(0.08 * t) : .clear, radius: 2, y: 2)
+        }
         .overlay {
             ZStack {
-                if fromButton {
-                    shape.strokeBorder(theme.accent, lineWidth: 2).opacity(1 - t)
-                } else {
-                    shape.strokeBorder(theme.edgeRaised, lineWidth: 1).opacity(1 - t)
-                }
-                shape.strokeBorder(theme.edge, lineWidth: 1).opacity(t)
+                shape.strokeBorder(theme.accent, lineWidth: 2).opacity(asButton)
+                shape.strokeBorder(theme.edge, lineWidth: 1).opacity(1 - asButton)
             }
         }
-        // Light themes' soft rest shadow (DESIGN §6), none on the button. Dark themes separate by their edge alone.
-        .shadow(color: theme.mode == .light ? theme.ink.opacity(0.08 * t) : .clear, radius: 2, y: 2)
         .opacity(fromButton ? 1 : min(t / Self.handover, 1))
         .position(x: rect.midX, y: rect.midY)
     }
