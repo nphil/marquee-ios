@@ -53,6 +53,8 @@ private struct RemoteLayer: View {
     @State private var progress: CGFloat = 0
     /// Under Reduce Motion the panel fades in and out where it is, instead of growing.
     @State private var fade = 1.0
+    /// Where the panel's face last laid out in the window, for the diagnostic line once it has opened.
+    @State private var drawn: CGRect?
 
     var body: some View {
         let remote = session.remote
@@ -67,6 +69,7 @@ private struct RemoteLayer: View {
         ZStack(alignment: .topLeading) {
             if stage.shown {
                 RemotePanel(size: panel.size)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { drawn = $0 }
                     .modifier(RemoteContainer(progress: progress, from: button ?? Self.point(in: space), to: panel, fromButton: button != nil))
                     .opacity(fade)
             }
@@ -92,6 +95,7 @@ private struct RemoteLayer: View {
 
     private func open(_ space: RemoteSpace) {
         stage.editing = false
+        Diag.event(.link, "remote.open", ["window": "\(space.window.size)", "reopened": stage.live != nil])
         if stage.live == nil {
             stage.path = []
             stage.live = RemoteStage.openingPanel(session.remote, in: space)
@@ -102,8 +106,23 @@ private struct RemoteLayer: View {
             progress = 1
             withAnimation(Motion.spring(reduceMotion: true)) { fade = 1 }
         } else {
-            withAnimation(Motion.spring(reduceMotion: false)) { progress = 1 }
+            withAnimation(Motion.spring(reduceMotion: false), completionCriteria: .logicallyComplete) {
+                progress = 1
+            } completion: {
+                logOpened(space)
+            }
         }
+        if reduceMotion { logOpened(space) }
+    }
+
+    /// 0.1.102 marked the panel open with nothing drawn, on one phone at every launch: this says where it was.
+    private func logOpened(_ space: RemoteSpace) {
+        Diag.event(.link, "remote.panel", [
+            "presented": session.remote.isPresented, "shown": stage.shown, "progress": progress, "fade": fade,
+            "window": "\(space.window.size)", "safe": "\(space.safe)", "panel": "\(stage.panel(in: space))",
+            "drawn": drawn.map { "\($0)" }, "origin": session.remote.origin.map { "\($0)" },
+            "saved": session.remote.panel?.encoded,
+        ], .notice)
     }
 
     private func close() {
