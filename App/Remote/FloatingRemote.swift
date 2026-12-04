@@ -49,16 +49,6 @@ private struct RemoteLayer: View {
     @Environment(AppSession.self) private var session
     @Environment(RemoteStage.self) private var stage
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The panel is in the view tree, from the first frame of opening to the last of closing. View state rather
-    /// than the stage's: on an iPhone18,1 (iOS 27.0.1) the first open after a launch set the stage's flag
-    /// and drew nothing (the growth ended in the same millisecond), leaving the remote open with no way to close it.
-    @State private var shown = false
-    /// 0 is the button, 1 the open panel.
-    @State private var progress: CGFloat = 0
-    /// Under Reduce Motion the panel fades in and out where it is, instead of growing.
-    @State private var fade = 1.0
-    /// Where the panel's face last laid out in the window, for the diagnostic line once it has opened.
-    @State private var drawn: CGRect?
 
     var body: some View {
         let remote = session.remote
@@ -69,25 +59,24 @@ private struct RemoteLayer: View {
             keyboardTop: keyboardTop
         )
         let button = remote.origin.flatMap { $0.isEmpty ? nil : $0 }
-        let panel = shown ? stage.panel(in: space) : RemoteStage.openingPanel(remote, in: space)
+        let panel = stage.live == nil ? RemoteStage.openingPanel(remote, in: space) : stage.panel(in: space)
         ZStack(alignment: .topLeading) {
-            if shown {
+            // Drawn from the remote's own flag, and grown by a transition. A flag of this view's, set when the
+            // remote's changed, left the first open after a launch on an iPhone18,1 (iOS 27.0.1) with nothing
+            // drawn, as view state and as the stage's, and with no way to close it.
+            if remote.isPresented {
                 RemotePanel(size: panel.size)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { drawn = $0 }
-                    .modifier(RemoteContainer(progress: progress, from: button ?? Self.point(in: space), to: panel, fromButton: button != nil))
-                    .opacity(fade)
-                    // The growth below is the whole entrance.
-                    .transition(.identity)
-                    // The panel is in the tree as the button before it grows: one put in already grown has
-                    // nothing to grow from.
-                    .onAppear { grow(space) }
+                    .onAppear { opened(space, panel) }
+                    .onDisappear { closed() }
+                    .transition(RemoteGrow())
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .environment(\.remoteGrowth, RemoteGrowth(
+            from: button ?? Self.point(in: space), to: panel, fromButton: button != nil, reduceMotion: reduceMotion
+        ))
+        .animation(Motion.spring(reduceMotion: reduceMotion), value: remote.isPresented)
         .onChange(of: space, initial: true) { _, space in stage.space = space }
-        .onChange(of: remote.isPresented, initial: true) { _, presented in
-            if presented { open(space) } else { close() }
-        }
         .onChange(of: stage.path.isEmpty) { _, atFace in
             if !atFace { stage.editing = false }
         }
@@ -102,66 +91,61 @@ private struct RemoteLayer: View {
         )
     }
 
-    private func open(_ space: RemoteSpace) {
+    /// The panel came into the tree: it can be moved and resized from where it opened.
+    private func opened(_ space: RemoteSpace, _ panel: CGRect) {
         stage.editing = false
-        if stage.live == nil {
-            stage.path = []
-            stage.live = RemoteStage.openingPanel(session.remote, in: space)
-        }
-        guard !shown else { return grow(space) }
-        progress = reduceMotion ? 1 : 0
-        fade = reduceMotion ? 0 : 1
-        shown = true
-    }
-
-    private func grow(_ space: RemoteSpace) {
-        withAnimation(Motion.spring(reduceMotion: reduceMotion), completionCriteria: .logicallyComplete) {
-            if reduceMotion { fade = 1 } else { progress = 1 }
-        } completion: {
-            logOpened(space)
-        }
-    }
-
-    /// Where the open panel ended up, for a report of one that cannot be seen.
-    private func logOpened(_ space: RemoteSpace) {
+        if stage.live == nil { stage.live = panel }
         Diag.event(.link, "remote.panel", [
-            "presented": session.remote.isPresented, "shown": shown, "progress": progress, "fade": fade,
-            "window": "\(space.window.size)", "safe": "\(space.safe)", "panel": "\(stage.panel(in: space))",
-            "drawn": drawn.map { "\($0)" }, "origin": session.remote.origin.map { "\($0)" },
+            "window": "\(space.window.size)", "panel": "\(panel)", "origin": session.remote.origin.map { "\($0)" },
             "saved": session.remote.panel?.encoded,
-        ], .notice)
+        ])
     }
 
-    private func close() {
-        guard shown else { return }
-        stage.editing = false
-        if reduceMotion {
-            withAnimation(Motion.spring(reduceMotion: true), completionCriteria: .logicallyComplete) {
-                fade = 0
-            } completion: {
-                finishClose()
-            }
-        } else {
-            withAnimation(Motion.spring(reduceMotion: false), completionCriteria: .logicallyComplete) {
-                progress = 0
-            } completion: {
-                finishClose()
-            }
-        }
-    }
-
-    /// The panel is gone from the screen. A panel asked for again while it shrank stays.
-    private func finishClose() {
+    /// The panel left the tree. One asked for again while it shrank keeps what it has.
+    private func closed() {
         guard !session.remote.isPresented else { return }
-        shown = false
+        stage.editing = false
         stage.live = nil
         stage.path = []
-        progress = 0
-        fade = 1
     }
 }
 
 // MARK: - The button that becomes the panel
+
+/// What the growth runs between. The layer hands it down the environment, so the transition follows a panel
+/// that is moved, resized or refitted for the keyboard while it is open.
+private struct RemoteGrowth: Equatable, Sendable {
+    var from = CGRect.zero
+    var to = CGRect.zero
+    var fromButton = false
+    var reduceMotion = false
+}
+
+private extension EnvironmentValues {
+    @Entry var remoteGrowth: RemoteGrowth = RemoteGrowth()
+}
+
+/// The button before the panel is in and after it is out, the panel between.
+private struct RemoteGrow: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content.modifier(RemoteGrown(grown: phase.isIdentity))
+    }
+}
+
+private struct RemoteGrown: ViewModifier {
+    let grown: Bool
+
+    @Environment(\.remoteGrowth) private var growth
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(RemoteContainer(
+                progress: grown || growth.reduceMotion ? 1 : 0, from: growth.from, to: growth.to, fromButton: growth.fromButton
+            ))
+            // Under Reduce Motion the panel fades in and out where it is, instead of growing.
+            .opacity(grown || !growth.reduceMotion ? 1 : 0)
+    }
+}
 
 /// One surface that is the button at 0 and the panel at 1, and everything between. Its rectangle and corners
 /// move from the button's to the panel's; the glyph fades out as the panel's face fades in, laid out at its
