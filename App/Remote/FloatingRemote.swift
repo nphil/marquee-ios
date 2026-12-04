@@ -49,6 +49,10 @@ private struct RemoteLayer: View {
     @Environment(AppSession.self) private var session
     @Environment(RemoteStage.self) private var stage
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The panel is in the view tree, from the first frame of opening to the last of closing. View state rather
+    /// than the stage's: on an iPhone18,1 (iOS 27.0.1) the first open after a launch set the stage's flag
+    /// and drew nothing (the growth ended in the same millisecond), leaving the remote open with no way to close it.
+    @State private var shown = false
     /// 0 is the button, 1 the open panel.
     @State private var progress: CGFloat = 0
     /// Under Reduce Motion the panel fades in and out where it is, instead of growing.
@@ -65,13 +69,18 @@ private struct RemoteLayer: View {
             keyboardTop: keyboardTop
         )
         let button = remote.origin.flatMap { $0.isEmpty ? nil : $0 }
-        let panel = stage.shown ? stage.panel(in: space) : RemoteStage.openingPanel(remote, in: space)
+        let panel = shown ? stage.panel(in: space) : RemoteStage.openingPanel(remote, in: space)
         ZStack(alignment: .topLeading) {
-            if stage.shown {
+            if shown {
                 RemotePanel(size: panel.size)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { drawn = $0 }
                     .modifier(RemoteContainer(progress: progress, from: button ?? Self.point(in: space), to: panel, fromButton: button != nil))
                     .opacity(fade)
+                    // The growth below is the whole entrance.
+                    .transition(.identity)
+                    // The panel is in the tree as the button before it grows: one put in already grown has
+                    // nothing to grow from.
+                    .onAppear { grow(space) }
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -95,30 +104,28 @@ private struct RemoteLayer: View {
 
     private func open(_ space: RemoteSpace) {
         stage.editing = false
-        Diag.event(.link, "remote.open", ["window": "\(space.window.size)", "reopened": stage.live != nil])
         if stage.live == nil {
             stage.path = []
             stage.live = RemoteStage.openingPanel(session.remote, in: space)
         }
-        stage.shown = true
-        if reduceMotion {
-            fade = 0
-            progress = 1
-            withAnimation(Motion.spring(reduceMotion: true)) { fade = 1 }
-        } else {
-            withAnimation(Motion.spring(reduceMotion: false), completionCriteria: .logicallyComplete) {
-                progress = 1
-            } completion: {
-                logOpened(space)
-            }
-        }
-        if reduceMotion { logOpened(space) }
+        guard !shown else { return grow(space) }
+        progress = reduceMotion ? 1 : 0
+        fade = reduceMotion ? 0 : 1
+        shown = true
     }
 
-    /// 0.1.102 marked the panel open with nothing drawn, on one phone at every launch: this says where it was.
+    private func grow(_ space: RemoteSpace) {
+        withAnimation(Motion.spring(reduceMotion: reduceMotion), completionCriteria: .logicallyComplete) {
+            if reduceMotion { fade = 1 } else { progress = 1 }
+        } completion: {
+            logOpened(space)
+        }
+    }
+
+    /// Where the open panel ended up, for a report of one that cannot be seen.
     private func logOpened(_ space: RemoteSpace) {
         Diag.event(.link, "remote.panel", [
-            "presented": session.remote.isPresented, "shown": stage.shown, "progress": progress, "fade": fade,
+            "presented": session.remote.isPresented, "shown": shown, "progress": progress, "fade": fade,
             "window": "\(space.window.size)", "safe": "\(space.safe)", "panel": "\(stage.panel(in: space))",
             "drawn": drawn.map { "\($0)" }, "origin": session.remote.origin.map { "\($0)" },
             "saved": session.remote.panel?.encoded,
@@ -126,7 +133,7 @@ private struct RemoteLayer: View {
     }
 
     private func close() {
-        guard stage.shown else { return }
+        guard shown else { return }
         stage.editing = false
         if reduceMotion {
             withAnimation(Motion.spring(reduceMotion: true), completionCriteria: .logicallyComplete) {
@@ -146,7 +153,7 @@ private struct RemoteLayer: View {
     /// The panel is gone from the screen. A panel asked for again while it shrank stays.
     private func finishClose() {
         guard !session.remote.isPresented else { return }
-        stage.shown = false
+        shown = false
         stage.live = nil
         stage.path = []
         progress = 0
