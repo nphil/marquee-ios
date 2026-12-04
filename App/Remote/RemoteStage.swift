@@ -12,8 +12,6 @@ final class RemoteStage {
     /// The open panel's own rectangle in the window, nil while it is closed. It stays as chosen and is fitted to
     /// the room there is each time it is drawn, so a keyboard that squeezes the panel gives the size back.
     var live: CGRect?
-    /// The panel is in the view tree, from the first frame of opening to the last of closing.
-    var shown = false
     var editing = false
     /// The pages that are open over the panel's face.
     var path: [RemotePage] = []
