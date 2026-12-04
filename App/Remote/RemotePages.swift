@@ -84,7 +84,7 @@ struct RemotePageView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        session.remote.isPresented = false
+                        session.remote.dismiss()
                     } label: {
                         Image(systemName: "xmark")
                     }

@@ -21,8 +21,12 @@ enum RemoteAccess: String, CaseIterable, Identifiable {
 final class TVRemote {
     private(set) var isEnabled: Bool
     private(set) var access: RemoteAccess
-    /// The remote's panel over whatever the app shows.
-    var isPresented = false
+    /// The remote's panel is asked for, over whatever the app shows.
+    private(set) var isPresented = false
+    /// The panel's layer is up, from the moment the panel is asked for until it has shrunk away.
+    private(set) var isMounted = false
+    /// The panel has grown out of the Home button and stands in for it until it has shrunk back into it.
+    private(set) var replacesButton = false
     var opensAfterSettings = false
     /// Where the panel grows from: the Home button's frame in the window, nil when something else opened it.
     private(set) var origin: CGRect?
@@ -56,7 +60,7 @@ final class TVRemote {
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
         storage.remoteEnabled = enabled
-        if !enabled { isPresented = false }
+        if !enabled { unmount() }
         refreshLifecycle()
     }
 
@@ -108,8 +112,30 @@ final class TVRemote {
 
     /// Opens the panel, growing from `button` when the Home button opened it.
     func present(from button: CGRect? = nil) {
-        origin = button
+        origin = button.flatMap { $0.isEmpty ? nil : $0 }
         isPresented = true
+        isMounted = true
+    }
+
+    /// Closes the panel: it shrinks away, and its layer goes when it has.
+    func dismiss() {
+        isPresented = false
+    }
+
+    /// The panel's first frame is drawn, over the Home button when it grows from there.
+    func panelAppeared() {
+        replacesButton = origin != nil
+    }
+
+    /// The panel has shrunk away. One asked for again meanwhile stays.
+    func panelGone() {
+        if !isPresented { unmount() }
+    }
+
+    private func unmount() {
+        isPresented = false
+        isMounted = false
+        replacesButton = false
     }
 
     /// Opens a pairing link. Opening one asks for the remote, so it turns the remote on; the remote then
@@ -126,7 +152,7 @@ final class TVRemote {
     /// phone until it is removed there.
     func eraseAll() {
         model.deactivate()
-        isPresented = false
+        unmount()
         isEnabled = false
         access = .profileButton
         panel = nil
@@ -255,7 +281,7 @@ struct TVRemoteButton: View {
                 .font(.system(size: (Size.barButton - 2 * Space.s1) * Size.controlGlyph / Size.control, weight: .semibold))
                 .foregroundStyle(theme.accentText)
                 .frame(width: Size.barButton - 2 * Space.s1, height: Size.barButton - 2 * Space.s1)
-                .background(theme.sheet, in: Circle())
+                .background(theme.remotePanel, in: Circle())
                 .padding(Space.s1)
                 .overlay(Circle().strokeBorder(theme.accent, lineWidth: 2))
                 .frame(width: Size.barButton, height: Size.barButton)
@@ -263,6 +289,9 @@ struct TVRemoteButton: View {
         }
         .buttonStyle(.plain)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+        // The panel's surface is this button while it grows out of it and shrinks back.
+        .opacity(session.remote.replacesButton ? 0 : 1)
+        .allowsHitTesting(!session.remote.replacesButton)
         .accessibilityLabel("TV Remote")
         .accessibilityHint("Controls the LumaTV.")
         .accessibilityShowsLargeContentViewer {

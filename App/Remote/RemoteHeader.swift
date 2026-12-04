@@ -39,7 +39,7 @@ struct RemoteHeader: View {
                 .accessibilityIdentifier("remote.arrange")
             }
             HeaderButton(symbol: "xmark.circle.fill", label: "Close remote", look: .bare) {
-                session.remote.isPresented = false
+                session.remote.dismiss()
             }
             .accessibilityIdentifier("remote.close")
         }
