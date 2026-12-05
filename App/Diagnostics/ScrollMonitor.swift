@@ -226,7 +226,7 @@ final class ScrollMonitor: NSObject {
     }
 
     /// Frames at or under 10.5 ms (about 120 Hz), 14.5 (80), 20.5 (60 or one missed 120 Hz slot), 30, and over.
-    private static func gaps(_ intervals: [Double]) -> String {
+    static func gaps(_ intervals: [Double]) -> String {
         var buckets = [0, 0, 0, 0, 0]
         for interval in intervals {
             switch interval * 1000 {
