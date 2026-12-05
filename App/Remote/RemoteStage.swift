@@ -13,6 +13,8 @@ final class RemoteStage {
     /// the room there is each time it is drawn, so a keyboard that squeezes the panel gives the size back.
     var live: CGRect?
     var editing = false
+    /// The panel has finished opening.
+    var settled = false
     /// The pages that are open over the panel's face.
     var path: [RemotePage] = []
     /// The keyboard page came up because the TV opened a text field, so it leaves when the field does.
