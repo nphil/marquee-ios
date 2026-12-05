@@ -286,6 +286,8 @@ final class PlayerModel: Identifiable {
     /// Fails a server stream that is not playing `StartRecovery.readyDeadline` after it went to the player.
     @ObservationIgnored private var startDeadline: Task<Void, Never>?
     @ObservationIgnored private var introCancelled = false
+    /// The intro on offer is a chapter the file only calls "Intro" (`PlexMetadata.namedIntro`): a button, no countdown.
+    private var introIsNamed = false
     /// The end of an intro just skipped. Until the picture reaches it, time from before the jump must not offer
     /// the intro again, which restarted its countdown instead of skipping.
     @ObservationIgnored private var skippedIntroEnd: Double?
@@ -460,7 +462,7 @@ final class PlayerModel: Identifiable {
         )
     }
 
-    var introAutoSkips: Bool { session.settings.introSkipDelay > 0 && !introCancelled }
+    var introAutoSkips: Bool { session.settings.introSkipDelay > 0 && !introCancelled && !introIsNamed }
 
     var skipInterval: TimeInterval { TimeInterval(session.settings.skipInterval) }
 
@@ -1140,6 +1142,7 @@ final class PlayerModel: Identifiable {
         Diag.event(.player, "item", list: diagItem(full, media: media, part: part, tracks: tracks, start: start))
         Diag.event(.offers, "markers", [
             "intro": Self.diagMarkers(full.markers(.intro)), "credits": Self.diagMarkers(full.markers(.credits)),
+            "namedIntro": full.namedIntro.map { Self.diagMarkers([$0]) },
             "chapters": full.chapters.compactMap(\.title).joined(separator: "|"),
         ])
         publishItem()
@@ -3069,8 +3072,11 @@ final class PlayerModel: Identifiable {
         let ms = Int(movie * 1000)
         var next: Offer?
         if let end = skippedIntroEnd, movie >= end - 1 { skippedIntroEnd = nil }
-        if skippedIntroEnd == nil, let intro = item.markers(.intro).first(where: { $0.contains(ms) }), Double(intro.end) / 1000 - movie > 1 {
+        let marked = item.markers(.intro).first { $0.contains(ms) }
+        let named = marked == nil ? item.namedIntro.flatMap { $0.contains(ms) ? $0 : nil } : nil
+        if skippedIntroEnd == nil, let intro = marked ?? named, Double(intro.end) / 1000 - movie > 1 {
             next = .skipIntro(end: Double(intro.end) / 1000)
+            if introIsNamed != (named != nil) { introIsNamed = named != nil }
         } else if !creditsDismissed, let credits = item.endingCredits, ms >= credits.start, let upcoming = queue?.item(after: item) {
             if session.settings.autoplay.atCredits == .playNow {
                 // Binge mode: no card. The flag keeps later ticks from repeating the jump; `go` clears it for the next episode.
@@ -3116,7 +3122,7 @@ final class PlayerModel: Identifiable {
         let settings = session.settings
         switch offer {
         case .skipIntro?:
-            guard settings.introSkipDelay > 0, !introCancelled else { return }
+            guard settings.introSkipDelay > 0, !introCancelled, !introIsNamed else { return }
             runCountdown(TimeInterval(settings.introSkipDelay)) { [weak self] in self?.skipIntro(auto: true) }
         case .upNext?:
             guard case .countdown(let seconds) = settings.autoplay.atCredits, !countdownStopped, menusOpen == 0, !isScrubbing else { return }

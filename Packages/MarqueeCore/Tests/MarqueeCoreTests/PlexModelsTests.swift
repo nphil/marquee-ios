@@ -79,6 +79,27 @@ struct PlexModelsTests {
         #expect(try !item(["type": "collection", "viewCount": 1]).showsWatchedCheck)
     }
 
+    /// One-Punch Man S3 E3's real times: no intro marker from Plex, and the theme in a chapter called "Intro".
+    @Test func aChapterCalledIntroIsOfferedOnlyWhereNothingElseMarksTheIntro() throws {
+        func episode(intro: String, markers: [[String: Any]] = []) throws -> PlexMetadata {
+            try decode(PlexMetadata.self, [
+                "ratingKey": "22433", "type": "episode", "duration": 1_473_152, "Marker": markers,
+                "Chapter": [
+                    ["tag": intro, "startTimeOffset": 0, "endTimeOffset": 100_974],
+                    ["tag": "Part 1", "startTimeOffset": 100_974, "endTimeOffset": 1_348_000],
+                    ["tag": "Credits", "startTimeOffset": 1_348_000, "endTimeOffset": 1_473_152],
+                ],
+            ])
+        }
+        let named = try episode(intro: "Intro")
+        #expect(named.markers(.intro).isEmpty)
+        #expect(named.namedIntro.map { [$0.start, $0.end] } == [0, 100_974])
+        let marked = try episode(intro: "Intro", markers: [["type": "intro", "startTimeOffset": 11000, "endTimeOffset": 100_000]])
+        #expect(marked.namedIntro == nil)
+        #expect(try episode(intro: "Opening").namedIntro == nil)
+        #expect(try episode(intro: "Part 0").namedIntro == nil)
+    }
+
     /// The Apothecary Diaries S2 E10's real times: Plex's credits start 13 s into the file's Ending chapter, and
     /// E11 has an Ending chapter but no Plex credits marker.
     @Test func namedChaptersCorrectAndFillIntroAndCreditsMarkers() throws {
