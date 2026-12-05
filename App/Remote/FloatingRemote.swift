@@ -81,7 +81,8 @@ private struct RemoteLayer: View {
                     "saved": remote.panel?.encoded,
                 ])
                 remote.panelAppeared()
-                animate(to: remote.isPresented ? 1 : 0)
+                // On the next turn of the main loop, so the face's first layout is not inside the growth's frames.
+                Task { @MainActor in animate(to: remote.isPresented ? 1 : 0) }
             }
             .onChange(of: remote.isPresented) { _, presented in
                 stage.editing = false
@@ -107,7 +108,7 @@ private struct RemoteLayer: View {
         withAnimation(Motion.spring(reduceMotion: reduceMotion), completionCriteria: .logicallyComplete) {
             progress = target
         } completion: {
-            if target == 0 { session.remote.panelGone() }
+            if target == 0 { session.remote.panelGone() } else { stage.settled = true }
         }
     }
 }
@@ -152,17 +153,23 @@ private struct RemoteContainer: ViewModifier, Animatable {
         let asButton = fromButton ? 1 - min(t / Self.handover, 1) : 0
         let reveal = min(max((t - Self.handover) / (1 - Self.handover), 0), 1)
         ZStack(alignment: .topLeading) {
+            content
+                .frame(width: to.width, height: to.height, alignment: .topLeading)
+                .scaleEffect(to.width > 0 ? rect.width / to.width : 1, anchor: .topLeading)
+                // Out of the picture while the surface is still the button, whose ring has a gap inside it.
+                .opacity(reveal > 0 ? 1 : 0)
+                .allowsHitTesting(t >= 1)
+            // The face appears from under the fill rather than by its own opacity, which would draw the whole
+            // face off screen on every frame of the growth.
+            theme.remotePanel
+                .opacity(reveal > 0 ? 1 - reveal : 0)
+                .allowsHitTesting(false)
             Image(systemName: "appletvremote.gen4.fill")
                 // The Home button's glyph: 40% of its fill, the player controls' glyph proportion.
                 .font(.system(size: (disc - 2 * Space.s1) * Size.controlGlyph / Size.control, weight: .semibold))
                 .foregroundStyle(theme.accentText)
                 .frame(width: rect.width, height: rect.height)
                 .opacity(asButton)
-            content
-                .frame(width: to.width, height: to.height, alignment: .topLeading)
-                .scaleEffect(to.width > 0 ? rect.width / to.width : 1, anchor: .topLeading)
-                .opacity(reveal)
-                .allowsHitTesting(t >= 1)
         }
         .frame(width: rect.width, height: rect.height, alignment: .topLeading)
         .clipShape(shape)

@@ -37,7 +37,9 @@ struct RemotePanel: View {
                 .padding(.top, RemoteMetrics.header)
         }
         .background {
-            if model.settings.volumeButtons, model.connection == .connected {
+            // Once the panel is open: taking the audio session for the volume buttons holds the main thread, which
+            // showed as dropped frames at the start of the growth.
+            if stage.settled, model.settings.volumeButtons, model.connection == .connected {
                 RemoteVolumeCatcher { model.volumeButton($0) }
                     .frame(width: 1, height: 1)
             }
