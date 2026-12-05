@@ -308,6 +308,16 @@ public struct PlexMetadata: Sendable, Hashable, Identifiable, Decodable {
         return result.sorted { $0.start < $1.start }
     }
 
+    /// A chapter the file calls "Intro", on an episode with no intro marker from Plex or from a chapter named as
+    /// the opening. Releases use the name for story scenes as often as for the theme, so it is for a Skip Intro
+    /// button and never for a skip nobody asked for. One-Punch Man S3 E3 has no Plex marker and an "Intro"
+    /// chapter at 0-101 s that is the theme.
+    public var namedIntro: PlexMarker? {
+        guard type == .episode, duration > 0, markers(.intro).isEmpty else { return nil }
+        return chapters.first { $0.isNamedIntro && $0.isPlausible(.intro, in: duration) }
+            .map { PlexMarker(kind: .intro, start: $0.start, end: $0.end, fromChapter: true) }
+    }
+
     /// The credits the title ends on, which Up Next appears over: Plex's final credits; else the last credits when
     /// they come from a chapter, whose span says nothing of what follows, or run to within 10 s of the end. Plex's own
     /// credits without `final` have more of the title after them: The Apothecary Diaries' season 1 finale has credits
@@ -614,16 +624,22 @@ public struct PlexChapter: Sendable, Hashable, Decodable {
         "ending", "ed", "credits", "end credits", "ending credits", "closing credits", "ending theme", "ending song",
     ]
 
-    /// The marker an episode's chapter stands for, by its name with any number dropped ("OP2", "Ending 1").
-    /// "Intro" and "Outro" are left out: releases use them for story scenes as often as for the theme.
-    public var markerKind: PlexMarker.Kind? {
-        guard let title else { return nil }
-        let name = title.lowercased().trimmingCharacters(in: .whitespaces)
+    /// The name in lower case with any number dropped ("OP2", "Ending 1").
+    private var name: String? {
+        title?.lowercased().trimmingCharacters(in: .whitespaces)
             .trimmingCharacters(in: CharacterSet.decimalDigits.union(.whitespaces).union(.punctuationCharacters))
+    }
+
+    /// The marker an episode's chapter stands for, by its name. "Intro" and "Outro" are left out: releases use
+    /// them for story scenes as often as for the theme (`PlexMetadata.namedIntro`).
+    public var markerKind: PlexMarker.Kind? {
+        guard let name else { return nil }
         if Self.openings.contains(name) { return .intro }
         if Self.endings.contains(name) { return .credits }
         return nil
     }
+
+    var isNamedIntro: Bool { name == "intro" }
 
     /// A theme song's length, in the half of the episode it belongs to. Keeps a long scene that happens to be
     /// called "Ending", or opening credits called "Credits", from becoming a skip.
