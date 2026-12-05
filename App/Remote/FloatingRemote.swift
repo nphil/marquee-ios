@@ -105,9 +105,12 @@ private struct RemoteLayer: View {
     /// Grows or shrinks the panel. One that has shrunk away takes the layer with it, unless it was asked for
     /// again meanwhile.
     private func animate(to target: CGFloat) {
+        let name = target == 1 ? "remote.open" : "remote.close"
+        MotionMonitor.shared.begin(name)
         withAnimation(Motion.spring(reduceMotion: reduceMotion), completionCriteria: .logicallyComplete) {
             progress = target
         } completion: {
+            MotionMonitor.shared.end(name)
             if target == 0 { session.remote.panelGone() } else { stage.settled = true }
         }
     }
@@ -141,6 +144,7 @@ private struct RemoteContainer: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
+        let _ = MotionMonitor.shared.rebuilt()
         let t = min(max(progress, 0), 1)
         let rect = CGRect(
             x: from.minX + (to.minX - from.minX) * t, y: from.minY + (to.minY - from.minY) * t,
