@@ -185,11 +185,26 @@ public struct SeerrBrowseQuery: Sendable, Hashable {
     public var minRating: Int?
     public var runtime: SeerrRuntime?
     public var streaming: SeerrStreaming?
+    /// TMDB theme ids. Several must all match; a lone theme with related ones (`SeerrMoods.related`)
+    /// matches any of them.
+    public var keywords: [Int]
+    /// Only films with at least `SeerrMoods.realVotes` votes and `SeerrMoods.realMinutes` minutes. Movies
+    /// only: a show has neither floor. A list that sets it also hides `SeerrTitle.isTVMovie` titles.
+    public var realFilms: Bool
+    /// Sorts by how many votes a title has, whatever `sort` says.
+    public var mostVoted: Bool
+    /// Years as typed, either end open; they take the place of `era`.
+    public var fromYear: Int?
+    public var toYear: Int?
+    /// The lowest TMDB score in tenths (60, 65, 70, 75, 80); it takes the place of `minRating`.
+    public var minScoreTenths: Int?
 
     public init(
         kind: SeerrMediaKind, genre: Int? = nil, sort: SeerrSort = .popularity, reversed: Bool = false,
         upcoming: Bool = false, era: SeerrEra? = nil, language: String? = nil, minRating: Int? = nil,
-        runtime: SeerrRuntime? = nil, streaming: SeerrStreaming? = nil
+        runtime: SeerrRuntime? = nil, streaming: SeerrStreaming? = nil, keywords: [Int] = [],
+        realFilms: Bool = false, mostVoted: Bool = false, fromYear: Int? = nil, toYear: Int? = nil,
+        minScoreTenths: Int? = nil
     ) {
         self.kind = kind
         self.genre = genre
@@ -201,11 +216,18 @@ public struct SeerrBrowseQuery: Sendable, Hashable {
         self.minRating = minRating
         self.runtime = runtime
         self.streaming = streaming
+        self.keywords = keywords
+        self.realFilms = realFilms
+        self.mostVoted = mostVoted
+        self.fromYear = fromYear
+        self.toYear = toYear
+        self.minScoreTenths = minScoreTenths
     }
 
     /// Whether any filter is on; the sort and the genre chips are not filters of the View menu.
     public var hasMenuFilters: Bool {
         upcoming || era != nil || language != nil || minRating != nil || runtime != nil || streaming != nil
+            || !keywords.isEmpty || fromYear != nil || toYear != nil || minScoreTenths != nil
     }
 
     /// A score from a few votes says little, so rating sorts and rating floors ignore titles with fewer.
@@ -219,28 +241,49 @@ public struct SeerrBrowseQuery: Sendable, Hashable {
     func queryItems(page: Int, today: Date = Date()) -> [URLQueryItem] {
         var items = [
             URLQueryItem(name: "page", value: String(page)),
-            URLQueryItem(name: "sortBy", value: sort.sortBy(for: kind, reversed: reversed)),
+            URLQueryItem(name: "sortBy", value: mostVoted ? "vote_count.\(reversed ? "asc" : "desc")" : sort.sortBy(for: kind, reversed: reversed)),
         ]
         func add(_ name: String, _ value: (some CustomStringConvertible)?) {
             if let value { items.append(URLQueryItem(name: name, value: value.description)) }
         }
         add("genre", genre)
+        add("keywords", keywordList)
         add("language", language)
-        // TMDB wants both ends of a date range or none; Seerr fills in the missing one.
-        let years = era?.years
-        let from = [upcoming ? Self.isoDate(today) : nil, years?.from.map { "\($0)-01-01" }].compactMap { $0 }.max()
-        let to = years?.to.map { "\($0)-12-31" }
+        // TMDB wants both ends of a date range or none; Seerr fills in the missing one, and typed years
+        // fill it in here.
+        let typed = fromYear != nil || toYear != nil
+        let years = typed ? (from: fromYear ?? 1800, to: toYear ?? 9999) : era?.years
+        let from = [upcoming ? Self.isoDate(today) : nil, years?.from.map { String(format: "%04d-01-01", $0) }]
+            .compactMap { $0 }.max()
+        let to = years?.to.map { String(format: "%04d-12-31", $0) }
         let dates = kind == .movie ? ("primaryReleaseDateGte", "primaryReleaseDateLte") : ("firstAirDateGte", "firstAirDateLte")
         add(dates.0, from)
         add(dates.1, to)
-        add("voteAverageGte", minRating)
-        add("voteCountGte", sort == .rating || minRating != nil ? Self.voteFloor : nil)
+        if let tenths = minScoreTenths {
+            add("voteAverageGte", "\(tenths / 10).\(tenths % 10)")
+        } else {
+            add("voteAverageGte", minRating)
+        }
+        let real = realFilms && kind == .movie
+        let ratingFloor = sort == .rating || minRating != nil || minScoreTenths != nil ? Self.voteFloor : nil
+        add("voteCountGte", real ? max(SeerrMoods.realVotes, ratingFloor ?? 0) : ratingFloor)
         let minutes = runtime?.minutes(for: kind)
-        add("withRuntimeGte", minutes?.min)
+        add("withRuntimeGte", real ? max(minutes?.min ?? 0, SeerrMoods.realMinutes) : minutes?.min)
         add("withRuntimeLte", minutes?.max)
         add("watchRegion", streaming?.region)
         add("watchProviders", streaming?.provider)
         return items
+    }
+
+    /// The `keywords` value: sorted so the same themes make the same query. A lone theme with related ones
+    /// stands for any of them (`|`, TMDB's "or"), which it cannot mix with several picks (`,`, "and").
+    var keywordList: String? {
+        let picked = Array(Set(keywords)).sorted()
+        guard let first = picked.first else { return nil }
+        if kind == .movie, picked.count == 1, let related = SeerrMoods.related[first] {
+            return related.map(String.init).joined(separator: "|")
+        }
+        return picked.map(String.init).joined(separator: ",")
     }
 
     /// `YYYY-MM-DD` in the device's calendar, which is where "today" is meant.

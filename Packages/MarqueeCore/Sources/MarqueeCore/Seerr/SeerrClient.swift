@@ -118,6 +118,29 @@ public actor SeerrClient {
         try await get(DetailsWire.self, "/api/v1/\(kind.rawValue)/\(tmdbID)", kind: kind).details
     }
 
+    /// TMDB's themes whose names match `text`, a page at a time. An empty search finds none.
+    public func keywords(_ text: String, page: Int = 1) async throws -> SeerrKeywordPage {
+        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return SeerrKeywordPage(keywords: [], page: 1, totalPages: 0) }
+        return try await get(
+            KeywordPage.self, "/api/v1/search/keyword",
+            query: [URLQueryItem(name: "query", value: query), URLQueryItem(name: "page", value: String(page))]
+        ).page
+    }
+
+    /// Who the person is. A person TMDB has no record of is `notFound`.
+    public func person(id: Int) async throws -> SeerrPerson {
+        guard let person = try await get(PersonWire.self, "/api/v1/person/\(id)").person else { throw SeerrError.notFound }
+        return person
+    }
+
+    /// The person's films and series, one entry per title and the best known first. A title they both acted
+    /// in and directed has both jobs. Talk and news appearances, and titles with no poster that Plex does
+    /// not hold, are left out.
+    public func credits(personID id: Int) async throws -> [SeerrCredit] {
+        try await get(CreditsWire.self, "/api/v1/person/\(id)/combined_credits").credits
+    }
+
     /// What Seerr says of the title's request and downloads, for the Download button and its sheet.
     public func progress(_ kind: SeerrMediaKind, tmdbID: Int) async throws -> SeerrProgress {
         try await get(ProgressWire.self, "/api/v1/\(kind.rawValue)/\(tmdbID)").progress
@@ -340,6 +363,127 @@ public actor SeerrClient {
         let message: String?
     }
 
+    private struct KeywordPage: Decodable {
+        let page: SeerrKeywordPage
+
+        enum CodingKeys: String, CodingKey { case results, page, totalPages = "total_pages" }
+
+        struct Entry: Decodable {
+            let keyword: SeerrKeyword?
+
+            enum CodingKeys: CodingKey { case id, name }
+
+            init(from decoder: any Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                guard let id = c.int(.id), id != 0, let name = c.string(.name),
+                      !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !name.contains("\0") else {
+                    keyword = nil
+                    return
+                }
+                keyword = SeerrKeyword(id: id, name: name)
+            }
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            guard c.contains(.results) else { throw SeerrError.notSeerr }
+            let results: [Entry] = c.list(.results)
+            page = SeerrKeywordPage(
+                keywords: results.compactMap(\.keyword), page: c.int(.page) ?? 1,
+                totalPages: min(c.int(.totalPages) ?? 1, SeerrKeywordPage.pagesMax))
+        }
+    }
+
+    private struct PersonWire: Decodable {
+        let person: SeerrPerson?
+
+        enum CodingKeys: CodingKey {
+            case id, name, profilePath, birthday, deathday, placeOfBirth, knownForDepartment, alsoKnownAs, biography
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            guard let id = c.int(.id), id > 0, let name = c.string(.name), !name.isEmpty else {
+                person = nil
+                return
+            }
+            let aliases: [String] = c.list(.alsoKnownAs)
+            person = SeerrPerson(
+                id: id, name: name, profilePath: c.string(.profilePath).flatMap { $0.hasPrefix("/") ? $0 : nil },
+                birthday: c.string(.birthday) ?? "", deathday: c.string(.deathday) ?? "",
+                placeOfBirth: c.string(.placeOfBirth) ?? "", knownForDepartment: c.string(.knownForDepartment) ?? "",
+                alsoKnownAs: aliases.filter { !$0.isEmpty },
+                biography: (c.string(.biography) ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+    }
+
+    /// `combined_credits`: the cast and crew lists, merged per title.
+    private struct CreditsWire: Decodable {
+        let credits: [SeerrCredit]
+
+        enum CodingKeys: CodingKey { case cast, crew }
+
+        /// Talk shows and news: a guest spot there says nothing about the person's work.
+        static let skipped: Set<Int> = [10767, 10763]
+
+        struct Entry: Decodable {
+            let title: SeerrTitle?
+            let character: String
+            let crewJob: String
+
+            enum CodingKeys: CodingKey { case job, character }
+
+            init(from decoder: any Decoder) throws {
+                title = try TitleWire(from: decoder).title
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                character = c.string(.character) ?? ""
+                crewJob = c.string(.job) ?? ""
+            }
+
+            /// The part played, or one of the crew jobs worth a line under the poster; the rest of a
+            /// crew roll is not.
+            func job(crew: Bool) -> SeerrJob? {
+                guard crew else { return character.isEmpty ? nil : .played(character) }
+                switch crewJob {
+                case "Director": return .director
+                case "Writer", "Screenplay", "Story": return .writer
+                case "Creator": return .creator
+                default: return nil
+                }
+            }
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            guard c.contains(.cast) || c.contains(.crew) else { throw SeerrError.notSeerr }
+            var out: [SeerrCredit] = []
+            let cast: [Entry] = c.list(.cast)
+            let crew: [Entry] = c.list(.crew)
+            for (entries, isCrew) in [(cast, false), (crew, true)] {
+                for entry in entries {
+                    let job = entry.job(crew: isCrew)
+                    guard let title = entry.title, title.genreIDs.allSatisfy({ !Self.skipped.contains($0) }),
+                          !(isCrew && job == nil) else { continue }
+                    let at: Int
+                    if let found = out.firstIndex(where: { $0.title.id == title.id }) {
+                        at = found
+                    } else {
+                        let held = [SeerrMediaStatus.available, .partiallyAvailable].contains(title.media?.status)
+                            && title.media?.ratingKey != nil
+                        out.append(SeerrCredit(title: title, isInPlex: held))
+                        at = out.count - 1
+                    }
+                    if let job, !out[at].jobs.contains(job) { out[at].jobs.append(job) }
+                }
+            }
+            out.removeAll { !$0.isInPlex && ($0.title.posterPath ?? "").isEmpty }
+            out.sort {
+                ($0.title.voteCount, $0.title.year ?? 0, $1.title.tmdbID) > ($1.title.voteCount, $1.title.year ?? 0, $0.title.tmdbID)
+            }
+            credits = out
+        }
+    }
+
     private struct ProgressWire: Decodable {
         let progress: SeerrProgress
 
@@ -486,6 +630,7 @@ public actor SeerrClient {
 
         enum CodingKeys: String, CodingKey {
             case id, mediaType, title, name, releaseDate, firstAirDate, posterPath, backdropPath, overview, mediaInfo
+            case voteAverage, voteCount, genreIds
         }
 
         init(from decoder: any Decoder) throws {
@@ -501,7 +646,9 @@ public actor SeerrClient {
                 kind: kind, tmdbID: id, name: (kind == .movie ? c.string(.title) : c.string(.name)) ?? "",
                 year: date.flatMap { Int($0.prefix(4)) }, posterPath: c.string(.posterPath),
                 backdropPath: c.string(.backdropPath), overview: c.string(.overview) ?? "",
-                media: (try? c.decodeIfPresent(MediaWire.self, forKey: .mediaInfo))?.media
+                media: (try? c.decodeIfPresent(MediaWire.self, forKey: .mediaInfo))?.media,
+                ratingTenths: Int(((c.double(.voteAverage) ?? 0) * 10).rounded().clamped(0, 100)),
+                voteCount: max(c.int(.voteCount) ?? 0, 0), genreIDs: c.list(.genreIds)
             )
         }
     }
@@ -509,7 +656,7 @@ public actor SeerrClient {
     private struct DetailsWire: Decodable {
         let details: SeerrDetails
 
-        enum CodingKeys: String, CodingKey { case tagline, genres, runtime, seasons, externalIds, mediaInfo }
+        enum CodingKeys: String, CodingKey { case tagline, genres, runtime, seasons, externalIds, mediaInfo, keywords }
         enum IDKeys: String, CodingKey { case tvdbId }
 
         struct Genre: Decodable { let name: String? }
@@ -534,13 +681,15 @@ public actor SeerrClient {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             let genres: [Genre] = c.list(.genres)
             let seasons: [Season] = c.list(.seasons)
+            let keywords: [KeywordPage.Entry] = c.list(.keywords)
             let ids = try? c.nestedContainer(keyedBy: IDKeys.self, forKey: .externalIds)
             let media = try? c.nestedContainer(keyedBy: IDKeys.self, forKey: .mediaInfo)
             details = SeerrDetails(
                 title: title, tagline: c.string(.tagline).flatMap { $0.isEmpty ? nil : $0 },
                 genres: genres.compactMap(\.name), runtime: c.int(.runtime).flatMap { $0 > 0 ? $0 : nil },
                 seasons: seasons.compactMap(\.season).sorted { $0.number < $1.number },
-                tvdbID: ids?.int(.tvdbId) ?? media?.int(.tvdbId)
+                tvdbID: ids?.int(.tvdbId) ?? media?.int(.tvdbId),
+                keywords: Array(keywords.compactMap(\.keyword).prefix(SeerrKeyword.detailMax))
             )
         }
     }
@@ -652,4 +801,8 @@ public struct SeerrRequestItem: Sendable, Hashable, Identifiable {
     }
 
     public var id: Int { request.id }
+}
+
+private extension Double {
+    func clamped(_ low: Double, _ high: Double) -> Double { Swift.min(Swift.max(self, low), high) }
 }

@@ -165,9 +165,15 @@ public struct SeerrTitle: Sendable, Hashable, Identifiable {
     public var backdropPath: String?
     public var overview: String
     public var media: SeerrMedia?
+    /// TMDB's score times ten, rounded (78 is 7.8); 0 when it has none.
+    public var ratingTenths: Int
+    /// How many votes the score is from.
+    public var voteCount: Int
+    public var genreIDs: [Int]
 
     public init(kind: SeerrMediaKind, tmdbID: Int, name: String, year: Int? = nil, posterPath: String? = nil,
-                backdropPath: String? = nil, overview: String = "", media: SeerrMedia? = nil) {
+                backdropPath: String? = nil, overview: String = "", media: SeerrMedia? = nil,
+                ratingTenths: Int = 0, voteCount: Int = 0, genreIDs: [Int] = []) {
         self.kind = kind
         self.tmdbID = tmdbID
         self.name = name
@@ -176,9 +182,16 @@ public struct SeerrTitle: Sendable, Hashable, Identifiable {
         self.backdropPath = backdropPath
         self.overview = overview
         self.media = media
+        self.ratingTenths = ratingTenths
+        self.voteCount = voteCount
+        self.genreIDs = genreIDs
     }
 
     public var id: String { "\(kind.rawValue)/\(tmdbID)" }
+
+    /// TMDB files it under its TV Movie genre. Seerr's discover cannot leave a genre out, so a list of
+    /// real films hides these itself.
+    public var isTVMovie: Bool { genreIDs.contains(SeerrMoods.tvMovieGenre) }
 
     /// The title's badge: in the library, on its way, or refused.
     public var badge: SeerrBadge? { media?.badge(is4K: false) }
@@ -285,16 +298,120 @@ public struct SeerrDetails: Sendable, Hashable {
     public var runtime: Int?
     public var seasons: [SeerrSeason]
     public var tvdbID: Int?
+    /// TMDB's themes for the title, at most `SeerrKeyword.detailMax`.
+    public var keywords: [SeerrKeyword]
 
     public init(title: SeerrTitle, tagline: String? = nil, genres: [String] = [], runtime: Int? = nil,
-                seasons: [SeerrSeason] = [], tvdbID: Int? = nil) {
+                seasons: [SeerrSeason] = [], tvdbID: Int? = nil, keywords: [SeerrKeyword] = []) {
         self.title = title
         self.tagline = tagline
         self.genres = genres
         self.runtime = runtime
         self.seasons = seasons
         self.tvdbID = tvdbID
+        self.keywords = keywords
     }
+}
+
+/// A TMDB theme ("heist", "time travel"): what a keyword search finds and a title page lists.
+public struct SeerrKeyword: Sendable, Hashable, Identifiable {
+    /// Most themes a title page carries.
+    public static let detailMax = 12
+
+    public var id: Int
+    public var name: String
+
+    public init(id: Int, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+/// One page of a keyword search.
+public struct SeerrKeywordPage: Sendable, Hashable {
+    /// Seerr passes TMDB's page count through; TMDB serves no page past this.
+    public static let pagesMax = 500
+
+    public var keywords: [SeerrKeyword]
+    public var page: Int
+    public var totalPages: Int
+
+    public init(keywords: [SeerrKeyword], page: Int, totalPages: Int) {
+        self.keywords = keywords
+        self.page = page
+        self.totalPages = totalPages
+    }
+
+    public var hasMore: Bool { page < totalPages }
+}
+
+/// Who a person is, as TMDB records it. Every field but `id` and `name` may be empty.
+public struct SeerrPerson: Sendable, Hashable, Identifiable {
+    public var id: Int
+    public var name: String
+    /// A TMDB image path such as `/abc.jpg`.
+    public var profilePath: String?
+    /// ISO dates, `1964-09-02`.
+    public var birthday: String
+    public var deathday: String
+    public var placeOfBirth: String
+    /// TMDB's department word (`Acting`, `Directing`), English only.
+    public var knownForDepartment: String
+    public var alsoKnownAs: [String]
+    public var biography: String
+
+    public init(id: Int, name: String, profilePath: String? = nil, birthday: String = "", deathday: String = "",
+                placeOfBirth: String = "", knownForDepartment: String = "", alsoKnownAs: [String] = [],
+                biography: String = "") {
+        self.id = id
+        self.name = name
+        self.profilePath = profilePath
+        self.birthday = birthday
+        self.deathday = deathday
+        self.placeOfBirth = placeOfBirth
+        self.knownForDepartment = knownForDepartment
+        self.alsoKnownAs = alsoKnownAs
+        self.biography = biography
+    }
+
+    /// Their age when they died, in whole years, when both dates are whole.
+    public var ageAtDeath: Int? {
+        func parts(_ iso: String) -> (Int, Int, Int)? {
+            let p = iso.split(separator: "-", maxSplits: 2, omittingEmptySubsequences: false).map { Int($0) }
+            guard p.count == 3, let y = p[0], let m = p[1], let d = p[2] else { return nil }
+            return (y, m, d)
+        }
+        guard let b = parts(birthday), let d = parts(deathday) else { return nil }
+        let years = d.0 - b.0
+        let age = (d.1, d.2) < (b.1, b.2) ? years - 1 : years
+        return age >= 0 ? age : nil
+    }
+}
+
+/// What a person did on a title.
+public enum SeerrJob: Sendable, Hashable {
+    /// The part played.
+    case played(String)
+    case director
+    case writer
+    case creator
+}
+
+/// One film or series a person worked on.
+public struct SeerrCredit: Sendable, Hashable, Identifiable {
+    public var title: SeerrTitle
+    /// What they did, once each, cast first. A title with no part named has none.
+    public var jobs: [SeerrJob]
+    /// Seerr says the Plex library holds it, so it stays in the list without a poster.
+    public var isInPlex: Bool
+
+    public init(title: SeerrTitle, jobs: [SeerrJob] = [], isInPlex: Bool = false) {
+        self.title = title
+        self.jobs = jobs
+        self.isInPlex = isInPlex
+    }
+
+    public var id: String { title.id }
 }
 
 /// What the Requests page's Discover shelves list.
