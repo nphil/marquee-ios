@@ -118,6 +118,11 @@ public actor SeerrClient {
         try await get(DetailsWire.self, "/api/v1/\(kind.rawValue)/\(tmdbID)", kind: kind).details
     }
 
+    /// What Seerr says of the title's request and downloads, for the Download button and its sheet.
+    public func progress(_ kind: SeerrMediaKind, tmdbID: Int) async throws -> SeerrProgress {
+        try await get(ProgressWire.self, "/api/v1/\(kind.rawValue)/\(tmdbID)").progress
+    }
+
     /// Clears Seerr's record of the title: the media entry and, with it, every request for it, so it
     /// shows no status and nothing is left to approve or retry. Needs an account that may manage requests.
     /// True when Seerr held a record. It does not block the title; anyone can request it again.
@@ -333,6 +338,14 @@ public actor SeerrClient {
 
     private struct Message: Decodable {
         let message: String?
+    }
+
+    private struct ProgressWire: Decodable {
+        let progress: SeerrProgress
+
+        init(from decoder: any Decoder) throws {
+            progress = SeerrProgress(try JSONValue(from: decoder))
+        }
     }
 
     private struct UserWire: Decodable {
