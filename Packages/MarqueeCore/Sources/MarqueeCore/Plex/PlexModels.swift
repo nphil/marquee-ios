@@ -319,14 +319,15 @@ public struct PlexMetadata: Sendable, Hashable, Identifiable, Decodable {
     }
 
     /// The credits the title ends on, which Up Next appears over: Plex's final credits; else the last credits when
-    /// they come from a chapter, whose span says nothing of what follows, or run to within 10 s of the end. Plex's own
-    /// credits without `final` have more of the title after them: The Apothecary Diaries' season 1 finale has credits
-    /// at 1265-1296 s of 1372 s and an epilogue, which an Up Next countdown skipped (0.1.102).
+    /// little of the title follows them: 10 s after Plex's own, 30 s after a chapter's, which leaves room for a
+    /// "Preview" chapter (16 s on The Apothecary Diaries). More than that is story: the season 1 finale has Plex
+    /// credits at 1265-1296 s of 1372 s and an epilogue (0.1.102), and S2 E24 an "Ending" chapter at 1234-1323 s
+    /// with a 101 s "Part C" after it (0.1.113); an Up Next countdown skipped both.
     public var endingCredits: PlexMarker? {
         let credits = markers(.credits)
         if let final = credits.first(where: \.isFinal) { return final }
-        guard let last = credits.last else { return nil }
-        return last.fromChapter || (duration > 0 && last.end >= duration - 10_000) ? last : nil
+        guard let last = credits.last, duration > 0 else { return nil }
+        return last.end >= duration - (last.fromChapter ? 30_000 : 10_000) ? last : nil
     }
 }
 

@@ -45,6 +45,19 @@ struct OfferView: View {
         switch offer ?? fading {
         case .skipIntro?:
             SkipIntroOffer(model: model)
+        case .skipCredits?:
+            Button {
+                Haptics.impact(.light)
+                model.skipCredits()
+            } label: {
+                HStack(spacing: Space.s2) {
+                    Image(systemName: "forward.fill")
+                    Text("Skip Credits")
+                }
+            }
+            .buttonStyle(PlayerPillStyle(prominent: true))
+            .accessibilityLabel("Skip credits")
+            .accessibilityIdentifier("player.skipCredits")
         case .upNext(let next)?:
             UpNextCard(model: model, next: next)
         case .lowerQuality(let quality)?:

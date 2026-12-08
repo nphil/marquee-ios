@@ -158,6 +158,7 @@ struct GlassesPlayerView: View {
     private var offerText: String? {
         switch model.offer {
         case .skipIntro: "Tap to Skip Intro"
+        case .skipCredits: "Tap to Skip Credits"
         case .upNext(let next): "Tap for Next: \(next.title)"
         case .lowerQuality: "Tap to Play at Lower Quality"
         case nil: nil
