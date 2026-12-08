@@ -44,6 +44,8 @@ final class PlayerModel: Identifiable {
 
     enum Offer: Equatable {
         case skipIntro(end: TimeInterval)
+        /// Credits with more of the title after them: a button to their end, never a countdown or the next episode.
+        case skipCredits(end: TimeInterval)
         case upNext(PlexMetadata)
         /// After 10 s waiting on the network: the same video at this quality, for the rest of this playback.
         case lowerQuality(VideoQuality)
@@ -51,6 +53,7 @@ final class PlayerModel: Identifiable {
         static func == (lhs: Offer, rhs: Offer) -> Bool {
             switch (lhs, rhs) {
             case let (.skipIntro(a), .skipIntro(b)): a == b
+            case let (.skipCredits(a), .skipCredits(b)): a == b
             case let (.upNext(a), .upNext(b)): a.ratingKey == b.ratingKey
             case let (.lowerQuality(a), .lowerQuality(b)): a == b
             default: false
@@ -960,6 +963,15 @@ final class PlayerModel: Identifiable {
         skippedIntroEnd = end
         skipCheck = SkipCheck(target: end)
         skipCheckAt = nil
+    }
+
+    /// Jumps past credits the title goes on after.
+    func skipCredits() {
+        guard case .skipCredits(let end)? = offer else { return }
+        Diag.event(.offers, "skip-credits", ["at": time, "end": end], .notice)
+        guard move(to: end, cause: "skip-credits") else { return }
+        withAnimation(.easeOut(duration: 0.18)) { offer = nil }
+        skippedIntroEnd = end
     }
 
     func watchIntro() {
@@ -3087,6 +3099,9 @@ final class PlayerModel: Identifiable {
                 return
             }
             next = .upNext(upcoming)
+        } else if skippedIntroEnd == nil, let credits = item.markers(.credits).first(where: { $0.contains(ms) }),
+                  credits != item.endingCredits, Double(credits.end) / 1000 - movie > 1 {
+            next = .skipCredits(end: Double(credits.end) / 1000)
         }
         guard next != offer else { return }
         Diag.event(.offers, "offer", [
@@ -3127,7 +3142,7 @@ final class PlayerModel: Identifiable {
         case .upNext?:
             guard case .countdown(let seconds) = settings.autoplay.atCredits, !countdownStopped, menusOpen == 0, !isScrubbing else { return }
             runCountdown(TimeInterval(seconds)) { [weak self] in self?.next() }
-        case .lowerQuality?, nil:
+        case .skipCredits?, .lowerQuality?, nil:
             break
         }
     }
@@ -3915,6 +3930,7 @@ extension PlayerModel {
     static func diagOffer(_ offer: Offer?) -> String {
         switch offer {
         case .skipIntro(let end)?: "skip-intro to " + DiagFormat.seconds(end, digits: 1)
+        case .skipCredits(let end)?: "skip-credits to " + DiagFormat.seconds(end, digits: 1)
         case .upNext(let next)?: "up-next " + next.ratingKey
         case .lowerQuality(let quality)?: "lower-quality \(quality)"
         case nil: "none"

@@ -191,4 +191,19 @@ struct EndingCreditsTests {
         ])
         #expect(chapter.endingCredits?.fromChapter == true)
     }
+
+    /// The Apothecary Diaries S2 E24's real times: Plex's credits match the Ending chapter, and Part C follows.
+    @Test func aChapterEndingWithStoryAfterItIsNotTheEnd() throws {
+        let item = try decode(PlexMetadata.self, [
+            "ratingKey": "18890", "type": "episode", "duration": 1_424_021,
+            "Marker": [["type": "credits", "startTimeOffset": 1_234_440, "endTimeOffset": 1_322_780]],
+            "Chapter": [
+                ["tag": "Part B", "startTimeOffset": 637_011, "endTimeOffset": 1_234_440],
+                ["tag": "Ending", "startTimeOffset": 1_234_440, "endTimeOffset": 1_322_780],
+                ["tag": "Part C", "startTimeOffset": 1_322_780, "endTimeOffset": 1_424_020],
+            ],
+        ])
+        #expect(item.markers(.credits).count == 1)
+        #expect(item.endingCredits == nil)
+    }
 }

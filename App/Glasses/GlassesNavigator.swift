@@ -395,6 +395,7 @@ final class GlassesNavigator {
         case .select:
             switch model.offer {
             case .skipIntro: model.skipIntro()
+            case .skipCredits: model.skipCredits()
             case .upNext: model.next()
             case .lowerQuality: model.playAtLowerQuality()
             case nil:
