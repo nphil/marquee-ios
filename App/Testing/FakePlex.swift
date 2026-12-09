@@ -366,7 +366,10 @@ struct FakePlexRouter {
             guard let value = item.value, !value.contains("/") else { return nil }
             return "\(base)@\(item.name)=\(value).json"
         }
-        for name in after + variants + ["\(base).json"] {
+        // A play queue made from a `uri` reads the fixture of the item it names, `<path>@item=<ratingKey>.json`.
+        let named = query.first { $0.name == "uri" }?.value?.split(separator: "/").last
+            .map { "\(base)@item=\($0).json" }
+        for name in after + [named].compactMap { $0 } + variants + ["\(base).json"] {
             if let object = load(name) { return object }
         }
         return nil

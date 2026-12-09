@@ -5,6 +5,7 @@ The UI tests launch the app with `MARQUEE_FAKE_PLEX` set to this folder. `App/Te
 ## Rules
 
 - A request reads `<prefix>/<path>.json`: prefix `plextv` for plex.tv, `discover` for discover.provider.plex.tv, `bazarr`, `speechdock`, `seerr`, `homelabber` or `ntfy` for hosts beginning with those names, and `pms` for any other host. `GET /library/metadata/12` on the fake server reads `pms/library/metadata/12.json`.
+- A request carrying a `uri` (a play queue made from an item) reads `<path>@item=<last part of the uri>.json` before the other query variants; `pms/playQueues@item=311.json` is the queue of The Apothecary Diaries S2E24.
 - `<path>@<name>=<value>.json` wins over `<path>.json` when the request has that query item, e.g. `plextv/api/v2/home/users/<uuid>/switch@pin=1234.json`.
 - After a write (any method but GET) to `/a/b`, `<path>@after=a_b.json` wins over every other fixture of the path; of several, the one for the latest write. `pms/library/metadata/212@after=api_providers_episodes.json` is the episode once Bazarr has downloaded a subtitle for it.
 - `/:/scrobble` and `/:/unscrobble` are remembered for the run: afterwards every list reads as the server would show it, a title taking the latest write for itself, its season or its show (`viewCount`, `viewedLeafCount`, no `viewOffset`), and a title marked watched leaves the `home.continue` hub. The fixture files themselves never change.
@@ -67,3 +68,5 @@ ntfy, at `https://ntfy.local` as the Diagnostic Logs tests type it, needs no fix
 - Sprite Fright (2021), Blender Studio, CC BY 4.0. `File:Sprite_Fright_-_Blender_Open_Movie-full_movie.webm`
 - Charge (2022), Blender Studio, CC BY 4.0. `File:Charge_-_Blender_Open_Movie-full_movie.webm`
 - Wing It! (2023), Blender Studio, CC BY 4.0. `File:WING_IT!_-_Blender_Open_Movie-full_movie.webm`
+
+The playback matrix tests (`PlaybackMatrixTests`) play four more files, after real ones: The Apothecary Diaries S2E24 (`311`, 1424.021 s, chapters Opening, Part A, Part B, Ending 1234.44-1322.78 and Part C, Plex credits 1234.44-1322.78 not final), One-Punch Man S1E9 (`411`, 1462.06 s, Plex credits 1323.9-1363.9 and the final 1443.9-1462.1, chapters End Credits 1320-1409 and Preview) with S1E10 (`412`, the same markers, last in its queue), and One-Punch Man S3E3 (`421`, 1473.152 s, no intro marker and a chapter called "Intro" at 0-100.974). `312` follows `311`. Their queues are `pms/playQueues@item=<ratingKey>.json`.

@@ -9,6 +9,9 @@ import UIKit
 /// `-marquee.uitest.stall` it never starts: playback waits on data for good, as on a dead link.
 @MainActor
 final class StillFrameBackend: VideoBackend {
+    /// Posted when the backend is left with no item, which closes a real Picture in Picture window.
+    static let itemDropped = Notification.Name("marquee.uitest.itemDropped")
+
     let image: UIImage?
     var player: AVPlayer? { nil }
     var onEvent: ((BackendEvent) -> Void)?
@@ -40,7 +43,10 @@ final class StillFrameBackend: VideoBackend {
     func load(_ item: AVPlayerItem?) {
         stopClock()
         itemTime = 0
-        guard item != nil else { return }
+        guard item != nil else {
+            NotificationCenter.default.post(name: Self.itemDropped, object: nil)
+            return
+        }
         // Answered on the next turn, as AVPlayer would.
         Task { @MainActor [weak self] in
             guard let self else { return }

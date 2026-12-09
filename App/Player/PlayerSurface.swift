@@ -206,9 +206,16 @@ final class PictureInPicture: NSObject {
     private let controller: AVPictureInPictureController?
     private var restoring = false
     private var possible: NSKeyValueObservation?
+    #if DEBUG
+    private let simulated: Bool
+    private var itemDropObserver: (any NSObjectProtocol)?
+    #endif
 
     init(layer: AVPlayerLayer) {
         controller = AVPictureInPictureController.isPictureInPictureSupported() ? AVPictureInPictureController(playerLayer: layer) : nil
+        #if DEBUG
+        simulated = false
+        #endif
         super.init()
         controller?.delegate = self
         controller?.canStartPictureInPictureAutomaticallyFromInline = true
@@ -219,15 +226,77 @@ final class PictureInPicture: NSObject {
 
     var isPossible: Bool { controller?.isPictureInPicturePossible ?? false }
 
+    /// The player's window, or in a debug build against the fake server (`-marquee.uitest.pip YES`) a stand-in
+    /// for it: the simulator draws no video, so no system window exists. The stand-in follows the system's
+    /// rules the tests rely on: starting it dismisses the player, it closes by itself when the player is left
+    /// with no item (`PlayerModel.releaseItem`), and closing or restoring it reaches the same callbacks.
+    static func make(layer: AVPlayerLayer, hasPlayer: Bool) -> PictureInPicture? {
+        #if DEBUG
+        if !hasPlayer, FakePlex.isActive, UserDefaults.standard.bool(forKey: "marquee.uitest.pip") {
+            return PictureInPicture(simulatingOn: layer)
+        }
+        #endif
+        return hasPlayer ? PictureInPicture(layer: layer) : nil
+    }
+
     func start() {
+        #if DEBUG
+        if simulated {
+            isActive = true
+            onStart?()
+            return
+        }
+        #endif
         controller?.startPictureInPicture()
     }
 
     func stop() {
+        #if DEBUG
+        if simulated {
+            simulateClose()
+            return
+        }
+        #endif
         controller?.stopPictureInPicture()
     }
 
+    #if DEBUG
+    private init(simulatingOn layer: AVPlayerLayer) {
+        controller = nil
+        simulated = true
+        super.init()
+        itemDropObserver = NotificationCenter.default.addObserver(
+            forName: StillFrameBackend.itemDropped, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.simulateClose() }
+        }
+    }
+
+    /// The window goes away without a restore, as when the system or the viewer closes it.
+    func simulateClose() {
+        guard isActive else { return }
+        isActive = false
+        onClose?()
+    }
+
+    /// The viewer taps the window's restore button.
+    func simulateRestore() {
+        guard isActive else { return }
+        restoring = true
+        onRestore? { [weak self] _ in
+            Task { @MainActor in
+                self?.isActive = false
+                self?.restoring = false
+            }
+        }
+    }
+    #endif
+
     func tearDown() {
+        #if DEBUG
+        if let itemDropObserver { NotificationCenter.default.removeObserver(itemDropObserver) }
+        itemDropObserver = nil
+        #endif
         possible?.invalidate()
         possible = nil
         onStart = nil

@@ -1,0 +1,96 @@
+{
+ "MediaContainer": {
+  "size": 1,
+  "Metadata": [
+   {
+    "ratingKey": "421",
+    "key": "/library/metadata/421",
+    "guid": "plex://episode/62a1b2c3d4e5f60718000421",
+    "type": "episode",
+    "title": "Episode 3",
+    "index": 3,
+    "parentIndex": 3,
+    "year": 2023,
+    "parentRatingKey": "403",
+    "parentTitle": "Season 3",
+    "grandparentRatingKey": "401",
+    "grandparentTitle": "One-Punch Man",
+    "grandparentGuid": "plex://show/62a1b2c3d4e5f60718000401",
+    "duration": 1473152,
+    "thumb": "/art/caminandes-2-still.jpg",
+    "parentThumb": "/art/caminandes-poster.jpg",
+    "grandparentThumb": "/art/caminandes-poster.jpg",
+    "grandparentArt": "/art/caminandes-backdrop.jpg",
+    "addedAt": 1759568000,
+    "librarySectionID": 2,
+    "Media": [
+     {
+      "id": 42110,
+      "duration": 1473152,
+      "bitrate": 8000,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mp4",
+      "Part": [
+       {
+        "id": 4211,
+        "key": "/library/parts/4211/file.mp4",
+        "duration": 1473152,
+        "file": "/media/shows/One-Punch Man/s03e03.mp4",
+        "size": 1473152000,
+        "container": "mp4",
+        "Stream": [
+         {
+          "id": 42111,
+          "streamType": 1,
+          "codec": "h264",
+          "default": true,
+          "displayTitle": "1080p (H.264)"
+         },
+         {
+          "id": 42112,
+          "streamType": 2,
+          "codec": "aac",
+          "channels": 2,
+          "default": true,
+          "selected": true,
+          "language": "English",
+          "languageCode": "eng",
+          "displayTitle": "English (AAC Stereo)",
+          "extendedDisplayTitle": "English (AAC Stereo)"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "Chapter": [
+     {
+      "id": 4210,
+      "index": 1,
+      "tag": "Intro",
+      "startTimeOffset": 0,
+      "endTimeOffset": 100974
+     },
+     {
+      "id": 4211,
+      "index": 2,
+      "tag": "Part 1",
+      "startTimeOffset": 100974,
+      "endTimeOffset": 1348000
+     },
+     {
+      "id": 4212,
+      "index": 3,
+      "tag": "Credits",
+      "startTimeOffset": 1348000,
+      "endTimeOffset": 1473152
+     }
+    ]
+   }
+  ]
+ }
+}

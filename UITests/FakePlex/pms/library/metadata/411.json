@@ -1,0 +1,111 @@
+{
+ "MediaContainer": {
+  "size": 1,
+  "Metadata": [
+   {
+    "ratingKey": "411",
+    "key": "/library/metadata/411",
+    "guid": "plex://episode/62a1b2c3d4e5f60718000411",
+    "type": "episode",
+    "title": "Episode 9",
+    "index": 9,
+    "parentIndex": 1,
+    "year": 2023,
+    "parentRatingKey": "402",
+    "parentTitle": "Season 1",
+    "grandparentRatingKey": "401",
+    "grandparentTitle": "One-Punch Man",
+    "grandparentGuid": "plex://show/62a1b2c3d4e5f60718000401",
+    "duration": 1462060,
+    "thumb": "/art/caminandes-2-still.jpg",
+    "parentThumb": "/art/caminandes-poster.jpg",
+    "grandparentThumb": "/art/caminandes-poster.jpg",
+    "grandparentArt": "/art/caminandes-backdrop.jpg",
+    "addedAt": 1759568000,
+    "librarySectionID": 2,
+    "Media": [
+     {
+      "id": 41110,
+      "duration": 1462060,
+      "bitrate": 8000,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mp4",
+      "Part": [
+       {
+        "id": 4111,
+        "key": "/library/parts/4111/file.mp4",
+        "duration": 1462060,
+        "file": "/media/shows/One-Punch Man/s01e09.mp4",
+        "size": 1462060000,
+        "container": "mp4",
+        "Stream": [
+         {
+          "id": 41111,
+          "streamType": 1,
+          "codec": "h264",
+          "default": true,
+          "displayTitle": "1080p (H.264)"
+         },
+         {
+          "id": 41112,
+          "streamType": 2,
+          "codec": "aac",
+          "channels": 2,
+          "default": true,
+          "selected": true,
+          "language": "English",
+          "languageCode": "eng",
+          "displayTitle": "English (AAC Stereo)",
+          "extendedDisplayTitle": "English (AAC Stereo)"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "Marker": [
+     {
+      "id": 4110,
+      "type": "credits",
+      "startTimeOffset": 1323900,
+      "endTimeOffset": 1363900
+     },
+     {
+      "id": 4111,
+      "type": "credits",
+      "startTimeOffset": 1443900,
+      "endTimeOffset": 1462100,
+      "final": true
+     }
+    ],
+    "Chapter": [
+     {
+      "id": 4110,
+      "index": 1,
+      "tag": "Part 1",
+      "startTimeOffset": 0,
+      "endTimeOffset": 1320000
+     },
+     {
+      "id": 4111,
+      "index": 2,
+      "tag": "End Credits",
+      "startTimeOffset": 1320000,
+      "endTimeOffset": 1409000
+     },
+     {
+      "id": 4112,
+      "index": 3,
+      "tag": "Preview",
+      "startTimeOffset": 1409000,
+      "endTimeOffset": 1462060
+     }
+    ]
+   }
+  ]
+ }
+}

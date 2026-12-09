@@ -247,7 +247,22 @@ final class DiagLog: @unchecked Sendable {
         }
     }
 
+    #if DEBUG
+    /// The last offers and seek events, for the UI tests' probe (`PlaybackProbe`): what the player did with a tap.
+    static let recentOffers = Mutex<[String]>([])
+    #endif
+
     private func record(_ level: DiagLevel, _ category: DiagCategory, _ name: String, _ fields: [DiagField]) {
+        #if DEBUG
+        if FakePlex.isActive, category == .offers || name.hasPrefix("seek") {
+            let detail = fields.filter { ["cause", "phase", "reason", "offer", "auto"].contains($0.key) }
+                .map { "\($0.key):\($0.value)" }.joined(separator: "/")
+            Self.recentOffers.withLock { events in
+                events.append(name + (detail.isEmpty ? "" : "(\(detail))"))
+                if events.count > 6 { events.removeFirst() }
+            }
+        }
+        #endif
         let event = DiagEvent(
             wall: Date(), uptime: ProcessInfo.processInfo.systemUptime - born, level: level, category: category,
             name: name, fields: fields, launch: launch,
