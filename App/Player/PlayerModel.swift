@@ -3519,10 +3519,16 @@ final class PlayerModel: Identifiable {
         layerView.playerLayer.player = nil
     }
 
+    /// The app is replacing or moving the stream (a far seek, a restart, a reconnect), which can take the
+    /// Picture in Picture window with it; the title stays.
+    fileprivate var changingStream: Bool {
+        phase != .playing || landing != nil || isSeeking || reconnecting
+    }
+
     fileprivate func pictureWindowLost() {
         if inBackground, !isExternalPlayback { layerView.playerLayer.player = nil }
-        // AVKit does not identify a press on the window's X. Keep a paused player paused;
-        // a stream already seeking or reconnecting will honour its original intent on landing.
+        // Only after a stream change of the app's own; a stream already seeking or reconnecting will honour its
+        // original intent on landing.
         if phase == .playing, landing == nil, !isSeeking, backend.player?.timeControlStatus == .paused { pause() }
     }
 
@@ -3692,6 +3698,13 @@ final class PlayerCenter {
             }
             pictureInPicture.onClose = { [weak self, weak model] in
                 guard let self, let model, active === model, presented == nil, closingFilm !== model else { return }
+                // AVKit reports the window's X and a window the system took away the same way. Outside a
+                // stream change the app made itself, it is the viewer's X, and the X closes, as in Apple's apps.
+                guard model.changingStream else {
+                    Diag.event(.player, "pip.closed-by-viewer", ["at": model.time])
+                    end(model)
+                    return
+                }
                 Diag.event(.player, "heal", ["reason": "pip-window-lost", "at": model.time], .notice)
                 minimised = true
                 barShowsPicture = true

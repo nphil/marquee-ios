@@ -202,19 +202,16 @@ final class PlaybackMatrixTests: XCTestCase {
         hold(app, for: 3, "playback stopped after the skip in Picture in Picture") { $0.key == "311" && $0.mode == "pip" && $0.playing == "1" }
     }
 
-    /// The system closing the window without a restore is a loss of presentation, not a Close: the same title
-    /// plays on, in the bar.
+    /// The window's X, outside a stream change of the app's own, closes the title as Close does.
     @MainActor
-    func testSystemClosingPictureInPictureKeepsTheTitle() {
+    func testClosingPictureInPictureEndsTheTitle() {
         let app = launch(key: "311", at: 600)
         move(to: .pip, in: app)
         resume(app)
-        let before = wait(app, 10, "no time passed") { $0.time >= 602 }
+        _ = wait(app, 10, "no time passed") { $0.time >= 602 }
         notify_post("marquee.uitest.pip.close")
-        let after = wait(app, 10, "the title was closed with the window") { $0.mode != "pip" }
-        XCTAssertEqual(after.key, "311", "Closing the window closed the title")
-        XCTAssertNotEqual(after.mode, "closed")
-        XCTAssertGreaterThanOrEqual(after.time, before.time - 1, "The title lost its position")
+        let after = wait(app, 10, "the title played on after the window's X") { $0.mode == "closed" }
+        XCTAssertEqual(after.key, "none")
     }
 
     /// Restoring from the window brings the same title back at its position.
