@@ -299,9 +299,10 @@ final class PlayerModel: Identifiable {
     @ObservationIgnored private var markedWatched = false
     @ObservationIgnored private var nextFromStart = false
     @ObservationIgnored private var wantsPlay: Bool
-    @ObservationIgnored private var resumesAfterInterruption = false
-    /// An interruption took the audio session; the next play activates it again first.
-    @ObservationIgnored private var audioInterrupted = false
+    @ObservationIgnored private var interruption = PlaybackAudioInterruption()
+    @ObservationIgnored private var audioWork: Task<Void, Never>?
+    @ObservationIgnored private var pictureWatch = FrozenPictureWatch()
+    @ObservationIgnored private var pictureSampleAt: TimeInterval = -.infinity
     @ObservationIgnored private var stream: Stream?
     @ObservationIgnored private var streamKey: StreamKey?
     @ObservationIgnored private var origin: TimeInterval?
@@ -311,7 +312,7 @@ final class PlayerModel: Identifiable {
     @ObservationIgnored private var itemReady = false
     @ObservationIgnored private var farSeeking = false
     /// A far seek is waiting on the engine, which may replace the run under the playing item.
-    @ObservationIgnored private var runSeekPending = false
+    @ObservationIgnored private var runSeekSerial: Int?
     @ObservationIgnored private var remuxFinished = false
     @ObservationIgnored private var transcodeOffset: TimeInterval = 0
     /// The playing server stream's `start.m3u8`, for measuring its clock (`ServerStreamClock`).
@@ -595,12 +596,22 @@ final class PlayerModel: Identifiable {
         if request.download == nil { watchQuality() }
     }
 
-    func close() {
+    fileprivate func finish(_ reason: PlaybackCloseReason) {
         guard !closed else { return }
+        switch reason {
+        case .titleEnd:
+            guard phase == .playing else { return }
+            ended()
+        case .user, .sessionEnded:
+            tearDown(reason)
+        }
+    }
+
+    private func tearDown(_ reason: PlaybackCloseReason) {
         closed = true
         let began = ContinuousClock.now
         Diag.event(.player, "close", [
-            "at": time, "duration": duration, "phase": Self.diagPhase(phase), "route": route?.kind.rawValue, "seeks": diagSeeks,
+            "reason": reason.rawValue, "at": time, "duration": duration, "phase": Self.diagPhase(phase), "route": route?.kind.rawValue, "seeks": diagSeeks,
             "stalls": diagStalls, "recoveries": recoveries?.count ?? 0, "watched": markedWatched, "start": startTiming.summary,
             "seconds": Diag.ms(since: diagOpenedAt) / 1000,
         ], .notice)
@@ -650,30 +661,57 @@ final class PlayerModel: Identifiable {
     func play() {
         Diag.event(.player, "play", ["at": time, "phase": Self.diagPhase(phase)])
         wantsPlay = true
-        resumesAfterInterruption = false
+        interruption.userActed()
         if phase == .finished {
             replay()
         } else if phase == .playing {
             if castDevice != nil {
                 session.cast.play()
-            } else if audioInterrupted {
-                // An interruption deactivates the session, and AVPlayer then plays on without sound: in 0.1.102 the
-                // picture resumed in Picture in Picture after a Bluetooth call took the audio, silent.
-                audioSession.activate { [weak self] active in
-                    guard let self, active, wantsPlay, !closed, phase == .playing, castDevice == nil else { return }
-                    audioInterrupted = false
-                    backend.play()
-                }
             } else {
-                backend.play()
+                playLocal()
+            }
+        }
+    }
+
+    private func playLocal() {
+        guard wantsPlay, !closed, phase == .playing, castDevice == nil, landing == nil else { return }
+        guard interruption.needsActivation else { backend.play(); return }
+        guard audioWork == nil else { return }
+        audioWork = Task { [weak self] in
+            guard let self else { return }
+            defer { if !Task.isCancelled { audioWork = nil } }
+            var recovery = StartRecovery()
+            while !Task.isCancelled {
+                let active = await withCheckedContinuation { continuation in
+                    self.audioSession.activate { continuation.resume(returning: $0) }
+                }
+                guard !Task.isCancelled, wantsPlay, !closed, phase == .playing, castDevice == nil, landing == nil else { return }
+                if active {
+                    interruption.activated()
+                    backend.play()
+                    return
+                }
+                guard case .retry(let delay) = recovery.failed() else {
+                    // Nothing to play into: paused and showing it beats a picture that plays on without sound.
+                    suspend()
+                    return
+                }
+                Diag.event(.player, "heal", ["reason": "audio-session", "at": time], .notice)
+                try? await Task.sleep(for: delay)
             }
         }
     }
 
     func pause() {
+        interruption.userActed()
+        suspend()
+    }
+
+    private func suspend() {
         Diag.event(.player, "pause", ["at": time])
         wantsPlay = false
-        resumesAfterInterruption = false
+        audioWork?.cancel()
+        audioWork = nil
         abandonMove()
         if castDevice != nil { session.cast.pause() } else { backend.pause() }
         interruptCountdown()
@@ -690,7 +728,7 @@ final class PlayerModel: Identifiable {
         wantsPlay = true
         seek(to: 0)
         if castDevice == nil {
-            backend.play()
+            playLocal()
         } else if castProgress?.state != .stopped {
             session.cast.play()
         }
@@ -1031,6 +1069,7 @@ final class PlayerModel: Identifiable {
 
     private func loadItem(_ ratingKey: String) {
         stopStream()
+        landing = nil
         generation += 1
         let generation = generation
         loadingKey = ratingKey
@@ -1068,7 +1107,14 @@ final class PlayerModel: Identifiable {
                 await begin(full, generation: generation)
             } catch {
                 guard generation == self.generation, !(error is CancellationError) else { return }
-                fail(Self.message(error))
+                if let error = error as? PlexError, PlaybackLifecycle.canRetryMetadata(error), case .retry(let delay) = recovery.failed() {
+                    Diag.event(.player, "heal", ["reason": "metadata-unreachable", "at": time, "delay": delay], .notice)
+                    try? await Task.sleep(for: delay)
+                    guard generation == self.generation, !Task.isCancelled else { return }
+                    loadItem(ratingKey)
+                } else {
+                    fail(Self.message(error))
+                }
             }
         }
     }
@@ -1146,11 +1192,8 @@ final class PlayerModel: Identifiable {
         } else if (isFirstItem && request.fromStart) || nextFromStart {
             start = 0
         } else {
-            let offset = Double(full.viewOffset) / 1000
-            // After a crash in 0.1.102 a cached rewatch card restarted an episode 13 minutes in: the fresh item says
-            // whether this rewatch has been in it.
-            let pastViewing = isFirstItem && request.resumesAfter.map { since in !(full.lastViewedAt.map { $0 > since } ?? false) } == true
-            start = !pastViewing && offset > 0 && (duration == 0 || offset < duration * 0.95) ? offset : 0
+            start = PlaybackLifecycle.resumeOffset(offset: Double(full.viewOffset) / 1000, duration: duration,
+                                                  lastViewed: full.lastViewedAt, rewatchSince: isFirstItem ? request.resumesAfter : nil)
         }
         isFirstItem = false
         time = start
@@ -1492,7 +1535,7 @@ final class PlayerModel: Identifiable {
             guard let self, !Task.isCancelled, generation == self.generation else { return }
             let seconds = StartRecovery.readyDeadline.components.seconds
             streamFailed(PlaybackFailure(
-                text: "\(library.server.name) didn't start the video in time.",
+                text: "The video didn't start in time.",
                 detail: "Not ready \(seconds) s after the stream was opened"
             ))
         }
@@ -1616,6 +1659,11 @@ final class PlayerModel: Identifiable {
 
     /// - Parameter measured: false when the stream's last reads say nothing of its link.
     private func stopStream(measured: Bool = true) {
+        audioWork?.cancel()
+        audioWork = nil
+        runSeekSerial = nil
+        pictureWatch = FrozenPictureWatch()
+        pictureSampleAt = -.infinity
         abandonMove()
         eventsTask?.cancel()
         eventsTask = nil
@@ -2276,8 +2324,8 @@ final class PlayerModel: Identifiable {
         // A stream that was itself starting by this reconnect has its landing as the position.
         let at = landing ?? time
         let seconds = Double(wait.components.seconds) + Double(wait.components.attoseconds) / 1e18
-        Diag.event(.player, "stream.reconnect", [
-            "n": attempt, "after": seconds, "reason": failure.detail, "route": route.kind.rawValue, "at": at,
+        Diag.event(.player, "heal", [
+            "reason": failure.detail, "at": at, "n": attempt, "after": seconds, "route": route.kind.rawValue,
         ], .warning)
         if !reconnecting { reconnectBegan = .now }
         reconnecting = true
@@ -2294,7 +2342,7 @@ final class PlayerModel: Identifiable {
             if let address { await library.connection.reportFailure(of: address) }
             try? await Task.sleep(for: wait)
             guard generation == self.generation, !Task.isCancelled else { return }
-            await startStream(at: at, generation: generation)
+            await startStream(at: landing ?? at, generation: generation)
         }
         return true
     }
@@ -2303,13 +2351,10 @@ final class PlayerModel: Identifiable {
         Diag.event(.player, "stream.failed", [
             "error": failure.text, "detail": failure.detail, "route": route?.kind.rawValue, "stream": diagStream, "at": time,
         ], .warning)
-        if request.download != nil { fail(failure); return }
-        guard !closed, phase != .finished, let route else {
-            fail(failure)
-            return
-        }
+        guard !closed, phase == .playing || phase == .loading else { return }
+        guard request.download == nil, let route else { fail(failure); return }
         if reconnect(after: failure, route: route) { return }
-        let at = time
+        let at = landing ?? time
         generation += 1
         let generation = generation
         loadTask?.cancel()
@@ -2321,7 +2366,7 @@ final class PlayerModel: Identifiable {
             }
             onDeviceFailed = true
             if route.kind == .remux { distrustLink() }
-            Diag.event(.player, "recover", ["how": "server"], .notice)
+            Diag.event(.player, "heal", ["reason": "server-fallback", "at": at], .notice)
             if let part { session.player.phoneFailures.insert(part.id) }
             fallback = failure.detail
             stopStream()
@@ -2335,7 +2380,7 @@ final class PlayerModel: Identifiable {
         case .serverTranscode where !route.audioEnhancements.isEmpty && !enhancementRefused:
             // Refused with the sound reworked: the same video plays without it.
             enhancementRefused = true
-            Diag.event(.player, "recover", ["how": "without-enhancements"], .notice)
+            Diag.event(.player, "heal", ["reason": "without-enhancements", "at": at], .notice)
             stopStream()
             enterLoading()
             loadTask = Task { [weak self] in
@@ -2349,7 +2394,7 @@ final class PlayerModel: Identifiable {
                 fail(PlaybackFailure(text: "\(library.server.name) couldn't start the video.", detail: failure.detail))
                 return
             }
-            Diag.event(.player, "recover", ["how": "retry", "delay": delay], .notice)
+            Diag.event(.player, "heal", ["reason": "server-start", "at": at, "delay": delay], .notice)
             // The next try is a new session, on whichever address answers by then.
             let address = streamConnection
             stopStream()
@@ -2374,6 +2419,7 @@ final class PlayerModel: Identifiable {
         let message = failure.text
         reconnecting = false
         // Work still under way for the failed stream, a landing among it, ends here.
+        time = landing ?? time
         generation += 1
         stopStream()
         report(.stopped)
@@ -2460,12 +2506,21 @@ final class PlayerModel: Identifiable {
                 land()
             }
         case .failed(let failure):
-            if runSeekPending { return }
+            if runSeekSerial == seekSerial { return }
             if failure.isNotFound, conversionFailed() { return }
             streamFailed(failure)
         case .ended:
-            if runSeekPending { return }
-            ended()
+            // The engine closes a remux's playlist only after its run completes, so an end before that is the
+            // run's, not the title's. Plex's listed length is no witness: a file can be shorter than it.
+            var complete = true
+            if case .remux(let remux) = stream { complete = remux.progress.isFinished }
+            switch PlaybackLifecycle.end(transitioning: closed || phase != .playing || runSeekSerial == seekSerial,
+                                         sourceComplete: complete) {
+            case .ignore: break
+            case .finish: finish(.titleEnd)
+            case .recover:
+                streamFailed(PlaybackFailure(text: "The stream ended before the title.", detail: "premature-end"))
+            }
         case .externalPlayback(let active):
             externalPlaybackChanged(active)
         case .presentationSize(let size):
@@ -2527,7 +2582,7 @@ final class PlayerModel: Identifiable {
             wroteBack = true
             writeBack()
         }
-        if wantsPlay { backend.play() }
+        if wantsPlay { playLocal() }
         let first = startTiming.milliseconds(.playing) == nil
         startTiming.mark(.playing)
         if let origin { time = backend.itemTime + origin }
@@ -2569,7 +2624,7 @@ final class PlayerModel: Identifiable {
             let now = backend.itemTime
             let short = !done || abs(now - local) > 1
             Diag.event(.player, "seek.result", ["to": local, "now": now, "ok": done, "ms": Diag.ms(since: started)], short ? .notice : .debug)
-            guard serial == seekSerial else { return }
+            guard serial == seekSerial, !Task.isCancelled else { return }
             isSeeking = false
             publishPosition()
         }
@@ -2591,8 +2646,8 @@ final class PlayerModel: Identifiable {
             guard let self, serial == seekSerial, !Task.isCancelled, case .remux(let current) = stream, current === remux else { return }
             Diag.event(.player, "far.seek", ["to": target, "written": remux.progress.mediaSeconds])
             // The item stays up while the engine decides, and a replaced run ends it: that end is not a failure.
-            runSeekPending = true
-            defer { runSeekPending = false }
+            runSeekSerial = serial
+            defer { if runSeekSerial == serial { runSeekSerial = nil } }
             do {
                 // The run may have written the target already, but the item seeks only inside what its live playlist
                 // lists, three target durations short of what is written: in 0.1.102 a reused run refused the
@@ -2642,7 +2697,22 @@ final class PlayerModel: Identifiable {
         if Date.now.timeIntervalSince(lastReport) >= 1 { report() }
         reconnection.playing(at: movie)
         checkSkip(at: movie, pending: isBuffering || !isPlaying)
+        checkPicture(at: movie)
         sample(at: movie)
+    }
+
+    /// Logs a picture that shows no frames while the title plays on. Not a heal: a layer off screen (Picture in
+    /// Picture, 0.1.115) and the first sample after a start or a landing read 0 too, and no report of a frozen
+    /// picture carries the reading yet.
+    private func checkPicture(at movie: TimeInterval) {
+        guard abs(movie - pictureSampleAt) >= 1 else { return }
+        pictureSampleAt = movie
+        let shown = !inBackground && pictureInPicture?.isActive != true && !session.player.onGlasses
+            && layerView.window != nil && !layerView.isHidden && !isExternalPlayback && castDevice == nil && wantsPlay && pictureMoves
+        let track = shown ? backend.player?.currentItem?.tracks.first { $0.isEnabled && $0.assetTrack?.mediaType == .video } : nil
+        if pictureWatch.sample(at: movie, displayedFPS: track?.currentVideoFrameRate) {
+            Diag.event(.player, "picture.frozen", ["at": movie, "stream": diagStream], .warning)
+        }
     }
 
     private func stateChanged(playing: Bool, buffering: Bool) {
@@ -3430,16 +3500,10 @@ final class PlayerModel: Identifiable {
     private func interrupted(began: Bool, shouldResume: Bool) {
         Diag.event(.audio, "interruption", ["began": began, "resume": shouldResume, "wantsPlay": wantsPlay], .notice)
         if began {
-            audioInterrupted = true
-            // The wish to play is kept, not the player's state: a stream still loading, or one AVPlayer
-            // paused before the news arrived, plays on all the same.
-            let resumes = resumesAfterInterruption || wantsPlay
-            pause()
-            resumesAfterInterruption = resumes
-        } else {
-            let resumes = resumesAfterInterruption
-            resumesAfterInterruption = false
-            if shouldResume, resumes { play() }
+            interruption.began(wantsPlay: wantsPlay)
+            suspend()
+        } else if interruption.ended(shouldResume: shouldResume) {
+            play()
         }
     }
 
@@ -3453,6 +3517,13 @@ final class PlayerModel: Identifiable {
         controlsReachChanged()
         guard !(pictureInPicture?.isActive ?? false), !isExternalPlayback else { return }
         layerView.playerLayer.player = nil
+    }
+
+    fileprivate func pictureWindowLost() {
+        if inBackground, !isExternalPlayback { layerView.playerLayer.player = nil }
+        // AVKit does not identify a press on the window's X. Keep a paused player paused;
+        // a stream already seeking or reconnecting will honour its original intent on landing.
+        if phase == .playing, landing == nil, !isSeeking, backend.player?.timeControlStatus == .paused { pause() }
     }
 
     private func enteringForeground() {
@@ -3620,11 +3691,11 @@ final class PlayerCenter {
                 }
             }
             pictureInPicture.onClose = { [weak self, weak model] in
-                Diag.event(.player, "pip", ["state": "closed"])
-                guard let self, let model, active === model, presented == nil else { return }
-                model.close()
-                active = nil
-                minimised = false
+                guard let self, let model, active === model, presented == nil, closingFilm !== model else { return }
+                Diag.event(.player, "heal", ["reason": "pip-window-lost", "at": model.time], .notice)
+                minimised = true
+                barShowsPicture = true
+                model.pictureWindowLost()
             }
         }
         active = model
@@ -3671,10 +3742,10 @@ final class PlayerCenter {
     }
 
     /// Ends the playback now: there is no cover to wait for (the bar's stop, the glasses, the tabs going).
-    private func end(_ model: PlayerModel) {
+    private func end(_ model: PlayerModel, _ reason: PlaybackCloseReason = .user) {
         if presented === model { presented = nil }
         if active === model {
-            model.close()
+            model.finish(reason)
             active = nil
             minimised = false
         }
@@ -3696,7 +3767,7 @@ final class PlayerCenter {
         closeFallback = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled, let self else { return }
-            if let model = closingFilm, model === active { dismissed() }
+            if let model = closingFilm, model === active { end(model) }
             if let model = closingLive, model === live { liveDismissed() }
         }
     }
@@ -3731,16 +3802,16 @@ final class PlayerCenter {
         }
     }
 
-    /// The full-screen player went away: playback ends unless Picture in Picture carries it, or the
-    /// player was minimised and the bar does.
+    /// A disappearing cover only confirms a close already requested for this model.
     func dismissed() {
-        guard !onGlasses, presented == nil, let model = active, !(model.pictureInPicture?.isActive ?? false) else { return }
-        if minimised {
+        guard !onGlasses, presented == nil, let model = active else { return }
+        if closingFilm === model {
+            closingFilm = nil
+            end(model)
+        } else if model.pictureInPicture?.isActive != true {
+            minimised = true
             barShowsPicture = true
-            return
         }
-        model.close()
-        active = nil
     }
 
     /// The live player's screen went away: the channel stops and the tuner is freed unless the bar plays it.
@@ -3758,11 +3829,11 @@ final class PlayerCenter {
     /// them, so what they showed ends; a film's full-screen cover hangs from the root and stays.
     func tabsLeft() {
         if let live { endLive(live) }
-        if presented == nil, minimised, let active { end(active) }
+        if presented == nil, minimised, let active { end(active, .sessionEnded) }
     }
 
-    func stopAll() {
-        active?.close()
+    func stopAll(_ reason: PlaybackCloseReason = .user) {
+        active?.finish(reason)
         active = nil
         live?.close()
         live = nil
@@ -3819,7 +3890,7 @@ extension PlayerModel: CastPlayer {
         case .finished:
             Diag.event(.player, "cast.finished")
             castTask?.cancel()
-            ended()
+            finish(.titleEnd)
         case .failed:
             Diag.event(.player, "cast.failed", ["route": route?.kind.rawValue, "retried": castReceiverFailed], .warning)
             if route?.kind == .directPlay, !castReceiverFailed {
@@ -3835,6 +3906,7 @@ extension PlayerModel: CastPlayer {
         case nil:
             guard progress.state != .stopped else { return }
             if phase == .loading, progress.state != .buffering {
+                // A receiver sends no local backend landing event.
                 recovery.reset()
                 phase = .playing
                 stageTask?.cancel()

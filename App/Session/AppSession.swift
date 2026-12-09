@@ -266,7 +266,7 @@ final class AppSession {
     func switchUser(_ profile: PlexHomeUser, pin: String?) async throws {
         guard let tv = plexTV else { return }
         let token = try await tv.switchHomeUser(profile, pin: pin)
-        player.stopAll()
+        player.stopAll(.sessionEnded)
         let profileTV = makePlexTV(token: token)
         let found = try await profileTV.servers()
         storage.accountToken = token
@@ -292,7 +292,7 @@ final class AppSession {
         for task in [signInTask, refreshTask, addressTask] { task?.cancel() }
         showsProfileSwitcher = false
         showsSettings = false
-        player.stopAll()
+        player.stopAll(.sessionEnded)
         storage.clearSignIn()
         backup.setAccount(nil)
         plexTV = nil

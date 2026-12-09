@@ -116,6 +116,7 @@ final class AVPlayerBackend: VideoBackend, GainSink {
     private var playerObservations: [NSKeyValueObservation] = []
     private var itemObservations: [NSKeyValueObservation] = []
     private var itemNotifications: [any NSObjectProtocol] = []
+    private var observedItem: AVPlayerItem?
     private var playerNotifications: [any NSObjectProtocol] = []
     /// The second, silent player holding the next stream (`openStandby`).
     private var standby: AVPlayer?
@@ -301,9 +302,13 @@ final class AVPlayerBackend: VideoBackend, GainSink {
     }
 
     private func observe(_ item: AVPlayerItem) {
+        observedItem = item
         itemObservations = [
-            item.observe(\.status, options: [.new]) { [weak self] _, _ in
-                Task { @MainActor in self?.statusChanged() }
+            item.observe(\.status, options: [.new]) { [weak self, weak item] _, _ in
+                Task { @MainActor in
+                    guard let self, let item, self.observedItem === item, self.avPlayer.currentItem === item else { return }
+                    self.statusChanged()
+                }
             },
             item.observe(\.presentationSize, options: [.new]) { [weak self] _, _ in
                 Task { @MainActor in self?.sizeChanged() }
@@ -311,12 +316,18 @@ final class AVPlayerBackend: VideoBackend, GainSink {
         ]
         let center = NotificationCenter.default
         itemNotifications = [
-            center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.onEvent?(.ended) }
+            center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self, weak item] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let item, self.observedItem === item, self.avPlayer.currentItem === item else { return }
+                    self.onEvent?(.ended)
+                }
             },
-            center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] note in
+            center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self, weak item] note in
                 let failure = PlaybackFailure(note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? NSError)
-                MainActor.assumeIsolated { self?.onEvent?(.failed(failure)) }
+                MainActor.assumeIsolated {
+                    guard let self, let item, self.observedItem === item, self.avPlayer.currentItem === item else { return }
+                    self.onEvent?(.failed(failure))
+                }
             },
             center.addObserver(forName: AVPlayerItem.playbackStalledNotification, object: item, queue: .main) { [weak self, weak item] _ in
                 Diag.event(.player, "item.stalled", [:], .notice)
@@ -379,6 +390,7 @@ final class AVPlayerBackend: VideoBackend, GainSink {
     }
 
     private func clearItem() {
+        observedItem = nil
         stallTask?.cancel()
         stallTask = nil
         itemObservations.forEach { $0.invalidate() }
