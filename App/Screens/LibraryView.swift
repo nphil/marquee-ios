@@ -371,7 +371,7 @@ private struct SectionBrowser: View {
                     PosterCell(item: item, width: metrics.cellWidth, zoomID: zoomID)
                 }
                 .buttonStyle(.press)
-                .showWatchedMenu(item) { shown in _ = loader.patch(item.markedWatched(shown)) }
+                .tileMenu(item, zoomID: zoomID, show: { shown in _ = loader.patch(item.markedWatched(shown)) })
                 .id(item.id)
                 .onAppear { loader.cellAppeared(item.id) }
             }

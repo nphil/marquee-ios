@@ -34,6 +34,7 @@ struct SearchView: View {
                         ForEach(group.rows) { row in
                             Button { open(row.route) } label: { ResultRow(row: row) }
                                 .buttonStyle(.plain)
+                                .tileMenu(row.item, zoomID: row.route.zoomID)
                                 .listRowBackground(theme.canvas)
                                 .listRowSeparatorTint(theme.edge)
                         }
@@ -252,8 +253,11 @@ private struct ResultRow: View {
         let art: String?
         let isPerson: Bool
         let route: Route
+        /// The title behind the row, for its long-press menu; nil for a person.
+        let item: PlexMetadata?
 
         init(item: PlexMetadata) {
+            self.item = item
             id = item.ratingKey
             title = item.title
             detail = item.kindLine
@@ -263,6 +267,7 @@ private struct ResultRow: View {
         }
 
         init(person: PlexDirectory, role: String) {
+            item = nil
             let name = person.tag ?? person.title
             id = "person/\(person.key)"
             title = name

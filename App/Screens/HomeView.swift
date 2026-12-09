@@ -295,8 +295,8 @@ private struct PlacesMenu: ViewModifier {
     }
 }
 
-/// The Continue Watching row: snapping 16:9 cards. A tap resumes; a long press offers Details, Mark
-/// Watched, Mark Show Watched (on an episode) and Remove from Continue Watching. A card made for a show
+/// The Continue Watching row: snapping 16:9 cards. A tap resumes; a long press offers the shared title
+/// menu, Mark Show Watched (on an episode) and Remove from Continue Watching. A card made for a show
 /// watched again plays from its start, and removing it hides it until the show is viewed again.
 private struct ContinueShelf: View {
     let hub: PlexHub
@@ -307,7 +307,6 @@ private struct ContinueShelf: View {
     let dismissRewatch: @MainActor (PlexMetadata, Int) -> Void
 
     @Environment(\.sessionActions) private var session
-    @Environment(\.openRoute) private var openRoute
     private let actions = ItemActions()
 
     var body: some View {
@@ -323,10 +322,11 @@ private struct ContinueShelf: View {
                             ContinueCard(item: item, width: cardWidth, zoomID: zoomID)
                         }
                         .buttonStyle(PressButtonStyle(cornerRadius: Radius.card))
-                        .contextMenu { menu(item, index: index, zoomID: zoomID) }
+                        .tileMenu(item, zoomID: zoomID, show: { watched in setShown(!watched, item, index) }) {
+                            extras(item, index: index)
+                        }
                         .accessibilityIdentifier("continue.\(item.ratingKey)")
                         .accessibilityHint("Resumes playback")
-                        .accessibilityActions { menu(item, index: index, zoomID: zoomID) }
                     }
                 }
                 .scrollTargetLayout()
@@ -337,33 +337,9 @@ private struct ContinueShelf: View {
         }
     }
 
+    /// After the shared title menu: Mark Show Watched on an episode, and Remove from Continue Watching.
     @ViewBuilder
-    private func menu(_ item: PlexMetadata, index: Int, zoomID: String) -> some View {
-        // Named for where each goes: an episode card reaches its own page, its season's and its show's.
-        switch item.type {
-        case .episode:
-            Button("Go to Episode", systemImage: "info.circle") { openRoute(.item(ratingKey: item.ratingKey, zoomID: zoomID)) }
-            if let season = item.parentRatingKey {
-                Button("Go to Season", systemImage: "square.stack") { openRoute(.item(ratingKey: season)) }
-            }
-            if let show = item.grandparentRatingKey {
-                Button("Go to Show", systemImage: "tv") { openRoute(.item(ratingKey: show)) }
-            }
-        case .season:
-            Button("Go to Season", systemImage: "square.stack") { openRoute(.item(ratingKey: item.ratingKey, zoomID: zoomID)) }
-            if let show = item.parentRatingKey {
-                Button("Go to Show", systemImage: "tv") { openRoute(.item(ratingKey: show)) }
-            }
-        case .show:
-            Button("Go to Show", systemImage: "tv") { openRoute(.item(ratingKey: item.ratingKey, zoomID: zoomID)) }
-        case .movie:
-            Button("Go to Movie", systemImage: "film") { openRoute(.item(ratingKey: item.ratingKey, zoomID: zoomID)) }
-        default:
-            Button("Details", systemImage: "info.circle") { openRoute(.item(ratingKey: item.ratingKey, zoomID: zoomID)) }
-        }
-        Button("Mark Watched", systemImage: "checkmark.circle") {
-            actions.setWatched(true, item) { watched in setShown(!watched, item, index) }
-        }
+    private func extras(_ item: PlexMetadata, index: Int) -> some View {
         if item.type == .episode, let show = item.grandparentRatingKey {
             Button("Mark Show Watched", systemImage: "checkmark.circle.fill") {
                 // Every card of the show leaves at once, as the server drops its Continue Watching entries.
