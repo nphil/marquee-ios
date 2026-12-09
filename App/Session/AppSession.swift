@@ -621,6 +621,7 @@ final class AppSession {
     private func playForUITest(_ library: PlexLibrary) {
         let defaults = UserDefaults.standard
         guard FakePlex.isActive, let key = defaults.string(forKey: "marquee.uitest.play") else { return }
+        PlaybackProbe.install(session: self)
         Task {
             guard let item = try? await library.metadata(key) else { return }
             let delay = defaults.integer(forKey: "marquee.uitest.introSkipDelay")

@@ -1,0 +1,118 @@
+{
+ "MediaContainer": {
+  "size": 1,
+  "Metadata": [
+   {
+    "ratingKey": "311",
+    "key": "/library/metadata/311",
+    "guid": "plex://episode/62a1b2c3d4e5f60718000311",
+    "type": "episode",
+    "title": "Episode 24",
+    "index": 24,
+    "parentIndex": 2,
+    "year": 2023,
+    "parentRatingKey": "302",
+    "parentTitle": "Season 2",
+    "grandparentRatingKey": "301",
+    "grandparentTitle": "The Apothecary Diaries",
+    "grandparentGuid": "plex://show/62a1b2c3d4e5f60718000301",
+    "duration": 1424021,
+    "thumb": "/art/caminandes-2-still.jpg",
+    "parentThumb": "/art/caminandes-poster.jpg",
+    "grandparentThumb": "/art/caminandes-poster.jpg",
+    "grandparentArt": "/art/caminandes-backdrop.jpg",
+    "addedAt": 1759568000,
+    "librarySectionID": 2,
+    "Media": [
+     {
+      "id": 31110,
+      "duration": 1424021,
+      "bitrate": 8000,
+      "width": 1920,
+      "height": 1080,
+      "videoResolution": "1080",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "container": "mp4",
+      "Part": [
+       {
+        "id": 3111,
+        "key": "/library/parts/3111/file.mp4",
+        "duration": 1424021,
+        "file": "/media/shows/The Apothecary Diaries/s02e24.mp4",
+        "size": 1424021000,
+        "container": "mp4",
+        "Stream": [
+         {
+          "id": 31111,
+          "streamType": 1,
+          "codec": "h264",
+          "default": true,
+          "displayTitle": "1080p (H.264)"
+         },
+         {
+          "id": 31112,
+          "streamType": 2,
+          "codec": "aac",
+          "channels": 2,
+          "default": true,
+          "selected": true,
+          "language": "English",
+          "languageCode": "eng",
+          "displayTitle": "English (AAC Stereo)",
+          "extendedDisplayTitle": "English (AAC Stereo)"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "Marker": [
+     {
+      "id": 3110,
+      "type": "credits",
+      "startTimeOffset": 1234440,
+      "endTimeOffset": 1322780
+     }
+    ],
+    "Chapter": [
+     {
+      "id": 3110,
+      "index": 1,
+      "tag": "Opening",
+      "startTimeOffset": 0,
+      "endTimeOffset": 90007
+     },
+     {
+      "id": 3111,
+      "index": 2,
+      "tag": "Part A",
+      "startTimeOffset": 90007,
+      "endTimeOffset": 637011
+     },
+     {
+      "id": 3112,
+      "index": 3,
+      "tag": "Part B",
+      "startTimeOffset": 637011,
+      "endTimeOffset": 1234440
+     },
+     {
+      "id": 3113,
+      "index": 4,
+      "tag": "Ending",
+      "startTimeOffset": 1234440,
+      "endTimeOffset": 1322780
+     },
+     {
+      "id": 3114,
+      "index": 5,
+      "tag": "Part C",
+      "startTimeOffset": 1322780,
+      "endTimeOffset": 1424020
+     }
+    ]
+   }
+  ]
+ }
+}

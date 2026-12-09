@@ -1,0 +1,61 @@
+{
+ "MediaContainer": {
+  "size": 2,
+  "identifier": "com.plexapp.plugins.library",
+  "playQueueID": 5311,
+  "playQueueSelectedItemID": 7311,
+  "playQueueSelectedItemOffset": 0,
+  "playQueueSelectedMetadataItemID": "311",
+  "playQueueShuffled": false,
+  "playQueueTotalCount": 2,
+  "playQueueVersion": 1,
+  "Metadata": [
+   {
+    "ratingKey": "311",
+    "key": "/library/metadata/311",
+    "guid": "plex://episode/62a1b2c3d4e5f60718000311",
+    "type": "episode",
+    "title": "Episode 24",
+    "index": 24,
+    "parentIndex": 2,
+    "year": 2023,
+    "parentRatingKey": "302",
+    "parentTitle": "Season 2",
+    "grandparentRatingKey": "301",
+    "grandparentTitle": "The Apothecary Diaries",
+    "grandparentGuid": "plex://show/62a1b2c3d4e5f60718000301",
+    "duration": 1424021,
+    "thumb": "/art/caminandes-2-still.jpg",
+    "parentThumb": "/art/caminandes-poster.jpg",
+    "grandparentThumb": "/art/caminandes-poster.jpg",
+    "grandparentArt": "/art/caminandes-backdrop.jpg",
+    "addedAt": 1759568000,
+    "librarySectionID": 2,
+    "playQueueItemID": 7311
+   },
+   {
+    "ratingKey": "312",
+    "key": "/library/metadata/312",
+    "guid": "plex://episode/62a1b2c3d4e5f60718000312",
+    "type": "episode",
+    "title": "Season 3 Episode 1",
+    "index": 1,
+    "parentIndex": 3,
+    "year": 2023,
+    "parentRatingKey": "303",
+    "parentTitle": "Season 3",
+    "grandparentRatingKey": "301",
+    "grandparentTitle": "The Apothecary Diaries",
+    "grandparentGuid": "plex://show/62a1b2c3d4e5f60718000301",
+    "duration": 300000,
+    "thumb": "/art/caminandes-2-still.jpg",
+    "parentThumb": "/art/caminandes-poster.jpg",
+    "grandparentThumb": "/art/caminandes-poster.jpg",
+    "grandparentArt": "/art/caminandes-backdrop.jpg",
+    "addedAt": 1759568000,
+    "librarySectionID": 2,
+    "playQueueItemID": 7312
+   }
+  ]
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "MediaContainer": {
+  "size": 2,
+  "identifier": "com.plexapp.plugins.library",
+  "playQueueID": 5412,
+  "playQueueSelectedItemID": 7412,
+  "playQueueSelectedItemOffset": 0,
+  "playQueueSelectedMetadataItemID": "412",
+  "playQueueShuffled": false,
+  "playQueueTotalCount": 2,
+  "playQueueVersion": 1,
+  "Metadata": [
+   {
+    "ratingKey": "411",
+    "key": "/library/metadata/411",
+    "guid": "plex://episode/62a1b2c3d4e5f60718000411",
+    "type": "episode",
+    "title": "Episode 9",
+    "index": 9,
+    "parentIndex": 1,
+    "year": 2023,
+    "parentRatingKey": "402",
+    "parentTitle": "Season 1",
+    "grandparentRatingKey": "401",
+    "grandparentTitle": "One-Punch Man",
+    "grandparentGuid": "plex://show/62a1b2c3d4e5f60718000401",
+    "duration": 1462060,
+    "thumb": "/art/caminandes-2-still.jpg",
+    "parentThumb": "/art/caminandes-poster.jpg",
+    "grandparentThumb": "/art/caminandes-poster.jpg",
+    "grandparentArt": "/art/caminandes-backdrop.jpg",
+    "addedAt": 1759568000,
+    "librarySectionID": 2,
+    "playQueueItemID": 7411
+   },
+   {
+    "ratingKey": "412",
+    "key": "/library/metadata/412",
+    "guid": "plex://episode/62a1b2c3d4e5f60718000412",
+    "type": "episode",
+    "title": "Episode 10",
+    "index": 10,
+    "parentIndex": 1,
+    "year": 2023,
+    "parentRatingKey": "402",
+    "parentTitle": "Season 1",
+    "grandparentRatingKey": "401",
+    "grandparentTitle": "One-Punch Man",
+    "grandparentGuid": "plex://show/62a1b2c3d4e5f60718000401",
+    "duration": 1462060,
+    "thumb": "/art/caminandes-2-still.jpg",
+    "parentThumb": "/art/caminandes-poster.jpg",
+    "grandparentThumb": "/art/caminandes-poster.jpg",
+    "grandparentArt": "/art/caminandes-backdrop.jpg",
+    "addedAt": 1759568000,
+    "librarySectionID": 2,
+    "playQueueItemID": 7412
+   }
+  ]
+ }
+}

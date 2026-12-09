@@ -413,7 +413,7 @@ final class PlayerModel: Identifiable {
         // The surface is sized to the picture for every aspect, so the layer only has to fill it.
         layerView.playerLayer.videoGravity = .resize
         layerView.playerLayer.player = backend.player
-        pictureInPicture = backend.player == nil ? nil : PictureInPicture(layer: layerView.playerLayer)
+        pictureInPicture = PictureInPicture.make(layer: layerView.playerLayer, hasPlayer: backend.player != nil)
         var offersEnhance = backend.player != nil
         #if DEBUG
         // The still frame has no player, but the tests drive the Enhance Picture menu on it.
