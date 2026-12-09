@@ -77,6 +77,7 @@ struct PersonView: View {
                             PosterCell(item: item, width: metrics.cellWidth, zoomID: zoomID)
                         }
                         .buttonStyle(.press)
+                        .tileMenu(item, zoomID: zoomID)
                     }
                 }
             }

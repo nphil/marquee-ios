@@ -22,7 +22,7 @@ struct WatchlistView: View {
                                 PosterCell(item: item, width: metrics.cellWidth, zoomID: zoomID)
                             }
                             .buttonStyle(.press)
-                            .watchlistMenu(item)
+                            .tileMenu(item, zoomID: zoomID, inWatchlist: true) { RemoveFromWatchlistButton(item: item) }
                             .onAppear { titles.cellAppeared(item.id) }
                         }
                     }
@@ -82,27 +82,5 @@ struct WatchlistShelf: View {
                 watchlist: true
             )
         }
-    }
-}
-
-/// A long press on a watchlist title offers Remove from Watchlist.
-private struct WatchlistMenu: ViewModifier {
-    let item: PlexMetadata
-    private let actions = ItemActions()
-
-    func body(content: Content) -> some View {
-        content.contextMenu {
-            if let guid = item.guid, actions.canWatchlist(guid) {
-                Button("Remove from Watchlist", systemImage: "bookmark.slash", role: .destructive) {
-                    actions.setWatchlisted(false, guid: guid) { _ in }
-                }
-            }
-        }
-    }
-}
-
-extension View {
-    func watchlistMenu(_ item: PlexMetadata) -> some View {
-        modifier(WatchlistMenu(item: item))
     }
 }

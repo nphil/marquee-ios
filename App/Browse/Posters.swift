@@ -103,36 +103,6 @@ struct PosterCell: View {
     }
 }
 
-/// A long press on a show's poster offers Mark Show Watched or Unwatched; Plex marks every episode. Other
-/// titles have no menu of their own, so their long press does nothing.
-private struct ShowWatchedMenu: ViewModifier {
-    let item: PlexMetadata
-    let show: @MainActor (Bool) -> Void
-    private let actions = ItemActions()
-
-    func body(content: Content) -> some View {
-        if item.type == .show {
-            content.contextMenu {
-                Button(
-                    item.isWatched ? "Mark Show Unwatched" : "Mark Show Watched",
-                    systemImage: item.isWatched ? "circle" : "checkmark.circle"
-                ) {
-                    actions.setWatched(!item.isWatched, item, show: show)
-                }
-            }
-        } else {
-            content
-        }
-    }
-}
-
-extension View {
-    /// `show` puts the new state on screen ahead of the server, as for `ItemActions.setWatched`.
-    func showWatchedMenu(_ item: PlexMetadata, show: @escaping @MainActor (Bool) -> Void = { _ in }) -> some View {
-        modifier(ShowWatchedMenu(item: item, show: show))
-    }
-}
-
 /// Press feedback for posters and cards: the .97 scale, or the wash under Reduce Motion (DESIGN §9).
 struct PressButtonStyle: ButtonStyle {
     var cornerRadius: CGFloat = Radius.tile
@@ -209,7 +179,7 @@ struct ShelfHeader: View {
 
 /// A row of posters under its header; each opens its detail page, zooming from its art. The first six
 /// fade in 30 ms apart the first time the shelf appears (DESIGN §9). A watchlist shelf holds titles the
-/// server may not have, and a long press takes one off the watchlist.
+/// server may not have, and its long press adds Remove from Watchlist.
 struct PosterShelf: View {
     let id: String
     let title: String
@@ -255,13 +225,13 @@ struct PosterShelf: View {
                 PosterCell(item: item, width: Size.gridMin, zoomID: zoomID)
             }
             .buttonStyle(.press)
-            .watchlistMenu(item)
+            .tileMenu(item, zoomID: zoomID, inWatchlist: true) { RemoveFromWatchlistButton(item: item) }
         } else {
             NavigationLink(value: Route.to(item, zoomID: zoomID)) {
                 PosterCell(item: item, width: Size.gridMin, zoomID: zoomID)
             }
             .buttonStyle(.press)
-            .showWatchedMenu(item)
+            .tileMenu(item, zoomID: zoomID)
         }
     }
 

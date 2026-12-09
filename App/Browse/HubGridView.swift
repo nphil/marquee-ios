@@ -25,6 +25,7 @@ struct HubGridView: View {
                                 PosterCell(item: item, width: metrics.cellWidth, zoomID: zoomID)
                             }
                             .buttonStyle(.press)
+                            .tileMenu(item, zoomID: zoomID)
                             .onAppear { titles.cellAppeared(item.id) }
                         }
                     }
