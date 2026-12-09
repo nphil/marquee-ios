@@ -1604,6 +1604,13 @@ final class PlayerModel: Identifiable {
         }
     }
 
+    /// Lets the playing item go before its replacement. Picture in Picture closes the moment its player has no
+    /// item (Isabel's PiP closed at every auto skip that restarted the remux, 0.1.115), so while the window is
+    /// up the item is held, paused and unobserved, until the next `load` replaces it.
+    private func releaseItem() {
+        if pictureInPicture?.isActive ?? false { backend.hold() } else { backend.load(nil) }
+    }
+
     /// - Parameter measured: false when the stream's last reads say nothing of its link.
     private func stopStream(measured: Bool = true) {
         abandonMove()
@@ -1619,7 +1626,7 @@ final class PlayerModel: Identifiable {
         lastTransfer = nil
         longestWait = 0
         enhance?.detach()
-        if pictureInPicture?.isActive ?? false { backend.hold() } else { backend.load(nil) }
+        releaseItem()
         previewFile = nil
         itemReady = false
         farSeeking = false
@@ -2597,7 +2604,7 @@ final class PlayerModel: Identifiable {
                     return
                 }
                 // The old item is let go first, so its end does not count as a failure.
-                backend.load(nil)
+                releaseItem()
                 itemReady = false
                 // The new run's timeline can arrive before this resumes, while the old origin still stood.
                 origin = remux.timelineOrigin
