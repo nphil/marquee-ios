@@ -120,8 +120,6 @@ struct PlayerView: View {
         .statusBarHidden(!model.chromeVisible)
         .persistentSystemOverlays(model.chromeVisible ? .automatic : .hidden)
         .animation(.snappy(duration: 0.3), value: model.showsEnhance)
-        .accessibilityAction(.escape) { minimise() }
-        .accessibilityAction(.magicTap) { model.togglePlay() }
         .diagPresentation("player.episodes", isPresented: model.showsEpisodes && !sideLayout)
         .sheet(isPresented: Binding(get: { model.showsEpisodes && !sideLayout }, set: { if !$0 { model.showsEpisodes = false } })) {
             EpisodeSheet(model: model) { model.showsEpisodes = false }
@@ -173,8 +171,13 @@ struct PlayerView: View {
             PlayerOrientation.closed()
             frames.reset(nil)
         }
+        // The actions go on the container after it is made, not on the bare stack beneath it: with the controls
+        // hidden the offer is the container's only child, and the container's actions gave that child the whole
+        // screen as its frame (VoiceOver, Voice Control and a centre tap aimed at the screen, not the pill).
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("player")
+        .accessibilityAction(.escape) { minimise() }
+        .accessibilityAction(.magicTap) { model.togglePlay() }
     }
 
     /// Opposite the subtitles, clear of the chrome while it shows.
