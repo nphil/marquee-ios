@@ -188,14 +188,13 @@ struct VideoSurface: UIViewRepresentable {
     }
 }
 
-/// Picture in Picture for the custom player layer. Starting it closes the player screen; the restore
-/// button reopens it; closing the window ends playback.
+/// Picture in Picture for the custom layer. AVKit reports the window's loss, not its cause.
 @MainActor
 final class PictureInPicture: NSObject {
     var onStart: (() -> Void)?
     /// Reopens the player, then calls the completion once it is on screen.
     var onRestore: ((@escaping @Sendable (Bool) -> Void) -> Void)?
-    /// The window was closed without returning to the app's player.
+    /// A stop without a restore request is not evidence that the user ended the title.
     var onClose: (() -> Void)?
     var onPossibleChange: ((Bool) -> Void)?
     /// The window opened or closed: AVPlayer draws the subtitles in it.
