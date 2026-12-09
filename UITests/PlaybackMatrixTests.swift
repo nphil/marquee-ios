@@ -463,10 +463,11 @@ final class PlaybackMatrixTests: XCTestCase {
     private func pressOffer(_ identifier: String, in app: XCUIApplication, moved: (Playback) -> Bool) {
         let button = app.buttons.matching(identifier: identifier).firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), "No button \(identifier)")
-        // The button's own frame is the whole screen, so the press is made on its label, where a finger lands.
-        let pill = button.staticTexts.firstMatch
-        XCTAssertTrue(pill.exists, "The \(identifier) button has no label")
-        pill.tap()
+        // The accessibility frame is the pill: VoiceOver and Voice Control activate at its centre.
+        let window = app.windows.firstMatch.frame
+        XCTAssertLessThan(button.frame.width, window.width / 2, "\(identifier) frame \(button.frame) in \(window)")
+        XCTAssertLessThan(button.frame.height, 100, "\(identifier) frame \(button.frame) in \(window)")
+        button.tap()
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline, !moved(playback(app)) { Thread.sleep(forTimeInterval: 0.25) }
         XCTAssertTrue(moved(playback(app)), "\(identifier) press did not skip: \(playback(app))")
