@@ -43,6 +43,21 @@ enum PlayerOrientation {
         if hold.holdsLandscape { allow(.allButUpsideDown, turning: hold.turnsUprightOnClose ? .portrait : nil) }
     }
 
+    /// The app is in front again. A turn upright asked as Picture in Picture opened is refused with the app
+    /// going to the background (BSActionErrorDomain 1, twice, 2026-12-08), and a screen on its side while the
+    /// phone is brought upright out of sight gets no rotation event either: the app came back on its side and
+    /// stayed there. A screen that is on its side with the phone held upright and no player keeping it there is
+    /// stale, so it turns upright now.
+    static func sceneActivated() {
+        guard !(hold?.holdsLandscape ?? false), scene?.effectiveGeometry.interfaceOrientation.isLandscape == true else { return }
+        let device = UIDevice.current
+        if hold == nil { device.beginGeneratingDeviceOrientationNotifications() }
+        defer { if hold == nil { device.endGeneratingDeviceOrientationNotifications() } }
+        guard device.orientation == .portrait else { return }
+        Diag.event(.ui, "orientation.settle", ["device": "\(device.orientation.rawValue)"])
+        allow(.allButUpsideDown, turning: .portrait)
+    }
+
     private static func turned() {
         guard let before = hold, let held = PhoneHold(UIDevice.current.orientation) else { return }
         var after = before
