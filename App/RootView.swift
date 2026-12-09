@@ -300,7 +300,10 @@ private struct RootDiagnostics: ViewModifier {
         content
             .onChange(of: scenePhase, initial: true) { _, phase in
                 Diag.event(.ui, "scene", ["phase": "\(phase)"])
-                if phase == .active { ReportButton.shared.sceneReady() }
+                if phase == .active {
+                    ReportButton.shared.sceneReady()
+                    PlayerOrientation.sceneActivated()
+                }
             }
             .onChange(of: session.state, initial: true) { _, state in
                 switch state {

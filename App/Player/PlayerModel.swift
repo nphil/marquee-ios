@@ -555,6 +555,7 @@ final class PlayerModel: Identifiable {
             self?.textRendererChanged()
             self?.updateNowPlayingSight()
             self?.refreshEnhance()
+            self?.controlsReachChanged()
         }
         audioSession.onInterruption = { [weak self] began, shouldResume in self?.interrupted(began: began, shouldResume: shouldResume) }
         audioSession.onRouteLost = { [weak self] in self?.pause() }
@@ -965,11 +966,13 @@ final class PlayerModel: Identifiable {
         skipCheckAt = nil
     }
 
-    /// Jumps past credits the title goes on after.
-    func skipCredits() {
+    /// Jumps past credits the title goes on after, and the same episode plays on. `auto`: the countdown ran out
+    /// while the button was out of reach.
+    func skipCredits(auto: Bool = false) {
         guard case .skipCredits(let end)? = offer else { return }
-        Diag.event(.offers, "skip-credits", ["at": time, "end": end], .notice)
-        guard move(to: end, cause: "skip-credits") else { return }
+        cancelCountdown("skip")
+        Diag.event(.offers, "skip-credits", ["auto": auto, "at": time, "end": end, "stream": diagStream], .notice)
+        guard move(to: end, cause: auto ? "skip-credits-auto" : "skip-credits") else { return }
         withAnimation(.easeOut(duration: 0.18)) { offer = nil }
         skippedIntroEnd = end
     }
@@ -3139,19 +3142,52 @@ final class PlayerModel: Identifiable {
         }
     }
 
+    /// The player's own controls are not where the viewer can tap them: Picture in Picture, the mini player, the
+    /// app in the background. A phone's glasses carry the controls themselves.
+    private var controlsHidden: Bool {
+        guard !session.player.onGlasses else { return false }
+        return !showsFullPlayer || inBackground || (pictureInPicture?.isActive ?? false)
+    }
+
+    /// Starts the offer's own countdown when `OfferAutomation` gives it one, and drops one that no longer
+    /// applies: credits that counted down in the background are a button again once the controls are back.
     private func startCountdownIfDue() {
-        guard countdown == nil, phase == .playing, isPlaying, !isBuffering else { return }
+        guard let offer else { return }
         let settings = session.settings
+        let kind: OfferAutomation.Offer
         switch offer {
-        case .skipIntro?:
-            guard settings.introSkipDelay > 0, !introCancelled, !introIsNamed else { return }
-            runCountdown(TimeInterval(settings.introSkipDelay)) { [weak self] in self?.skipIntro(auto: true) }
-        case .upNext?:
-            guard case .countdown(let seconds) = settings.autoplay.atCredits, !countdownStopped, menusOpen == 0, !isScrubbing else { return }
-            runCountdown(TimeInterval(seconds)) { [weak self] in self?.next() }
-        case .skipCredits?, .lowerQuality?, nil:
+        case .skipIntro: kind = .skipIntro(named: introIsNamed)
+        case .skipCredits: kind = .skipCredits
+        case .upNext: kind = .upNext
+        case .lowerQuality: kind = .lowerQuality
+        }
+        let seconds = OfferAutomation.delay(
+            for: kind, introSkipDelay: settings.introSkipDelay, atCredits: settings.autoplay.atCredits, controlsHidden: controlsHidden
+        )
+        guard let seconds else {
+            if case .skipCredits = offer { cancelCountdown("controls-back") }
+            return
+        }
+        guard countdown == nil, phase == .playing, isPlaying, !isBuffering else { return }
+        switch offer {
+        case .skipIntro:
+            guard !introCancelled else { return }
+            runCountdown(seconds) { [weak self] in self?.skipIntro(auto: true) }
+        case .skipCredits:
+            runCountdown(seconds) { [weak self] in self?.skipCredits(auto: true) }
+        case .upNext:
+            guard !countdownStopped, menusOpen == 0, !isScrubbing else { return }
+            runCountdown(seconds) { [weak self] in self?.next() }
+        case .lowerQuality:
             break
         }
+    }
+
+    /// The controls went out of reach or came back: an offer with no countdown may get one, one with a countdown
+    /// that no longer applies loses it.
+    private func controlsReachChanged() {
+        guard !closed else { return }
+        startCountdownIfDue()
     }
 
     private func runCountdown(_ length: TimeInterval, then action: @escaping @MainActor () -> Void) {
@@ -3414,6 +3450,7 @@ final class PlayerModel: Identifiable {
         abandonMove()
         inBackground = true
         refreshEnhance()
+        controlsReachChanged()
         guard !(pictureInPicture?.isActive ?? false), !isExternalPlayback else { return }
         layerView.playerLayer.player = nil
     }
@@ -3422,6 +3459,7 @@ final class PlayerModel: Identifiable {
         layerView.playerLayer.player = backend.player
         inBackground = false
         refreshEnhance()
+        controlsReachChanged()
     }
 
     // MARK: Enhance picture
@@ -3450,6 +3488,7 @@ final class PlayerModel: Identifiable {
     func fullPlayerChanged(_ shown: Bool) {
         showsFullPlayer = shown
         refreshEnhance()
+        controlsReachChanged()
     }
 
     // MARK: Helpers
