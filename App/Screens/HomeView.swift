@@ -339,8 +339,27 @@ private struct ContinueShelf: View {
 
     @ViewBuilder
     private func menu(_ item: PlexMetadata, index: Int, zoomID: String) -> some View {
-        Button("Details", systemImage: "info.circle") {
-            openRoute(.item(ratingKey: item.ratingKey, zoomID: zoomID))
+        // Named for where each goes: an episode card reaches its own page, its season's and its show's.
+        switch item.type {
+        case .episode:
+            Button("Go to Episode", systemImage: "info.circle") { openRoute(.item(ratingKey: item.ratingKey, zoomID: zoomID)) }
+            if let season = item.parentRatingKey {
+                Button("Go to Season", systemImage: "square.stack") { openRoute(.item(ratingKey: season)) }
+            }
+            if let show = item.grandparentRatingKey {
+                Button("Go to Show", systemImage: "tv") { openRoute(.item(ratingKey: show)) }
+            }
+        case .season:
+            Button("Go to Season", systemImage: "square.stack") { openRoute(.item(ratingKey: item.ratingKey, zoomID: zoomID)) }
+            if let show = item.parentRatingKey {
+                Button("Go to Show", systemImage: "tv") { openRoute(.item(ratingKey: show)) }
+            }
+        case .show:
+            Button("Go to Show", systemImage: "tv") { openRoute(.item(ratingKey: item.ratingKey, zoomID: zoomID)) }
+        case .movie:
+            Button("Go to Movie", systemImage: "film") { openRoute(.item(ratingKey: item.ratingKey, zoomID: zoomID)) }
+        default:
+            Button("Details", systemImage: "info.circle") { openRoute(.item(ratingKey: item.ratingKey, zoomID: zoomID)) }
         }
         Button("Mark Watched", systemImage: "checkmark.circle") {
             actions.setWatched(true, item) { watched in setShown(!watched, item, index) }
