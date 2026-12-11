@@ -154,20 +154,25 @@ jobs:
           done
           exit 1
 
-      - name: Build for iPhone (unsigned)
+      # One archive feeds both deliveries: the unsigned IPA for Feather below, and the TestFlight export,
+      # which signs this same archive. CFBundleVersion must rise on every TestFlight upload, so it is
+      # the run number; MARKETING_VERSION is the release version.
+      - name: Archive for iPhone (unsigned)
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set +e
-          xcodebuild build \
+          xcodebuild archive \
             -project Marquee.xcodeproj \
             -scheme Marquee \
             -configuration Release \
             -destination 'generic/platform=iOS' \
+            -archivePath build/Marquee.xcarchive \
             -derivedDataPath build/DD \
             -clonedSourcePackagesDirPath build/SourcePackages \
             MARKETING_VERSION="$VERSION" \
-            CURRENT_PROJECT_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             MARQUEE_COMMIT="${GITHUB_SHA::7}" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -191,7 +196,7 @@ jobs:
 
       - name: Package IPA
         run: |
-          APP=build/DD/Build/Products/Release-iphoneos/Marquee.app
+          APP=build/Marquee.xcarchive/Products/Applications/Marquee.app
           EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
           if [ ! -s "$APP/$EXE" ]; then
             echo "::error::The app has no executable '$EXE': the build did not finish."
@@ -214,6 +219,92 @@ jobs:
           name: Marquee-ipa
           path: Marquee.ipa
           if-no-files-found: error
+
+      # TestFlight, from the archive above: signed with the Apple Distribution certificate and App Store
+      # profile held in secrets (rotation: AGENTS.md), exported for App Store Connect and uploaded with the
+      # API key. It is its own step with continue-on-error, so a signing or upload failure never holds back
+      # the release job; Feather keeps working from the unsigned IPA either way. The keychain, profile and
+      # key are removed by the step after it.
+      - name: Sign and upload to TestFlight
+        id: testflight
+        if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/tf') }}
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          TEAM_ID: 76F5N56S53
+          DIST_CERT_P12: ${{ secrets.DIST_CERT_P12 }}
+          DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
+          APPSTORE_PROFILE: ${{ secrets.APPSTORE_PROFILE }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/marquee-signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(uuidgen)
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo "$DIST_CERT_P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KEYCHAIN" -P "$DIST_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KEYCHAIN"
+
+          echo "$APPSTORE_PROFILE" | base64 --decode > "$RUNNER_TEMP/marquee.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/marquee.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/marquee.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          echo "$PROFILE_UUID" > "$RUNNER_TEMP/profile.uuid"
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict><key>com.nphil.marquee</key><string>$PROFILE_NAME</string></dict>
+            <key>destination</key><string>export</string>
+          </dict>
+          </plist>
+          PLIST
+
+          xcodebuild -exportArchive \
+            -archivePath build/Marquee.xcarchive \
+            -exportPath build/export \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" 2>&1 | xcbeautify
+
+          # What Apple will see: the signer, the entitlements and the version pair.
+          rm -rf build/export-check && mkdir build/export-check
+          unzip -q build/export/Marquee.ipa -d build/export-check
+          APP=build/export-check/Payload/Marquee.app
+          codesign -dvv "$APP" 2>&1 | grep -E 'Identifier|Authority|TeamIdentifier'
+          codesign -d --entitlements :- "$APP" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' -c 'Print :ITSAppUsesNonExemptEncryption' "$APP/Info.plist"
+
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "$ASC_KEY_P8" > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          xcrun altool --upload-app -f build/export/Marquee.ipa -t ios \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: Remove signing material
+        if: ${{ always() && steps.testflight.conclusion != 'skipped' }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          security delete-keychain "$RUNNER_TEMP/marquee-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/marquee.mobileprovision" "$RUNNER_TEMP/profile.plist"
+          if [ -f "$RUNNER_TEMP/profile.uuid" ]; then
+            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$(cat "$RUNNER_TEMP/profile.uuid").mobileprovision"
+          fi
+          rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
 
   # The UI tests are split across a matrix of runners, one simulator each. A runner has 3 cores and 7 GB;
   # a second simulator on it doubled every test's time and hit the 15 s waits (measured 2026-11-09), and
