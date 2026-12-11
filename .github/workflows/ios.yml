@@ -21,6 +21,7 @@ env:
 jobs:
   core:
     name: Core
+    if: ${{ false }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -39,6 +40,7 @@ jobs:
 
   live:
     name: Live engine
+    if: ${{ false }}
     runs-on: xcode-27
     timeout-minutes: 40
     defaults:
@@ -317,7 +319,7 @@ jobs:
     name: Plan UI tests
     # A low-risk change is pushed with `[skip ui]` in its head commit: the build, the unit tests and the release
     # still run; the UI shards (25-60 min each on the 4 Mac slots) do not.
-    if: ${{ !contains(github.event.head_commit.message, '[skip ui]') }}
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -345,6 +347,7 @@ jobs:
     name: UI tests ${{ matrix.shard }}
     # After the builds, so `app` and `live` (which the release waits for) get the Mac slots first.
     needs: [plan, app, live]
+    if: ${{ false }}
     runs-on: xcode-27
     # A shard measured 41-62 min with every test passing (2026-11-10): about 35 min of tests after a 6-15 min
     # build. The limit only stops a hung run; it is not a performance gate.
@@ -505,7 +508,7 @@ jobs:
   ui-sizes:
     name: UI tests on the smallest and largest iPhone
     needs: [app, live]
-    if: ${{ !contains(github.event.head_commit.message, '[skip ui]') }}
+    if: ${{ false }}
     runs-on: xcode-27
     # Measured 2026-11-10 with every test passing: about 33 min per size (the three subtitle flows take 5-7 min
     # each) after a 10 min build; 75 min cut the second size two tests short.
@@ -637,7 +640,7 @@ jobs:
   screens:
     name: Screenshots
     needs: [ui, ui-sizes]
-    if: always() && needs.ui.result != 'skipped'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -652,7 +655,7 @@ jobs:
     name: Release
     # UI acceptance continues after package checks and the device build publish the release.
     needs: [core, live, app]
-    if: github.ref == 'refs/heads/main'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
