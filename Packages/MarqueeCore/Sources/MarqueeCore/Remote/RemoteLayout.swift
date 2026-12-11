@@ -41,8 +41,6 @@ public enum RemoteShape: Sendable { case column, row, compact }
 /// All measures are points on a 4 grid, relative to the panel's top-left corner.
 public enum RemoteMetrics {
     public static let grid: CGFloat = 4
-    /// The window's edge margin for the panel itself.
-    public static let margin: CGFloat = 16
     /// Space between the card's edge and everything on its face.
     public static let inset: CGFloat = 20
     public static let gap: CGFloat = 12

@@ -3,8 +3,7 @@ import LumaRemoteKit
 import MarqueeCore
 import SwiftUI
 
-/// The face's header band: the TV and its state, which open the TV list, then Power, Arrange and Close. A drag on
-/// the band, buttons included, carries the whole panel.
+/// The face's header band: the TV and its state, which open the TV list, then Power, Arrange and Close.
 struct RemoteHeader: View {
     let width: CGFloat
 
@@ -47,7 +46,6 @@ struct RemoteHeader: View {
         .padding(.leading, RemoteMetrics.inset)
         .padding(.trailing, RemoteMetrics.inset - Self.hitSlack)
         .frame(width: width, height: RemoteMetrics.header)
-        .movesPanel(minimumDistance: 6)
     }
 
     private var tvButton: some View {
@@ -150,72 +148,5 @@ private struct HeaderButtonLabel: View {
         case .accent: theme.accent
         case .bare: .clear
         }
-    }
-}
-
-// MARK: Dragging the panel
-
-extension View {
-    /// A finger on the view carries the whole panel. A positive `minimumDistance` lets taps through to what is
-    /// under the finger.
-    func movesPanel(minimumDistance: CGFloat = 0) -> some View {
-        modifier(PanelDrag(minimumDistance: minimumDistance, handle: nil))
-    }
-
-    /// A finger on the view drags one edge or corner of the panel.
-    func resizesPanel(_ handle: PanelHandle) -> some View {
-        modifier(PanelDrag(minimumDistance: 0, handle: handle))
-    }
-}
-
-/// A finger that moves or resizes the panel. Each change is the whole drag so far applied to the panel as it was
-/// when the finger landed, so the result does not depend on the order or the number of the changes; when the
-/// finger lifts the panel snaps to the grid, stays inside the room there is and is saved.
-struct PanelDrag: ViewModifier {
-    let minimumDistance: CGFloat
-    /// The edge or corner this finger drags, or nil for one that carries the whole panel.
-    let handle: PanelHandle?
-
-    @Environment(AppSession.self) private var session
-    @Environment(RemoteStage.self) private var stage
-    @Environment(RemoteModel.self) private var model
-    @GestureState private var touching = false
-    @State private var start: CGRect?
-
-    func body(content: Content) -> some View {
-        content
-            // High priority, so a drag that starts on a button still carries the panel and the button is not
-            // pressed when the finger lifts. Measured in the window: a named space defined outside the
-            // navigation stack need not resolve inside it, and a space that moves with the panel would skew
-            // the drag.
-            .highPriorityGesture(
-                DragGesture(minimumDistance: minimumDistance, coordinateSpace: .global)
-                    .updating($touching) { _, touching, _ in touching = true }
-                    .onChanged { value in
-                        guard let from = start ?? stage.live else { return }
-                        if start == nil {
-                            start = from
-                            if handle != nil { model.feedback.tick() }
-                        }
-                        let delta = CGPoint(x: value.translation.width, y: value.translation.height)
-                        let bounds = stage.space.panelBounds
-                        stage.live = if let handle {
-                            resizePanel(from, handle: handle, delta: delta, bounds: bounds, minSize: RemoteMetrics.minPanel)
-                        } else {
-                            movePanel(from, by: delta, in: bounds)
-                        }
-                    }
-                    .onEnded { _ in finish() }
-            )
-            // A gesture the system takes over ends without onEnded.
-            .onChange(of: touching) { _, touching in
-                if !touching { finish() }
-            }
-    }
-
-    private func finish() {
-        guard start != nil else { return }
-        start = nil
-        stage.settle(session.remote)
     }
 }

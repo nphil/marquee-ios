@@ -168,11 +168,9 @@ The endpoints and the route rules are in `docs/LIVE-TV.md`.
 
 ## Remote (`Remote/`)
 
-The LumaTV remote panel's geometry and input maths; LumaRemoteKit owns the connection and the keys.
+The LumaTV remote's layout and input maths; LumaRemoteKit owns the connection and the keys.
 
-- `RemoteSpace`: the room the remote has: the window, its safe area and the keyboard's top; `panelBounds` is where the panel may be, a 16 pt margin inside the safe area and above the keyboard. `defaultPanel(bounds:width:height:)` is the panel's opening size and place, centred along the top of those bounds.
-- `PanelFractions`: the panel's rectangle as fractions of the window, so it survives a rotation or another size; `init(rect:in:)`, `rect(in:)`, `encoded`, `init?(decoding:)`. `PanelHandle.all`: the eight edge and corner handles that resize it.
-- `RemoteLayout`: `init(width:height:visible:tray:)` places the pad and the `RemoteStrip`s (nav, volume, channel, playback, launchers) for a panel size and the visible `RemoteModule`s: `shape` is `column` when tall, `row` when wide, `compact` when small; `area`, `pad`, `strips` (`StripPlacement`, with `keyRects` and `moduleRects`) and `dropped` (the modules that no longer fit). `RemoteMetrics` holds the sizes: grid 4 pt, margin 16, gap 12, key 56, header 56, pad minimum 144, tray 56, panel minimum 232. `Set<RemoteModule>.all` is every module.
+- `RemoteLayout`: `init(width:height:visible:tray:)` places the pad and the `RemoteStrip`s (nav, volume, channel, playback, launchers) for a panel size and the visible `RemoteModule`s: `shape` is `column` when tall, `row` when wide, `compact` when small; `area`, `pad`, `strips` (`StripPlacement`, with `keyRects` and `moduleRects`) and `dropped` (the modules that no longer fit). `RemoteMetrics` holds the sizes: grid 4 pt, gap 12, key 56, header 56, pad minimum 144, tray 56, panel minimum 232. `Set<RemoteModule>.all` is every module.
 - `RemotePadMode`: `dpad`, `joystick`, `touchpad`; anything unknown or unsaved is `dpad`.
 - `JoystickRepeater`: turns a held joystick into `DpadKey` repeats, slow near the centre and fast at the edge. `TrackpadTracker` and `ScrollMomentum`: the touchpad's taps, drags, two-finger scroll and fling. `AirMouseMath` and `OneEuroFilter`: the air mouse's turn rates and their smoothing.
 

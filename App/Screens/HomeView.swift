@@ -54,7 +54,7 @@ struct HomeView: View {
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
             if session.remote.isEnabled && session.remote.access == .profileButton && !session.glasses.isConnected {
-                ToolbarItem(placement: .topBarTrailing) { TVRemoteButton() }
+                ToolbarItem(placement: .topBarTrailing) { TVRemoteButton().sheetZoomSource(.remote, in: sheetNamespace) }
                     .sharedBackgroundVisibility(.hidden)
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }

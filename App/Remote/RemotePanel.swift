@@ -3,8 +3,8 @@ import LumaRemoteKit
 import MarqueeCore
 import SwiftUI
 
-/// The floating remote's panel: the face, and the pages that open over it, in a navigation stack of their own
-/// that opens and closes with the panel. The container that grows out of the button gives it its size.
+/// The remote's face, and the pages that open over it, in a navigation stack of their own that opens and closes
+/// with the sheet. The sheet gives it its size.
 struct RemotePanel: View {
     let size: CGSize
 
@@ -27,8 +27,6 @@ struct RemotePanel: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         // Larger text would not fit the header and the keys.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        // The panel is already fitted above the keyboard.
-        .ignoresSafeArea(.keyboard)
         .environment(model)
         .lumaRemoteTheme(RemoteTheme(theme))
         .tint(theme.accentText)
@@ -37,8 +35,7 @@ struct RemotePanel: View {
                 .padding(.top, RemoteMetrics.header)
         }
         .background {
-            // Once the panel is open: taking the audio session for the volume buttons holds the main thread, which
-            // showed as dropped frames at the start of the growth.
+            // Once the sheet is open (see RemoteSheet).
             if stage.settled, model.settings.volumeButtons, model.connection == .connected {
                 RemoteVolumeCatcher { model.volumeButton($0) }
                     .frame(width: 1, height: 1)

@@ -33,8 +33,6 @@ struct RootView: View {
             switch session.state {
             case .ready:
                 MainTabs()
-                    // Over the tabs and under every sheet and cover.
-                    .overlay { FloatingRemote() }
             case .choosingServer:
                 NavigationStack { ServerListView(isRoot: true) }
             case .signedOut, .signingIn, .failed:
@@ -63,8 +61,11 @@ struct RootView: View {
                 return
             }
             guard url.scheme == "lumaremote" else { return }
+            // Settings is a sheet over the same view: the remote comes up when it has gone.
+            let inSettings = session.showsSettings
             session.showsSettings = false
-            session.remote.open(url)
+            session.remote.opensAfterSettings = inSettings
+            session.remote.open(url, present: !inSettings)
         }
         .sheet(isPresented: $session.showsSettings, onDismiss: {
             if remote.opensAfterSettings {
@@ -86,6 +87,11 @@ struct RootView: View {
                 PlayerView(model: model, outerTheme: theme, outerScheme: scheme ?? colorScheme)
             }
             .sheetZoom(from: .settings, in: sheetNamespace, enabled: !reduceMotion)
+        }
+        .sheet(isPresented: $remote.isPresented) {
+            RemoteSheet()
+                .preferredColorScheme(scheme)
+                .sheetZoom(from: .remote, in: sheetNamespace, enabled: remote.fromButton && !reduceMotion)
         }
         .environment(\.sheetZoomNamespace, sheetNamespace)
         .environment(\.theme, theme)
