@@ -227,7 +227,7 @@ jobs:
       # key are removed by the step after it.
       - name: Sign and upload to TestFlight
         id: testflight
-        if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/tf') }}
+        if: ${{ github.ref == 'refs/heads/main' }}
         continue-on-error: true
         timeout-minutes: 15
         env:

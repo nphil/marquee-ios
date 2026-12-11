@@ -1,6 +1,6 @@
 # Marquee for iPhone
 
-A native SwiftUI Plex client for iPhone, built for iOS 27. Sideloaded as an unsigned IPA (Feather or AltStore) from this repo's releases.
+A native SwiftUI Plex client for iPhone, built for iOS 27. Delivered through TestFlight, or sideloaded as an unsigned IPA (Feather or AltStore) from this repo's releases.
 
 ## Clean room
 
@@ -21,7 +21,9 @@ Video remux and transcode use [VideoEngine](https://github.com/nphil/videoengine
 
 ## Install
 
-Add this source in Feather or AltStore:
+TestFlight: each release on `main` is uploaded to TestFlight (internal testers of Nitin's developer account get it automatically).
+
+Or add this source in Feather or AltStore:
 
 ```
 https://raw.githubusercontent.com/nphil/marquee-ios/main/apps.json
@@ -35,7 +37,7 @@ There is no local Mac. GitHub Actions builds on the `xcode-27` runner image (`.g
 
 - **Core:** the theme checker and the MarqueeCore tests.
 - **Live engine:** the MarqueeLive package's tests on the iPhone 18 Pro simulator.
-- **App:** an unsigned Release build for iPhone, then UI tests on the iPhone 18 Pro simulator (iOS 27.0) that save a screenshot of each screen in several themes as the `screens` artifact, and a second pass with Increase Contrast and accessibility text sizes.
+- **App:** an unsigned Release archive for iPhone (on `main` it is also signed and uploaded to TestFlight, see AGENTS.md), then UI tests on the iPhone 18 Pro simulator (iOS 27.0) that save a screenshot of each screen in several themes as the `screens` artifact, and a second pass with Increase Contrast and accessibility text sizes.
 - **Release** (`main` only, after the three above): the IPA goes out as a GitHub release `vX.Y.Z`, one patch above the newest tag, and CI commits the new version to `apps.json` on `main` (`[skip ci]`). `apps.json` is CI-owned; never edit it by hand.
 
 MarqueeCore's tests also run on Linux with a Swift 6.2 or newer toolchain: `swift test --build-system native --package-path Packages/MarqueeCore`.
