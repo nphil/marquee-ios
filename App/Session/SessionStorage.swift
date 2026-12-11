@@ -37,7 +37,6 @@ final class SessionStorage {
         static let linkName = "marquee.link.name"
         static let remoteEnabled = "marquee.remote.enabled"
         static let remoteAccess = "marquee.remote.access"
-        static let remotePanel = "marquee.remote.panel"
         static let remoteModules = "marquee.remote.modules"
         static let remoteMode = "marquee.remote.mode"
         static let remoteAirMouse = "marquee.remote.airMouse"
@@ -225,13 +224,8 @@ final class SessionStorage {
         set { defaults.set(newValue.rawValue, forKey: Key.remoteAccess) }
     }
 
-    /// The remote's layout, per iPhone: the panel's rectangle, the groups of controls it shows, the pad it
+    /// The remote's layout, per iPhone: the groups of controls it shows, the pad it
     /// opens on and whether the touchpad points by the phone's turns. Absent means the default.
-    var remotePanel: PanelFractions? {
-        get { PanelFractions(decoding: defaults.string(forKey: Key.remotePanel)) }
-        set { defaults.set(newValue?.encoded, forKey: Key.remotePanel) }
-    }
-
     var remoteModules: Set<RemoteModule> {
         get { decodeRemoteModules(defaults.string(forKey: Key.remoteModules)) }
         set { defaults.set(encodeRemoteModules(newValue), forKey: Key.remoteModules) }
@@ -249,7 +243,7 @@ final class SessionStorage {
 
     /// Arrange › Reset: the panel, the groups and the pad go back to the defaults.
     func resetRemoteLayout() {
-        for key in [Key.remotePanel, Key.remoteModules, Key.remoteMode] {
+        for key in [Key.remoteModules, Key.remoteMode] {
             defaults.removeObject(forKey: key)
         }
     }

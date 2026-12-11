@@ -30,17 +30,24 @@ final class RemoteScreenshotTests: XCTestCase {
         waitFor("remote.button", in: app)
     }
 
-    /// The Home button opens the panel as soon as Home shows, and again after it closes. In 0.1.102 a tap 1.5 s
-    /// after launch marked the panel open with nothing on screen, and later taps did nothing.
+    /// The Home button opens the remote's sheet as soon as Home shows, and again after it closes: once by Close,
+    /// once by a swipe down. In 0.1.102 a tap 1.5 s after launch marked the remote open with nothing on screen,
+    /// and later taps did nothing.
     @MainActor
-    func testHomeButtonOpensThePanelEachTime() throws {
+    func testHomeButtonOpensTheRemoteEachTime() throws {
         let app = launch(matchSystem: false, fixedMode: "light", dark: "rose-pine",
                          arguments: ["-marquee.fakeSignedIn", "YES", "-marquee.uitest.remote", "YES", "--ui-testing-place-home"])
-        for _ in 0..<2 {
+        for swipe in [false, true] {
             tap("remote.button", in: app)
             waitFor("remote.close", in: app)
-            tap("remote.close", in: app)
-            XCTAssertTrue(element("remote.close", in: app).waitForNonExistence(timeout: 5), "The panel did not close")
+            if swipe {
+                // From the header's band down the screen: the sheet follows the finger and goes.
+                let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.12))
+                top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95)))
+            } else {
+                tap("remote.close", in: app)
+            }
+            XCTAssertTrue(element("remote.close", in: app).waitForNonExistence(timeout: 5), "The remote did not close")
         }
     }
 
@@ -55,7 +62,7 @@ final class RemoteScreenshotTests: XCTestCase {
     }
 
     /// A minimised playback does not take the remote's mini bar away: it sits under the playback's bar and
-    /// swipes up to the remote's panel.
+    /// swipes up to the remote.
     @MainActor
     func testMiniBarBesideAMinimisedPlayback() throws {
         let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine", arguments: [

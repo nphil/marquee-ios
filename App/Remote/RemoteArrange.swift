@@ -2,9 +2,8 @@ import LumaRemoteKit
 import MarqueeCore
 import SwiftUI
 
-/// Arranging the panel: the layout is outlined and each module can be hidden, hidden modules come back from a tray
-/// along the foot, and eight handles resize the panel. A finger anywhere else carries it. The keys under all this
-/// are inert, and VoiceOver reaches the moves and resizes as actions on the panel.
+/// Arranging the remote: the layout is outlined and each module can be hidden, and hidden modules come back from a
+/// tray along the foot. The keys under all this are inert.
 struct RemoteArrange: View {
     let size: CGSize
     let layout: RemoteLayout
@@ -19,9 +18,6 @@ struct RemoteArrange: View {
         let remote = session.remote
         ZStack(alignment: .topLeading) {
             surface
-            ForEach(Array(PanelHandle.all.enumerated()), id: \.offset) { _, handle in
-                ResizeHandle(handle: handle, size: size)
-            }
             Outline(rect: layout.pad)
             ForEach(layout.strips, id: \.strip) { placement in
                 ForEach(placement.moduleRects, id: \.module) { item in
@@ -42,31 +38,11 @@ struct RemoteArrange: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
-    /// Takes the touches the keys would, and carries the panel under a finger.
+    /// Takes the touches the keys would.
     private var surface: some View {
         Color.clear
             .contentShape(Rectangle())
-            .movesPanel()
-            .accessibilityElement()
-            .accessibilityLabel("Remote panel")
-            .accessibilityHint("Arranging. The actions move and resize it.")
-            .accessibilityAction(named: Text("Move left")) { nudge(-1, 0) }
-            .accessibilityAction(named: Text("Move right")) { nudge(1, 0) }
-            .accessibilityAction(named: Text("Move up")) { nudge(0, -1) }
-            .accessibilityAction(named: Text("Move down")) { nudge(0, 1) }
-            .accessibilityAction(named: Text("Wider")) { resize(PanelHandle(right: true), 1, 0) }
-            .accessibilityAction(named: Text("Narrower")) { resize(PanelHandle(right: true), -1, 0) }
-            .accessibilityAction(named: Text("Taller")) { resize(PanelHandle(bottom: true), 0, 1) }
-            .accessibilityAction(named: Text("Shorter")) { resize(PanelHandle(bottom: true), 0, -1) }
-    }
-
-    /// One step of a VoiceOver action is one touch target.
-    private func nudge(_ dx: CGFloat, _ dy: CGFloat) {
-        stage.nudge(by: CGPoint(x: dx * Size.target, y: dy * Size.target), session.remote)
-    }
-
-    private func resize(_ handle: PanelHandle, _ dx: CGFloat, _ dy: CGFloat) {
-        stage.resize(handle, by: CGPoint(x: dx * Size.target, y: dy * Size.target), session.remote)
+            .accessibilityHidden(true)
     }
 }
 
@@ -83,7 +59,7 @@ struct RemoteEditHeader: View {
             Spacer(minLength: 0)
             HeaderButton(symbol: "arrow.counterclockwise", label: "Reset layout") {
                 model.feedback.click()
-                stage.resetLayout(session.remote)
+                session.remote.resetLayout()
             }
             .accessibilityIdentifier("remote.edit.reset")
             HeaderButton(symbol: "checkmark", label: "Done", look: .accent) {
@@ -140,7 +116,7 @@ private struct RemoveBadge: View {
 
 // MARK: Tray
 
-/// Along the panel's foot: the modules that are off, to put back, and any the panel is too small to hold (dimmed;
+/// Along the foot: the modules that are off, to put back, and any the screen is too small to hold (dimmed;
 /// a tap drops them from the choice).
 private struct ModuleTray: View {
     let hidden: [RemoteModule]
@@ -200,90 +176,5 @@ private struct ModuleChip: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(dropped ? "Drop \(label)" : "Show \(label)")
-    }
-}
-
-// MARK: Handles
-
-/// A resize handle: the corner or edge's touch zone, with its mark. Corners are 48 pt squares and edges 32 pt bands
-/// between them; the marks hug the panel's rounded corners and edges.
-private struct ResizeHandle: View {
-    let handle: PanelHandle
-    let size: CGSize
-
-    @Environment(\.theme) private var theme
-
-    private static let corner: CGFloat = 48
-    private static let edge: CGFloat = 32
-
-    var body: some View {
-        let zone = Self.zone(handle, in: size)
-        HandleMark(handle: handle)
-            .stroke(theme.accentText, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-            .frame(width: zone.width, height: zone.height)
-            .contentShape(Rectangle())
-            .resizesPanel(handle)
-            .offset(x: zone.minX, y: zone.minY)
-            .accessibilityHidden(true)
-    }
-
-    private static func zone(_ handle: PanelHandle, in size: CGSize) -> CGRect {
-        if handle.isCorner {
-            return CGRect(
-                x: handle.left ? 0 : size.width - corner,
-                y: handle.top ? 0 : size.height - corner,
-                width: corner, height: corner
-            )
-        }
-        if handle.top || handle.bottom {
-            return CGRect(x: corner, y: handle.top ? 0 : size.height - edge, width: max(size.width - 2 * corner, 0), height: edge)
-        }
-        return CGRect(x: handle.left ? 0 : size.width - edge, y: corner, width: edge, height: max(size.height - 2 * corner, 0))
-    }
-}
-
-private extension PanelHandle {
-    var isCorner: Bool { (left || right) && (top || bottom) }
-}
-
-/// A handle's mark, drawn in its own zone: a quarter of the panel's rounded corner just inside it, or a short bar
-/// along an edge.
-private struct HandleMark: Shape {
-    let handle: PanelHandle
-
-    /// How far in from the panel's outline the marks sit.
-    private static let inset: CGFloat = 6
-    /// Half the length of an edge's bar.
-    private static let arm: CGFloat = 16
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        if handle.isCorner {
-            let corner = Radius.sheet
-            let radius = corner - Self.inset
-            let centre = CGPoint(x: handle.left ? corner : rect.width - corner, y: handle.top ? corner : rect.height - corner)
-            // Degrees, with y down: the arc runs a quarter turn around the corner's centre.
-            let start: CGFloat = switch (handle.left, handle.top) {
-            case (true, true): 180
-            case (false, true): 270
-            case (false, false): 0
-            case (true, false): 90
-            }
-            let steps = 12
-            for step in 0...steps {
-                let angle = (start + 90 * CGFloat(step) / CGFloat(steps)) * .pi / 180
-                let point = CGPoint(x: centre.x + radius * cos(angle), y: centre.y + radius * sin(angle))
-                if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
-            }
-        } else if handle.top || handle.bottom {
-            let y = handle.top ? Self.inset : rect.height - Self.inset
-            path.move(to: CGPoint(x: rect.midX - Self.arm, y: y))
-            path.addLine(to: CGPoint(x: rect.midX + Self.arm, y: y))
-        } else {
-            let x = handle.left ? Self.inset : rect.width - Self.inset
-            path.move(to: CGPoint(x: x, y: rect.midY - Self.arm))
-            path.addLine(to: CGPoint(x: x, y: rect.midY + Self.arm))
-        }
-        return path
     }
 }

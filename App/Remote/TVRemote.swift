@@ -21,17 +21,12 @@ enum RemoteAccess: String, CaseIterable, Identifiable {
 final class TVRemote {
     private(set) var isEnabled: Bool
     private(set) var access: RemoteAccess
-    /// The remote's panel is asked for, over whatever the app shows.
-    private(set) var isPresented = false
-    /// The panel's layer is up, from the moment the panel is asked for until it has shrunk away.
-    private(set) var isMounted = false
-    /// The panel has grown out of the Home button and stands in for it until it has shrunk back into it.
-    private(set) var replacesButton = false
+    /// The remote's sheet is asked for (RootView presents it).
+    var isPresented = false
+    /// The Home button opened it, so the sheet zooms out of that button; the Mini Bar and a pairing link have
+    /// no button to zoom from.
+    private(set) var fromButton = false
     var opensAfterSettings = false
-    /// Where the panel grows from: the Home button's frame in the window, nil when something else opened it.
-    private(set) var origin: CGRect?
-    /// The panel's rectangle as fractions of the window; nil until it has been moved or resized.
-    private(set) var panel: PanelFractions?
     /// The groups of controls the panel shows.
     private(set) var modules: Set<RemoteModule>
     private(set) var mode: RemotePadMode
@@ -50,7 +45,6 @@ final class TVRemote {
         self.inMemory = inMemory
         isEnabled = storage.remoteEnabled
         access = storage.remoteAccess
-        panel = storage.remotePanel
         modules = storage.remoteModules
         mode = storage.remoteMode
         airMouse = storage.remoteAirMouse
@@ -60,7 +54,7 @@ final class TVRemote {
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
         storage.remoteEnabled = enabled
-        if !enabled { unmount() }
+        if !enabled { isPresented = false }
         refreshLifecycle()
     }
 
@@ -82,11 +76,6 @@ final class TVRemote {
         storage.remoteAccess = access
     }
 
-    func setPanel(_ panel: PanelFractions) {
-        self.panel = panel
-        storage.remotePanel = panel
-    }
-
     func setModules(_ modules: Set<RemoteModule>) {
         self.modules = modules
         storage.remoteModules = modules
@@ -102,49 +91,31 @@ final class TVRemote {
         storage.remoteAirMouse = on
     }
 
-    /// Arrange › Reset: the default panel, every module and the D-pad.
+    /// Arrange › Reset: every module and the D-pad.
     func resetLayout() {
-        panel = nil
         modules = .all
         mode = .dpad
         storage.resetRemoteLayout()
     }
 
-    /// Opens the panel, growing from `button` when the Home button opened it.
-    func present(from button: CGRect? = nil) {
-        origin = button.flatMap { $0.isEmpty ? nil : $0 }
+    /// Opens the sheet; `fromButton` when the Home button did, so it zooms out of it.
+    func present(fromButton: Bool = false) {
+        self.fromButton = fromButton
         isPresented = true
-        isMounted = true
     }
 
-    /// Closes the panel: it shrinks away, and its layer goes when it has.
+    /// Closes the sheet.
     func dismiss() {
         isPresented = false
-    }
-
-    /// The panel's first frame is drawn, over the Home button when it grows from there.
-    func panelAppeared() {
-        replacesButton = origin != nil
-    }
-
-    /// The panel has shrunk away. One asked for again meanwhile stays.
-    func panelGone() {
-        if !isPresented { unmount() }
-    }
-
-    private func unmount() {
-        isPresented = false
-        isMounted = false
-        replacesButton = false
     }
 
     /// Opens a pairing link. Opening one asks for the remote, so it turns the remote on; the remote then
     /// asks to confirm the pairing.
     @discardableResult
-    func open(_ url: URL) -> Bool {
+    func open(_ url: URL, present shows: Bool = true) -> Bool {
         guard model.open(url) else { return false }
         setEnabled(true)
-        present()
+        if shows { present() }
         return true
     }
 
@@ -152,10 +123,9 @@ final class TVRemote {
     /// phone until it is removed there.
     func eraseAll() {
         model.deactivate()
-        unmount()
+        isPresented = false
         isEnabled = false
         access = .profileButton
-        panel = nil
         modules = .all
         mode = .dpad
         airMouse = false
@@ -264,17 +234,16 @@ struct TVRemoteMiniBar: View {
     }
 }
 
-/// The remote's button in Home's header, left of the profile button: it opens the remote's panel, which grows
+/// The remote's button in Home's header, left of the profile button: it opens the remote's sheet, which zooms
 /// out of it. Drawn as the profile button is: a theme-coloured ring around a disc.
 struct TVRemoteButton: View {
     @Environment(AppSession.self) private var session
     @Environment(\.theme) private var theme
-    @State private var frame = CGRect.zero
 
     var body: some View {
         Button {
             session.remote.model.feedback.tick()
-            session.remote.present(from: frame)
+            session.remote.present(fromButton: true)
         } label: {
             Image(systemName: "appletvremote.gen4.fill")
                 // 40% of the disc, the player controls' glyph proportion (Size.controlGlyph).
@@ -288,10 +257,6 @@ struct TVRemoteButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-        // The panel's surface is this button while it grows out of it and shrinks back.
-        .opacity(session.remote.replacesButton ? 0 : 1)
-        .allowsHitTesting(!session.remote.replacesButton)
         .accessibilityLabel("TV Remote")
         .accessibilityHint("Controls the LumaTV.")
         .accessibilityShowsLargeContentViewer {
