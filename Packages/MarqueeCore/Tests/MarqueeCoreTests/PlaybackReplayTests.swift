@@ -313,4 +313,18 @@ struct LastEpisodeReplayTests {
         #expect(credits.contains(1_270_000) && !credits.contains(1_296_500))
         #expect(OfferAutomation.delay(for: .skipCredits, introSkipDelay: 5, atCredits: .countdown(seconds: 5), controlsHidden: true) == 5)
     }
+
+/// Isabel's r0249: Up Next from The Apothecary Diaries S1 E9 opened S1 E10 (watched 8 times) at 1141 s of 1372.
+struct ContinuingOffsetTests {
+    @Test func aWatchedEpisodeReachedByGoingOnStartsFromItsBeginning() {
+        #expect(PlaybackLifecycle.continuingOffset(offset: 1141.338, duration: 1372.073, viewCount: 8, endingCreditsStart: 1266) == 0)
+    }
+
+    @Test func anUnwatchedEpisodeResumesWhereItWasLeftUnlessThatIsItsEnding() {
+        #expect(PlaybackLifecycle.continuingOffset(offset: 600, duration: 1372, viewCount: 0, endingCreditsStart: 1266) == 600)
+        #expect(PlaybackLifecycle.continuingOffset(offset: 1270, duration: 1372, viewCount: 0, endingCreditsStart: 1266) == 0)
+        #expect(PlaybackLifecycle.continuingOffset(offset: 1340, duration: 1372, viewCount: 0, endingCreditsStart: nil) == 0)
+    }
+}
+
 }

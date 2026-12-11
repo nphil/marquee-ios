@@ -1191,9 +1191,13 @@ final class PlayerModel: Identifiable {
             start = at
         } else if (isFirstItem && request.fromStart) || nextFromStart {
             start = 0
-        } else {
+        } else if isFirstItem {
             start = PlaybackLifecycle.resumeOffset(offset: Double(full.viewOffset) / 1000, duration: duration,
-                                                  lastViewed: full.lastViewedAt, rewatchSince: isFirstItem ? request.resumesAfter : nil)
+                                                  lastViewed: full.lastViewedAt, rewatchSince: request.resumesAfter)
+        } else {
+            start = PlaybackLifecycle.continuingOffset(offset: Double(full.viewOffset) / 1000, duration: duration,
+                                                      viewCount: full.viewCount,
+                                                      endingCreditsStart: full.endingCredits.map { Double($0.start) / 1000 })
         }
         isFirstItem = false
         time = start

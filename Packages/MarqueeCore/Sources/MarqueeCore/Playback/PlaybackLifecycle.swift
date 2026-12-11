@@ -31,6 +31,16 @@ public enum PlaybackLifecycle {
         if let rewatchSince, !(lastViewed.map { $0 > rewatchSince } ?? false) { return 0 }
         return offset > 0 && (duration == 0 || offset < duration * 0.95) ? offset : 0
     }
+
+    /// Where an episode reached by going on from another (Up Next, binge, Next) starts. An episode already
+    /// watched starts from its beginning: a place left in it belongs to an earlier, abandoned viewing (The
+    /// Apothecary Diaries S1 E10, watched 8 times, opened at 1141 s of 1372 when S1 E9 went on to it). A place
+    /// at or past the credits the episode ends on starts it from the beginning too; otherwise as `resumeOffset`.
+    public static func continuingOffset(offset: Double, duration: Double, viewCount: Int, endingCreditsStart: Double?) -> Double {
+        guard viewCount == 0 else { return 0 }
+        if let endingCreditsStart, offset >= endingCreditsStart { return 0 }
+        return resumeOffset(offset: offset, duration: duration, lastViewed: nil, rewatchSince: nil)
+    }
 }
 
 /// Sample once per moving title second while a local video track is on screen. A discontinuity is a seek or a different stream.
