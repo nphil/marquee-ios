@@ -14,15 +14,15 @@ struct LiveTakeoverTests {
         let recent = 1_800_000_090_000
         let body = status("""
         {"ip":"192.0.2.9","name":"NatePad","by":"Kitchen iPad","byKind":"app","at":\(recent),"channel":"2.1","channelName":"WXXX"},
-        {"ip":"192.0.2.8","name":"nphil’s iPhone","by":"","byKind":"tv","at":\(recent - 5000)},
-        {"name":"nphil’s iPhone","by":"Old","byKind":"app","at":\(recent - 70_000)}
+        {"ip":"192.0.2.8","name":"Nphil’s iPhone","by":"","byKind":"tv","at":\(recent - 5000)},
+        {"name":"Nphil’s iPhone","by":"Old","byKind":"app","at":\(recent - 70_000)}
         """)
-        let hit = try #require(TunerTakeover.displacement(in: body, clientName: "nphil’s iPhone", now: now))
+        let hit = try #require(TunerTakeover.displacement(in: body, clientName: "Nphil’s iPhone", now: now))
         #expect(hit.byKind == .tv && hit.message == "The TV is now using its tuner.")
         let app = try #require(TunerTakeover.displacement(in: body, clientName: " NatePad ", now: now))
         #expect(app.message == "Kitchen iPad is now using the TV tuner.")
         #expect(TunerTakeover.displacement(in: body, clientName: "Other", now: now) == nil)
-        #expect(TunerTakeover.displacement(in: body, clientName: "nphil’s iPhone", now: now.addingTimeInterval(120)) == nil)
+        #expect(TunerTakeover.displacement(in: body, clientName: "Nphil’s iPhone", now: now.addingTimeInterval(120)) == nil)
     }
 
     @Test func oldTVsAndOtherDocumentsAnswerNil() {

@@ -5,7 +5,7 @@ import Testing
 
 struct SeerrTests {
     static let address = URL(string: "https://seerr.example.net")!
-    static var me: [String: Any] { ["id": 7, "displayName": "nphil", "permissions": 32] }
+    static var me: [String: Any] { ["id": 7, "displayName": "Nphil", "permissions": 32] }
 
     static func client(
         _ auth: SeerrConfig.Auth = .plex, token: String? = "plex-token", session: String? = nil,
@@ -42,7 +42,7 @@ struct SeerrTests {
         let (client, transport) = Self.client(onSession: { header in kept.withLock { $0 = header } }) { request, _ in
             request.url.path == "/api/v1/auth/plex" ? Self.signedIn() : json(["results": []])
         }
-        #expect(try await client.me() == SeerrUser(id: 7, name: "nphil", permissions: .request))
+        #expect(try await client.me() == SeerrUser(id: 7, name: "Nphil", permissions: .request))
         _ = try await client.discover(.trending)
         let signIn = try #require(await transport.requests(to: "/api/v1/auth/plex").first)
         #expect(signIn.method == .post && Self.body(signIn)["authToken"] as? String == "plex-token")
@@ -344,7 +344,7 @@ struct SeerrTests {
             default: json([:], status: 500)
             }
         }
-        let items = try await client.requests(of: SeerrUser(id: 7, name: "nphil", permissions: .request))
+        let items = try await client.requests(of: SeerrUser(id: 7, name: "Nphil", permissions: .request))
         #expect(items.map(\.title?.name) == ["The Matrix", nil])
         #expect(items.map(\.request.badge) == [.available, .declined])
         #expect(await transport.requests(to: "/api/v1/request").first?.url.query("requestedBy") == "7")
@@ -386,7 +386,7 @@ struct SeerrTests {
         seasons: (0...3).map { SeerrSeason(number: $0, name: "Season \($0)", episodeCount: 10) },
         tvdbID: 121_361
     )
-    static let requester = SeerrUser(id: 7, name: "nphil", permissions: .request)
+    static let requester = SeerrUser(id: 7, name: "Nphil", permissions: .request)
 
     @Test func openRequestIsTheLatestPendingOrApprovedOfThatQuality() {
         let media = Self.series.title.media

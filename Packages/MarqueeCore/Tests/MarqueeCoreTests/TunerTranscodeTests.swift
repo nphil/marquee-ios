@@ -100,7 +100,7 @@ struct TunerTranscodeTests {
     }
 
     @Test func addsTheProfileToTheDeviceQuery() throws {
-        let url = try #require(URL(string: "http://tv:5004/auto/v2.1?device=nphil%27s%20iPhone"))
-        #expect(TunerTranscode.asking(url, limited).absoluteString == "http://tv:5004/auto/v2.1?device=nphil%27s%20iPhone&transcode=mobile")
+        let url = try #require(URL(string: "http://tv:5004/auto/v2.1?device=Nphil%27s%20iPhone"))
+        #expect(TunerTranscode.asking(url, limited).absoluteString == "http://tv:5004/auto/v2.1?device=Nphil%27s%20iPhone&transcode=mobile")
     }
 }

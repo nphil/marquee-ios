@@ -1,7 +1,7 @@
 import Foundation
 @testable import MarqueeCore
 
-/// Plex metadata and queues of the titles behind Indigo's and nphil's playback reports, with the times Plex
+/// Plex metadata and queues of the titles behind Indigo's and Nphil's playback reports, with the times Plex
 /// and the files gave. Replay tests drive Core's decisions with these values, never with log text.
 enum Replay {
     static func episode(

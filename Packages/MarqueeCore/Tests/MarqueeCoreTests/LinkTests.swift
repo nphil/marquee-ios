@@ -27,7 +27,7 @@ struct LinkInviteTests {
     }
 
     @Test func namesAreOneShortLine() {
-        #expect(LinkName.clean("  nphil’s\niPhone\t ") == "nphil’s iPhone")
+        #expect(LinkName.clean("  Nphil’s\niPhone\t ") == "Nphil’s iPhone")
         #expect(LinkName.clean(String(repeating: "a", count: 60)).count == LinkName.maxLength)
         #expect(LinkName.clean("👨‍👩‍👧 Home") == "👨‍👩‍👧 Home")
     }
@@ -83,8 +83,8 @@ struct LinkMessageTests {
         )
         let messages: [LinkMessage] = [
             .join(LinkIntroduction(id: guest, name: "Anu’s iPhone", share: Data(repeating: 1, count: 32))),
-            .welcome(LinkIntroduction(id: inviter, name: "nphil’s iPhone", share: Data(repeating: 2, count: 32))),
-            .hello(name: "nphil’s iPhone"),
+            .welcome(LinkIntroduction(id: inviter, name: "Nphil’s iPhone", share: Data(repeating: 2, count: 32))),
+            .hello(name: "Nphil’s iPhone"),
             .input(.move(.left)), .input(.select), .input(.back), .input(.holdBegan), .input(.holdEnded),
             .input(.slide(dx: -12.5, width: 390)), .input(.nudge(seconds: 1.5)),
             .input(.pan(dx: 3.5, dy: -41.25), at: 10_234.5), .input(.panEnded(vx: 0, vy: -840.5), at: 10_234.6),
