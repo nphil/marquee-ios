@@ -1655,7 +1655,7 @@ final class PlayerModel: Identifiable {
     }
 
     /// Lets the playing item go before its replacement. Picture in Picture closes the moment its player has no
-    /// item (Indigo's PiP closed at every auto skip that restarted the remux, 0.1.115), so while the window is
+    /// item (the partner's PiP closed at every auto skip that restarted the remux, 0.1.115), so while the window is
     /// up the item is held, paused and unobserved, until the next `load` replaces it.
     private func releaseItem() {
         if pictureInPicture?.isActive ?? false { backend.hold() } else { backend.load(nil) }

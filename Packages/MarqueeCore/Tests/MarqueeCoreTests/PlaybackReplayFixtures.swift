@@ -1,7 +1,7 @@
 import Foundation
 @testable import MarqueeCore
 
-/// Plex metadata and queues of the titles behind Indigo's and Nphil's playback reports, with the times Plex
+/// Plex metadata and queues of the titles behind the partner's and Nphil's playback reports, with the times Plex
 /// and the files gave. Replay tests drive Core's decisions with these values, never with log text.
 enum Replay {
     static func episode(
@@ -60,7 +60,7 @@ enum Replay {
         try episode("15506", number: 10, duration: 1_470_000, show: "15000")
     }
 
-    /// The One-Punch Man episode (item 15499) whose intro Indigo's phone skipped in Picture in Picture (rfe15). Only
+    /// The One-Punch Man episode (item 15499) whose intro the partner's phone skipped in Picture in Picture (rfe15). Only
     /// the file's chapters mark it: "Title Sequence" is the intro and "End Credits" the ending.
     static func opmPiPEpisode() throws -> PlexMetadata {
         try episode(

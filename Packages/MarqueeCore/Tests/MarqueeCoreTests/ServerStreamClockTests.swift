@@ -3,7 +3,7 @@ import Testing
 @testable import MarqueeCore
 
 struct ServerStreamClockTests {
-    /// Indigo's episode (2026-11-20): a copied picture asked to start at 208.7 s, whose segment listed at
+    /// The partner's episode (2026-11-20): a copied picture asked to start at 208.7 s, whose segment listed at
     /// 200 s begins with the keyframe at 198.198 s, stamped 208.198 with Plex's 10 s base.
     @Test func originComesFromTheFirstFrameOfTheSegmentPlaybackStartsIn() async throws {
         let master = try #require(URL(string: "https://10-0-0-2.abc.plex.direct:32400/video/:/transcode/universal/start.m3u8?offset=208.7"))

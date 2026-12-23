@@ -11,7 +11,7 @@ struct RouteReachTests {
         RouteReach.decide(connection: connection, mediaKbps: media, linkKbps: link)
     }
 
-    /// Indigo's phone at home reached the server through Tailscale at 160 Mbit/s: the link decides, whatever
+    /// The partner's phone at home reached the server through Tailscale at 160 Mbit/s: the link decides, whatever
     /// the address, and a fast 5G link counts the same.
     @Test func theMeasuredLinkDecidesWhateverTheAddress() {
         for connection in [Self.lan, Self.wan] {

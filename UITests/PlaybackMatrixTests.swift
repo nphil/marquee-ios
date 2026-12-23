@@ -189,7 +189,7 @@ final class PlaybackMatrixTests: XCTestCase {
 
     // MARK: Crossing presentations
 
-    /// A far seek (an auto Skip Intro) in Picture in Picture keeps the window and the title (Indigo's r5f12, rfe15).
+    /// A far seek (an auto Skip Intro) in Picture in Picture keeps the window and the title (the partner's r5f12, rfe15).
     @MainActor
     func testFarSeekInPictureInPictureKeepsPlayback() {
         let app = launch(key: "311", at: 3)

@@ -314,7 +314,7 @@ struct LastEpisodeReplayTests {
         #expect(OfferAutomation.delay(for: .skipCredits, introSkipDelay: 5, atCredits: .countdown(seconds: 5), controlsHidden: true) == 5)
     }
 
-/// Indigo's r0249: Up Next from The Apothecary Diaries S1 E9 opened S1 E10 (watched 8 times) at 1141 s of 1372.
+/// The partner's r0249: Up Next from The Apothecary Diaries S1 E9 opened S1 E10 (watched 8 times) at 1141 s of 1372.
 struct ContinuingOffsetTests {
     @Test func aWatchedEpisodeReachedByGoingOnStartsFromItsBeginning() {
         #expect(PlaybackLifecycle.continuingOffset(offset: 1141.338, duration: 1372.073, viewCount: 8, endingCreditsStart: 1266) == 0)
