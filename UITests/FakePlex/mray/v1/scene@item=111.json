@@ -1,0 +1,103 @@
+{
+  "status": "ready",
+  "frame": {
+    "width": 960,
+    "height": 540
+  },
+  "faces": [
+    {
+      "tmdb_person_id": 9001,
+      "name": "Rogier Schippers",
+      "character": "Captain",
+      "headshot_url": "https://image.tmdb.org/t/p/w185/art/people/captain.jpg",
+      "confidence": 0.97,
+      "box": {
+        "x": 0.455,
+        "y": 0.12,
+        "w": 0.115,
+        "h": 0.3
+      }
+    },
+    {
+      "tmdb_person_id": 9002,
+      "name": "Jody Bhe",
+      "character": "Vivacia",
+      "headshot_url": "https://image.tmdb.org/t/p/w185/art/people/vivacia.jpg",
+      "confidence": 0.91,
+      "box": {
+        "x": 0.885,
+        "y": 0,
+        "w": 0.085,
+        "h": 0.13
+      }
+    }
+  ],
+  "cast": [
+    {
+      "tmdb_person_id": 9001,
+      "name": "Rogier Schippers",
+      "character": "Captain",
+      "headshot_url": "https://image.tmdb.org/t/p/w185/art/people/captain.jpg",
+      "order": 0,
+      "voice": false,
+      "mentioned": false
+    },
+    {
+      "tmdb_person_id": 9002,
+      "name": "Jody Bhe",
+      "character": "Vivacia",
+      "headshot_url": "https://image.tmdb.org/t/p/w185/art/people/vivacia.jpg",
+      "order": 1,
+      "voice": false,
+      "mentioned": false
+    },
+    {
+      "tmdb_person_id": 9003,
+      "name": "Derek de Lint",
+      "character": "Old Thom",
+      "headshot_url": "https://image.tmdb.org/t/p/w185/art/people/thom.jpg",
+      "order": 2,
+      "voice": false,
+      "mentioned": false
+    },
+    {
+      "tmdb_person_id": 9004,
+      "name": "Vanja Rukavina",
+      "character": "Thom",
+      "headshot_url": "https://image.tmdb.org/t/p/w185/art/people/proog.jpg",
+      "order": 3,
+      "voice": false,
+      "mentioned": false
+    },
+    {
+      "tmdb_person_id": 9005,
+      "name": "Denise Rebergen",
+      "character": "Celia",
+      "headshot_url": "https://image.tmdb.org/t/p/w185/art/people/sintel.jpg",
+      "order": 4,
+      "voice": false,
+      "mentioned": false
+    },
+    {
+      "tmdb_person_id": 9006,
+      "name": "Sergio Hasselbaink",
+      "character": "Barley",
+      "headshot_url": "https://image.tmdb.org/t/p/w185/art/people/emo.jpg",
+      "order": 5,
+      "voice": false,
+      "mentioned": false
+    }
+  ],
+  "trivia": [
+    {
+      "text": "The film was made under the working title Project Mango, with free software from start to finish.",
+      "source": "wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tears_of_Steel"
+    },
+    {
+      "text": "The Oude Kerk in Amsterdam stands in for the crew’s base.",
+      "source": "fandom",
+      "url": "https://example.fandom.com/wiki/Tears_of_Steel"
+    }
+  ]
+}

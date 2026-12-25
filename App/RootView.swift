@@ -213,12 +213,7 @@ private struct MainTabs: View {
         // Minimise shrinks the bar while a page scrolls down; Hide is each browse stack's own (BrowseStack).
         // Search keeps the bar still while its results scroll and the keyboard comes and goes.
         .tabBarMinimizeBehavior(store.tabBar == .minimise && selection != .search ? .onScrollDown : .never)
-        // Above the environment lines below, which the alert reads.
-        .deletionFollowUp()
-        .environment(\.tabSelection, TabSelection(tabs: tabs, select: { picked = $0 }))
-        .environment(toasts)
-        .environment(followUp)
-        .environment(session.changes)
+        .browsePages(session, tabs: TabSelection(tabs: tabs, select: { picked = $0 }), toasts: toasts, followUp: followUp)
         .onChange(of: session.server?.id) { session.changes.forgetDeletions() }
         .onChange(of: selection, initial: true) { _, tab in
             DiagScreen.tab = tab.rawValue
@@ -232,12 +227,6 @@ private struct MainTabs: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { toasts.finish() }
         }
-        .environment(\.plexWatchlist, session.plexTV.map { PlexWatchlist(http: $0.http) })
-        .environment(\.sessionActions, SessionActions(
-            startPlayback: { item, index, fromStart in session.play(item: item, mediaIndex: index, fromStart: fromStart) },
-            signInAgain: { session.signOut() },
-            canDeleteMedia: session.canDeleteMedia
-        ))
     }
 
     /// The remote's mini bar, which a minimised playback takes the place of.
@@ -256,6 +245,25 @@ private struct MainTabs: View {
     private var liveCover: Binding<LivePlaybackModel?> {
         let session = session
         return Binding(get: { session.player.livePresented }, set: { session.player.livePresented = $0 })
+    }
+}
+
+extension View {
+    /// What every browse page reads: the tabs, the toasts, the record of watch-state changes, the profile's
+    /// watchlist and the way into playback. For the tabs, and for pages opened over the player.
+    func browsePages(_ session: AppSession, tabs: TabSelection, toasts: ToastCenter, followUp: DeletionFollowUp) -> some View {
+        // The alert reads the environment set after it.
+        deletionFollowUp()
+            .environment(\.tabSelection, tabs)
+            .environment(toasts)
+            .environment(followUp)
+            .environment(session.changes)
+            .environment(\.plexWatchlist, session.plexTV.map { PlexWatchlist(http: $0.http) })
+            .environment(\.sessionActions, SessionActions(
+                startPlayback: { item, index, fromStart in session.play(item: item, mediaIndex: index, fromStart: fromStart) },
+                signInAgain: { session.signOut() },
+                canDeleteMedia: session.canDeleteMedia
+            ))
     }
 }
 

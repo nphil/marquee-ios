@@ -342,6 +342,7 @@ enum ReportSnapshot {
         let all: [(String, Bool)] = [
             ("Bazarr", session.bazarr.config != nil), ("Seerr", session.seerr.isEnabled),
             ("HomeLabber", session.homelabber.config != nil), ("SpeechDock", session.speechDock.origin != nil),
+            ("M-Ray", session.mray.isOn),
             ("Chromecast", session.cast.isEnabled), ("Remote", session.remote.isEnabled),
             ("Big Screen", session.glasses.isEnabled), ("Linked Phones", session.link.isEnabled),
         ]

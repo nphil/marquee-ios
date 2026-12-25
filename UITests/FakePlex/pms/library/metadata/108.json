@@ -163,10 +163,14 @@
     ],
     "Role": [
      {
+      "id": 3001,
+      "thumb": "/art/people/sintel.jpg",
       "tag": "Halina Reijn",
       "role": "Sintel"
      },
      {
+      "id": 3002,
+      "thumb": "/art/people/thom.jpg",
       "tag": "Thom Hoffman",
       "role": "Shaman"
      }

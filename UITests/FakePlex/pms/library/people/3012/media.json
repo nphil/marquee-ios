@@ -1,0 +1,32 @@
+{
+ "MediaContainer": {
+  "size": 1,
+  "Metadata": [
+   {
+    "ratingKey": "111",
+    "key": "/library/metadata/111",
+    "guid": "plex://movie/62a1b2c3d4e5f60718000111",
+    "type": "movie",
+    "title": "Tears of Steel",
+    "summary": "In a ruined Amsterdam, a band of scientists stage a desperate experiment to stop an army of robots.",
+    "year": 2012,
+    "duration": 734000,
+    "contentRating": "PG-13",
+    "audienceRating": 6.8,
+    "originallyAvailableAt": "2012-06-01",
+    "addedAt": 1753952000,
+    "thumb": "/art/tears-of-steel-poster.jpg",
+    "art": "/art/tears-of-steel-backdrop.jpg",
+    "librarySectionID": 1,
+    "librarySectionTitle": "Movies",
+    "Genre": [
+     {
+      "tag": "Science Fiction"
+     }
+    ],
+    "viewOffset": 514000,
+    "lastViewedAt": 1759740800
+   }
+  ]
+ }
+}

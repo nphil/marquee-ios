@@ -4,7 +4,7 @@ The UI tests launch the app with `MARQUEE_FAKE_PLEX` set to this folder. `App/Te
 
 ## Rules
 
-- A request reads `<prefix>/<path>.json`: prefix `plextv` for plex.tv, `discover` for discover.provider.plex.tv, `bazarr`, `speechdock`, `seerr`, `homelabber` or `ntfy` for hosts beginning with those names, and `pms` for any other host. `GET /library/metadata/12` on the fake server reads `pms/library/metadata/12.json`.
+- A request reads `<prefix>/<path>.json`: prefix `plextv` for plex.tv, `discover` for discover.provider.plex.tv, `bazarr`, `speechdock`, `seerr`, `homelabber`, `mray` or `ntfy` for hosts beginning with those names, and `pms` for any other host. `GET /library/metadata/12` on the fake server reads `pms/library/metadata/12.json`.
 - A request carrying a `uri` (a play queue made from an item) reads `<path>@item=<last part of the uri>.json` before the other query variants; `pms/playQueues@item=311.json` is the queue of The Apothecary Diaries S2E24.
 - `<path>@<name>=<value>.json` wins over `<path>.json` when the request has that query item, e.g. `plextv/api/v2/home/users/<uuid>/switch@pin=1234.json`.
 - After a write (any method but GET) to `/a/b`, `<path>@after=a_b.json` wins over every other fixture of the path; of several, the one for the latest write. `pms/library/metadata/212@after=api_providers_episodes.json` is the episode once Bazarr has downloaded a subtitle for it.
@@ -46,6 +46,8 @@ SpeechDock, at `http://speechdock.local:8765` when a test passes `-marquee.uites
 Seerr, at `http://seerr.local:5055` when a test passes `-marquee.uitest.seerr`, provides the Discover page's trending, popular and upcoming shelves and genre cards, the genre, language, region and streaming service lists the browse filters offer, an Action list (`discover/movies@genre=28.json`: Charge and Hero), a search for Wing, requestable Wing It!, partly available Caminandes, and a pending Sintel request. A request write adds Wing It! to My Requests and marks its detail page pending. IDs and request state are synthetic.
 
 HomeLabber, at `http://homelabber.local:3000` when a test passes `-marquee.uitest.homelabber`, has measured 812 of 1,204 titles. Big Buck Bunny's map entry (`servers/fake-server/items/101.json`) puts High at 4800 kbit/s in 1080p, Medium at 2600 and Low at 1500 in 720p.
+
+M-Ray, at `http://mray.local:8080` when a test passes `-marquee.uitest.mray`, recognises two faces in Tears of Steel (`mray/v1/scene@item=111.json`, boxes measured on its backdrop), knows only the voices of Sprite Fright (`110`), is still looking at 5:00 of any other title (`scene@t=300000.json`) and answers 500 for the rest. The faces' photos, `art/people/`, are cut from the films' frames; the voices, the facts and the ids are invented. `-marquee.uitest.dimSeconds` shortens the two minutes before a paused picture dims.
 
 ntfy, at `https://ntfy.local` as the Diagnostic Logs tests type it, needs no fixtures: every message and log upload is a write, answered 200.
 

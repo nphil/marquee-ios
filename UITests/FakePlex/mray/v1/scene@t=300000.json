@@ -1,0 +1,26 @@
+{
+  "status": "loading",
+  "reason": "analysing",
+  "faces": [],
+  "cast": [
+    {
+      "tmdb_person_id": 9021,
+      "name": "Halina Reijn",
+      "character": "Sintel",
+      "headshot_url": "https://image.tmdb.org/t/p/w185/art/people/sintel.jpg",
+      "order": 0,
+      "voice": false,
+      "mentioned": false
+    },
+    {
+      "tmdb_person_id": 9022,
+      "name": "Thom Hoffman",
+      "character": "Shaman",
+      "headshot_url": "https://image.tmdb.org/t/p/w185/art/people/thom.jpg",
+      "order": 1,
+      "voice": false,
+      "mentioned": false
+    }
+  ],
+  "trivia": []
+}

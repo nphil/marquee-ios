@@ -7,7 +7,7 @@ import Synchronization
 ///
 /// Fixture rules (`UITests/FakePlex/README.md` has them with examples):
 /// - `plex.tv` and `clients.plex.tv` read `plextv/<path>.json`, `discover.provider.plex.tv` reads `discover/<path>.json`,
-///   hosts starting with `bazarr`, `seerr`, `speechdock`, `homelabber` or `ntfy` read their corresponding fixture folders,
+///   hosts starting with `bazarr`, `seerr`, `speechdock`, `homelabber`, `mray` or `ntfy` read their corresponding fixture folders,
 ///   and any other host reads `pms/<path>.json`.
 ///   `<path>@<name>=<value>.json` wins for a request with that query item.
 /// - After a write (any method but GET) to `/a/b`, `<path>@after=a_b.json` wins over every other
@@ -183,6 +183,7 @@ struct FakePlexRouter {
         let path = url.path(percentEncoded: false)
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let method = request.httpMethod ?? "GET"
+        if prefix(for: host) == "mray" { Self.mrayRequests.withLock { $0 += 1 } }
         if UserDefaults.standard.bool(forKey: "marquee.uitest.emptyDirectory") {
             if host == "clients.plex.tv", path == "/api/v2/resources" { return .success(json([["provides": "player"]])) }
             if host == "plex.tv", path == "/api/resources" {
@@ -267,6 +268,9 @@ struct FakePlexRouter {
         return .success(json(["MediaContainer": ["size": 0]], status: 404))
     }
 
+    /// Requests an M-Ray server has had, for the test that it gets none while off.
+    static let mrayRequests = Mutex(0)
+
     /// The paths written to so far as `a_b` for `/a/b`, latest last, each once.
     private static let writes = Mutex<[String]>([])
 
@@ -349,6 +353,7 @@ struct FakePlexRouter {
         case _ where host.hasPrefix("seerr"): "seerr"
         case _ where host.hasPrefix("speechdock"): "speechdock"
         case _ where host.hasPrefix("homelabber"): "homelabber"
+        case _ where host.hasPrefix("mray"): "mray"
         case _ where host.hasPrefix("ntfy"): "ntfy"
         default: "pms"
         }

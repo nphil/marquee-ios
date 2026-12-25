@@ -458,6 +458,12 @@ final class PlayerModel: Identifiable {
 
     var isWaiting: Bool { phase == .loading || isBuffering || landing != nil }
 
+    /// Paused with the picture on this screen: what may dim when nobody touches it.
+    var restsPaused: Bool {
+        showsFullPlayer && phase == .playing && !isPlaying && !isWaiting && !isScrubbing && !isExternalPlayback
+            && castDevice == nil && !(pictureInPicture?.isActive ?? false)
+    }
+
     /// What the next press of Restart does (`PreviousPress`): the start of this item, or the previous one.
     var previousAction: PreviousPress.Action {
         PreviousPress.action(
@@ -625,6 +631,11 @@ final class PlayerModel: Identifiable {
         }
         sideTasks.forEach { $0.cancel() }
         subtitleFinder.cancel()
+        if session.mray.player === self {
+            reportMRay()
+            session.mray.player = nil
+        }
+        mrayWait?.cancel()
         stopStream()
         backend.tearDown()
         enhance?.close()
@@ -868,6 +879,7 @@ final class PlayerModel: Identifiable {
     // MARK: Screen
 
     func showChrome() {
+        guard !showsMRay else { return }
         if !chromeVisible { setChrome(true) }
         scheduleHide()
     }
@@ -879,6 +891,8 @@ final class PlayerModel: Identifiable {
     func tapped() {
         menusOpen = 0
         userActed()
+        // A tap on a paused picture before M-Ray shows is about the controls: they stay the viewer's.
+        leaveMRay()
         if chromeVisible, phase == .playing, !isWaiting { setChrome(false) } else { showChrome() }
     }
 
@@ -890,6 +904,7 @@ final class PlayerModel: Identifiable {
 
     func beginScrub() {
         isScrubbing = true
+        reportMRay()
         hideTask?.cancel()
         interruptCountdown()
         loadTrickplay(now: true)
@@ -928,6 +943,7 @@ final class PlayerModel: Identifiable {
 
     func menuOpened() {
         menusOpen += 1
+        if !showsMRay { leaveMRay() }
         hideTask?.cancel()
         interruptCountdown()
     }
@@ -1158,6 +1174,7 @@ final class PlayerModel: Identifiable {
 
     private func begin(_ full: PlexMetadata, generation: Int) async {
         item = full
+        reportMRay()
         loadingKey = nil
         stallWatch = StallWatch()
         conversion = ConversionWatch()
@@ -2619,6 +2636,7 @@ final class PlayerModel: Identifiable {
         seekSerial += 1
         let serial = seekSerial
         isSeeking = true
+        reportMRay()
         streamText.reset()
         seekTask?.cancel()
         let started = ContinuousClock.now
@@ -2639,6 +2657,7 @@ final class PlayerModel: Identifiable {
     private func farSeek(_ remux: RemuxSession, to target: TimeInterval) {
         landing = target
         farSeeking = true
+        reportMRay()
         isBuffering = true
         seekSerial += 1
         let serial = seekSerial
@@ -3422,6 +3441,7 @@ final class PlayerModel: Identifiable {
 
     private func publishPosition() {
         nowPlaying?.update(time: time, rate: isPlaying && !isBuffering ? 1 : 0)
+        reportMRay()
     }
 
     /// The Now Playing entry, and with it the Dynamic Island's waveform, only while the picture is out of
@@ -3429,6 +3449,7 @@ final class PlayerModel: Identifiable {
     private func updateNowPlayingSight(active: Bool = UIApplication.shared.applicationState == .active) {
         let inSight = active && !(pictureInPicture?.isActive ?? false) && !isExternalPlayback
         nowPlaying?.setInSight(inSight, time: time, rate: isPlaying && !isBuffering ? 1 : 0)
+        reportMRay()
     }
 
     /// Where the scrub preview makes its own frames when Plex has no index: the file being played, for a
@@ -3472,6 +3493,97 @@ final class PlayerModel: Identifiable {
         if let subtitleLine { items.append(entry(.iTunesMetadataTrackSubTitle, subtitleLine)) }
         if !item.summary.isEmpty { items.append(entry(.commonIdentifierDescription, item.summary)) }
         return items
+    }
+
+    // MARK: M-Ray
+
+    /// M-Ray's pause screen stands in for the usual controls (DESIGN §8.6.2). It appears with M-Ray's first
+    /// content after a pause, stays through seeks in that pause, and is gone the moment playback resumes.
+    private(set) var showsMRay = false
+    /// The viewer asked for the usual controls; M-Ray waits for the next pause.
+    @ObservationIgnored private var mrayLeft = false
+    @ObservationIgnored private var mrayMoment: MRayMoment?
+    @ObservationIgnored private var mrayWait: Task<Void, Never>?
+    /// The show of the playing episode, for an episode that lists no cast of its own.
+    @ObservationIgnored private var mrayShow: PlexMetadata?
+    @ObservationIgnored private var mrayShowAsked: String?
+
+    /// How long a pause may go without content before the usual controls come back: M-Ray shows after 1 s.
+    private static let mrayPatience = Duration.milliseconds(1600)
+
+    /// Tells M-Ray what playback is doing, once per change. While M-Ray is off nothing here has any effect.
+    private func reportMRay() {
+        guard session.mray.isActive, session.mray.player === self else {
+            mrayMoment = nil
+            setMRay(false)
+            return
+        }
+        if isPlaying { mrayLeft = false }
+        let moment = currentMRayMoment
+        guard moment != mrayMoment else { return }
+        mrayMoment = moment
+        session.mray.report(moment)
+        mrayWait?.cancel()
+        switch moment {
+        case .playing, .closed:
+            setMRay(false)
+        case .away:
+            if mrayLeft { setMRay(false) }
+        case .paused:
+            mrayWait = Task { [weak self] in
+                try? await Task.sleep(for: Self.mrayPatience)
+                guard let self, !Task.isCancelled, session.mray.state.phase == .hidden else { return }
+                setMRay(false)
+            }
+        }
+    }
+
+    private var currentMRayMoment: MRayMoment {
+        guard !closed, phase == .playing, showsFullPlayer, castDevice == nil, !isExternalPlayback,
+              !(pictureInPicture?.isActive ?? false), let title = MRayTitle(item) else { return .closed }
+        if isPlaying { return .playing(title) }
+        guard !wantsPlay, !isSeeking, landing == nil, !isScrubbing, !mrayLeft else { return .away }
+        let position = backend.itemTime + (origin ?? 0)
+        return .paused(title, positionMs: Int(max(0, position.isFinite ? position : time) * 1000), ownCast: mrayCast())
+    }
+
+    /// The title's own cast, or its show's, which is asked for once.
+    private func mrayCast() -> [MRayPerson] {
+        let show = mrayShow?.ratingKey == item.grandparentRatingKey ? mrayShow : nil
+        let cast = MRayPerson.ownCast(item, show: show)
+        if cast.isEmpty, show == nil, let key = item.grandparentRatingKey, mrayShowAsked != key {
+            mrayShowAsked = key
+            let library = library
+            sideTasks.append(Task { [weak self] in
+                guard let found = try? await library.metadata(key), let self, !Task.isCancelled else { return }
+                mrayShow = found
+                reportMRay()
+            })
+        }
+        return cast
+    }
+
+    func mrayChanged(_ state: MRayState) {
+        guard state.phase != .hidden, case .paused? = mrayMoment else { return }
+        if !showsMRay {
+            if case .upNext? = offer { return }
+            guard menusOpen == 0, !showsStats, !showsTiming else { return }
+        }
+        setMRay(true)
+    }
+
+    /// ⋯ or a tap on the picture: the usual controls, until the next pause.
+    func leaveMRay() {
+        guard !isPlaying, session.mray.isActive else { return }
+        mrayLeft = true
+        reportMRay()
+    }
+
+    private func setMRay(_ on: Bool) {
+        guard on != showsMRay else { return }
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        withAnimation(on ? Motion.spring(reduceMotion: reduceMotion) : .easeOut(duration: reduceMotion ? 0.12 : 0.18)) { showsMRay = on }
+        if on { setChrome(false) } else if !closed, !isPlaying || assistiveTechnologyRuns { showChrome() }
     }
 
     private func setChrome(_ visible: Bool) {
@@ -3568,6 +3680,8 @@ final class PlayerModel: Identifiable {
 
     func fullPlayerChanged(_ shown: Bool) {
         showsFullPlayer = shown
+        if shown { session.mray.player = self }
+        reportMRay()
         refreshEnhance()
         controlsReachChanged()
     }

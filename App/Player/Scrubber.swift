@@ -9,6 +9,8 @@ import UIKit
 struct Scrubber: View {
     let model: PlayerModel
     let frames: TrickplayFrames
+    /// The slim bar of M-Ray's pause screen (DESIGN §8.6.2): a thinner track, the part played in accent.
+    var slim = false
 
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,12 +20,12 @@ struct Scrubber: View {
     @State private var frameIndex: Int?
     @GestureState private var touching = false
 
-    private static let hitHeight: CGFloat = 56
-    private static let trackHeight: CGFloat = 6
-    private static let thumb: CGFloat = 16
+    private var hitHeight: CGFloat { slim ? Size.target : 56 }
+    private var trackHeight: CGFloat { slim ? PauseSize.track : 6 }
+    private var thumb: CGFloat { slim ? PauseSize.thumb : 16 }
 
     /// The thumb's drawn size while scrubbing, which the preview sits above.
-    private var thumbSize: CGFloat { model.isScrubbing && !reduceMotion ? Self.thumb * 1.4 : Self.thumb }
+    private var thumbSize: CGFloat { model.isScrubbing && !reduceMotion ? thumb * 1.4 : thumb }
 
     #if DEBUG
     /// UI tests hold the scrubber mid-drag at a fraction of the item (`-marquee.uitest.scrub`), since a
@@ -42,19 +44,16 @@ struct Scrubber: View {
         let shown = model.isScrubbing ? scrubTime : model.time
         let hours = model.duration >= 3600
         HStack(spacing: Space.s3) {
-            Text(clockText(shown, hours: hours))
-                .monospacedDigit()
-                .textRole(.caption)
-                .foregroundStyle(theme.ink)
+            clock(clockText(shown, hours: hours))
             GeometryReader { proxy in
                 track(width: proxy.size.width, shown: shown)
             }
-            .frame(height: Self.hitHeight)
-            Text("-" + clockText(model.duration - shown, hours: hours))
-                .monospacedDigit()
-                .textRole(.caption)
-                .foregroundStyle(theme.ink)
+            .frame(minWidth: slim ? PauseSize.trackMin : nil)
+            .frame(height: hitHeight)
+            clock((slim ? "−" : "-") + clockText(model.duration - shown, hours: hours))
         }
+        // One slim row shares its width with buttons: past this size the times would leave no track to drag.
+        .dynamicTypeSize(...(slim ? DynamicTypeSize.accessibility1 : .accessibility5))
         .onChange(of: touching) { _, touching in
             // A drag the system cancels never reaches onEnded.
             if !touching { finish() }
@@ -76,6 +75,16 @@ struct Scrubber: View {
         #endif
     }
 
+    private func clock(_ text: String) -> some View {
+        Text(text)
+            .monospacedDigit()
+            .textRole(slim ? .footnoteStrong : .caption)
+            .foregroundStyle(theme.ink)
+            .lineLimit(slim ? 1 : nil)
+            .minimumScaleFactor(slim ? 0.6 : 1)
+            .layoutPriority(slim ? 1 : 0)
+    }
+
     private func track(width: CGFloat, shown: TimeInterval) -> some View {
         let fraction = model.duration > 0 ? min(1, max(0, shown / model.duration)) : 0
         let x = width * fraction
@@ -89,22 +98,22 @@ struct Scrubber: View {
             ZStack(alignment: .leading) {
                 // The readable track (DESIGN §5.1): trackOff all but vanished over a bright picture.
                 Capsule()
-                    .fill(theme.ink.opacity(0.6))
+                    .fill(theme.ink.opacity(slim ? 0.35 : 0.6))
                 Capsule()
-                    .fill(theme.ink)
-                    .frame(width: max(Self.trackHeight, x))
+                    .fill(slim ? theme.accent : theme.ink)
+                    .frame(width: max(trackHeight, x))
             }
-            .frame(width: width, height: Self.trackHeight)
+            .frame(width: width, height: trackHeight)
             .mask { TrackSegments(cuts: cuts(width: width)) }
             Circle()
                 .fill(theme.ink)
-                .frame(width: Self.thumb, height: Self.thumb)
+                .frame(width: thumb, height: thumb)
                 .scaleEffect(model.isScrubbing && !reduceMotion ? 1.4 : 1)
                 .animation(.easeOut(duration: 0.12), value: model.isScrubbing)
-                .offset(x: x - Self.thumb / 2)
+                .offset(x: x - thumb / 2)
                 .transaction(value: model.isScrubbing) { $0.animation = nil }
         }
-        .frame(width: width, height: Self.hitHeight)
+        .frame(width: width, height: hitHeight)
         .contentShape(Rectangle())
         .gesture(drag(width: width))
         .anchorPreference(key: SeekPreviewKey.self, value: .bounds) { track in
@@ -130,7 +139,7 @@ struct Scrubber: View {
         let marked = model.markers
             .flatMap { [position(of: $0.start, width: width), position(of: $0.end, width: width)] }
         let chaptered = chapters.cutFractions.map { width * CGFloat($0) }
-        return (marked + chaptered).filter { $0 > Self.trackHeight && $0 < width - Self.trackHeight }
+        return (marked + chaptered).filter { $0 > trackHeight && $0 < width - trackHeight }
     }
 
     /// The chapters of the playing title; none unless it has two or more.
@@ -151,7 +160,7 @@ struct Scrubber: View {
                     frameIndex = frames.index(at: scrubTime, duration: model.duration)
                     frames.want(scrubTime, duration: model.duration)
                 } else {
-                    let tier = ScrubSpeed(distance: value.location.y - Self.hitHeight / 2)
+                    let tier = ScrubSpeed(distance: value.location.y - hitHeight / 2)
                     if tier != speed {
                         speed = tier
                         Haptics.selection()

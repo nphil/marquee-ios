@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "enabled": true,
+  "version": "1.0.0",
+  "amazon": {
+    "configured": false
+  }
+}

@@ -164,6 +164,15 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("settings.homelabber")
                 NavigationLink {
+                    MRayView()
+                } label: {
+                    LabeledContent(MRayWording.name) {
+                        Text(session.mray.isOn ? "On" : "Off")
+                            .foregroundStyle(theme.ink2)
+                    }
+                }
+                .accessibilityIdentifier("settings.mray")
+                NavigationLink {
                     SeerrView()
                 } label: {
                     LabeledContent("Seerr") {

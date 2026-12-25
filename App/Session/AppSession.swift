@@ -78,6 +78,8 @@ final class AppSession {
     let arr: ArrSettings
     /// HomeLabber's quality map for download sizes (DESIGN §8.7 Integrations), kept per iPhone.
     let homelabber: HomeLabberSettings
+    /// M-Ray, who is on screen when paused (DESIGN §8.7 Integrations), kept per iPhone.
+    let mray: MRayCenter
     /// Seerr (DESIGN §8.7 Integrations, §8.8 Requests), kept per iPhone.
     let seerr: SeerrSettings
     /// The Chromecast plugin (DESIGN §8.7 Integrations), kept per iPhone.
@@ -121,6 +123,7 @@ final class AppSession {
         bazarr = BazarrSettings(storage: storage, transport: transport)
         arr = ArrSettings(storage: storage, transport: transport)
         homelabber = HomeLabberSettings(storage: storage, transport: transport, downloads: downloads)
+        mray = MRayCenter(storage: storage, transport: transport)
         seerr = SeerrSettings(storage: storage)
         speechDock = SpeechDockSettings(storage: storage, transport: transport)
         cast = CastCenter(storage: storage)
@@ -331,6 +334,8 @@ final class AppSession {
     /// artwork, the guide cache and URL caches. Themes are reset by the caller, which owns them.
     func deleteAllLocalData() async {
         signOut()
+        mray.setOn(false)
+        mray.save(nil)
         storage.eraseAll()
         backup.reset()
         for kind in ArrKind.allCases { arr.save(nil, for: kind) }
@@ -448,7 +453,8 @@ final class AppSession {
     /// with an address saves a Bazarr there, answered by the fake Plex's `bazarr` fixtures;
     /// `-marquee.uitest.seerr` saves a Seerr signing in with an API key, answered by the `seerr`
     /// fixtures; `-marquee.uitest.speechDock` does the same for SpeechDock and its `speechdock`
-    /// fixtures, `-marquee.uitest.homelabber` for HomeLabber and its `homelabber` fixtures, and
+    /// fixtures, `-marquee.uitest.homelabber` for HomeLabber and its `homelabber` fixtures,
+    /// `-marquee.uitest.mray` turns M-Ray on at an address answered by the `mray` fixtures, and
     /// `-marquee.uitest.remote YES` turns the LumaTV remote on, and `-marquee.uitest.remoteAccess` chooses its
     /// access (`miniBar`; anything else is the Button by Profile). `-marquee.uitest.ntfy` with a server saves
     /// Diagnostic Logs sending to its `marquee-test` topic, answered by the `ntfy` fixtures.
@@ -461,6 +467,10 @@ final class AppSession {
         if let address = arguments.string(forKey: "marquee.uitest.homelabber").flatMap(URL.init(string:)) {
             // The page validates the token's prefix, as it does on a real phone.
             homelabber.save(HomeLabberConfig(address: address, token: HomeLabberConfig.tokenPrefix + "fakefakefakefakefakefake"))
+        }
+        if let address = arguments.string(forKey: "marquee.uitest.mray").flatMap(URL.init(string:)) {
+            mray.save(MRayConfig(address: address, token: "fakefakefakefakefakefakefakefake"))
+            mray.setOn(true)
         }
         if let address = arguments.string(forKey: "marquee.uitest.seerr").flatMap(URL.init(string:)) {
             // The fake server cannot set Seerr's session cookie, so the tests sign in with a key.

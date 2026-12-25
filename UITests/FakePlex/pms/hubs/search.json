@@ -428,7 +428,7 @@
     "hubIdentifier": "actor",
     "title": "Actors",
     "type": "actor",
-    "size": 2,
+    "size": 4,
     "Directory": [
      {
       "id": 3001,
@@ -443,6 +443,24 @@
       "id": 3002,
       "tag": "Thom Hoffman",
       "key": "/library/sections/1/all?actor=3002",
+      "type": "tag",
+      "tagType": 6,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Movies"
+     },
+     {
+      "id": 3011,
+      "tag": "Rogier Schippers",
+      "key": "/library/sections/1/all?actor=3011",
+      "type": "tag",
+      "tagType": 6,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Movies"
+     },
+     {
+      "id": 3012,
+      "tag": "Jody Bhe",
+      "key": "/library/sections/1/all?actor=3012",
       "type": "tag",
       "tagType": 6,
       "librarySectionID": 1,

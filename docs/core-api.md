@@ -177,7 +177,7 @@ The LumaTV remote's layout and input maths; LumaRemoteKit owns the connection an
 
 ## M-Ray (`MRay/`)
 
-Who is on screen, the cast and trivia while a title is paused, from an M-Ray server the person runs. No app screen draws it yet.
+Who is on screen, the cast and trivia while a title is paused, from an M-Ray server the person runs. `App/Player/MRay/` draws it (DESIGN §8.6.2) and `App/Settings/MRayView.swift` sets it up.
 
 - `MRayConfig.parse(address:token:)`: HTTPS, or plain HTTP on the home network; the token is 1 to 256 printable ASCII characters and stays out of descriptions. `MRaySettings` is off by default; `activeConfig` is nil while off. The apps keep `marquee.mray.enabled`, `marquee.mray.address` and, as a secret, `marquee.mray.token`. `MRayError.message` and `MRayWording` hold the shared wording.
 - `MRayClient`: `scene(item:positionMs:keyframe:)`, `prepare(item:keyframe:)`, `status()`, `enable()` and `disable()`. The app never calls `disable`: other devices share the server.

@@ -35,6 +35,17 @@ struct PlayerView: View {
     @State private var badgeTask: Task<Void, Never>?
     /// The whole screen, safe areas included. A landscape screen gets the episodes as a side panel.
     @State private var screen: CGSize = .zero
+    @State private var safe = EdgeInsets()
+    @State private var mray = MRayStage()
+    /// The upright header over the picture, and the top of what stands at the foot sideways (`MRayLayer`).
+    @State private var mrayHeader = Size.control
+    @State private var mrayFloor: CGFloat = 0
+    @State private var mraySheet: CGFloat = 320
+    /// The subtitle on screen, which M-Ray's names keep off.
+    @State private var captions: CGRect?
+    /// Two untouched minutes of a paused picture (`PauseDim`).
+    @State private var dimmed = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private var sideLayout: Bool { screen.width > screen.height }
 
@@ -44,6 +55,9 @@ struct PlayerView: View {
         ZStack {
             Color.black.ignoresSafeArea()
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { screen = $0 }
+            Color.clear
+                .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { safe = $0 }
+                .allowsHitTesting(false)
             GeometryReader { proxy in
                 picture(in: proxy.size)
             }
@@ -69,7 +83,14 @@ struct PlayerView: View {
             }
             // The screen reads what decides each overlay and hands it down (`OfferView`): a long-lived view
             // that read it itself could miss an update and keep showing it.
-            if model.chromeVisible || model.phase != .playing {
+            if showsMRay {
+                GeometryReader { proxy in
+                    mrayLayer(in: proxy.size)
+                }
+                .ignoresSafeArea()
+                .offset(y: pull)
+                .transition(.asymmetric(insertion: .identity, removal: .opacity))
+            } else if model.chromeVisible || model.phase != .playing {
                 PlayerChrome(
                     model: model, offer: model.offer, waitsForNetwork: model.waitsForNetwork, frames: frames, close: close,
                     minimise: minimise
@@ -86,11 +107,14 @@ struct PlayerView: View {
             if let drag = model.enhanceDrag {
                 EnhanceDragCapsule(drag: drag)
             }
-            OfferView(model: model, offer: model.offer)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                .padding(.trailing, Space.inset)
-                .padding(.bottom, model.chromeVisible ? bottomControls.height + Space.s2 : Space.s6)
-                .animation(.easeOut(duration: 0.18), value: model.chromeVisible)
+            // It waits behind M-Ray's pause screen, whose one bright button is Play.
+            if !showsMRay {
+                OfferView(model: model, offer: model.offer)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, Space.inset)
+                    .padding(.bottom, model.chromeVisible ? bottomControls.height + Space.s2 : Space.s6)
+                    .animation(.easeOut(duration: 0.18), value: model.chromeVisible)
+            }
             if model.showsTiming, model.canTimeSubtitles, model.phase == .playing {
                 timingCapsule
             }
@@ -113,6 +137,7 @@ struct PlayerView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.top, model.chromeVisible ? 76 : Space.s3)
             episodePanel
+            PauseDim(rests: restsDimmable, dimmed: $dimmed)
         }
         .environment(\.theme, theme)
         .environment(\.plexLibrary, model.library)
@@ -129,6 +154,20 @@ struct PlayerView: View {
                 // The picture above the sheet keeps playing and answers taps.
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
+        .diagPresentation("player.mray", isPresented: showsPersonSheet)
+        .sheet(isPresented: Binding(get: { showsPersonSheet }, set: { if !$0 { mray.person = nil } })) {
+            if let person = mray.person {
+                MRayPersonCard(person: person, model: model, inSheet: true, browsing: $mray.browsing, measured: { mraySheet = $0 }) {
+                    mray.person = nil
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+                .panel(model, theme: outerTheme, scheme: outerScheme, detents: [.height(min(mraySheet, screen.height * 0.85))])
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(Radius.sheet)
+                // The layer dims itself, and Play above the sheet stays one tap.
+                .presentationBackgroundInteraction(.enabled)
+            }
+        }
         .diagPresentation("player.info", isPresented: model.showsInfo)
         .sheet(isPresented: $model.showsInfo) {
             NavigationStack {
@@ -142,6 +181,14 @@ struct PlayerView: View {
         }
         .onChange(of: model.chromeVisible) {
             if model.chromeVisible { hideFormatBadge() } else { revealFormatBadge() }
+        }
+        .onChange(of: model.showsMRay) {
+            mray = MRayStage()
+            if model.showsMRay { hideFormatBadge() } else if !model.chromeVisible { revealFormatBadge() }
+        }
+        .onChange(of: dimmed) {
+            // A sheet is above the dimming; the sideways card is under it.
+            if dimmed, showsPersonSheet { mray.person = nil }
         }
         .onChange(of: screen) { model.viewportChanged(size: screen, scale: displayScale) }
         .onChange(of: displayScale) { model.viewportChanged(size: screen, scale: displayScale) }
@@ -180,6 +227,38 @@ struct PlayerView: View {
         .accessibilityAction(.magicTap) { model.togglePlay() }
     }
 
+    // MARK: M-Ray and the resting screen
+
+    private var showsMRay: Bool { model.showsMRay && model.phase == .playing }
+    private var showsPersonSheet: Bool { showsMRay && !sideLayout && mray.person != nil }
+
+    private var restsDimmable: Bool {
+        model.restsPaused && scenePhase == .active && !voiceOver && !switchControl && !mray.browsing
+            && !model.showsEpisodes && !model.showsInfo && !model.showsEnhance
+    }
+
+    private func mrayLayer(in size: CGSize) -> some View {
+        MRayLayer(
+            model: model, state: session.mray.state, frames: frames,
+            geometry: MRayGeometry(screen: size, safe: safe, picture: pictureRect(in: size), captions: captions),
+            dimmed: dimmed, outerTheme: outerTheme, outerScheme: outerScheme,
+            stage: $mray, header: $mrayHeader, floor: $mrayFloor, minimise: minimise
+        )
+    }
+
+    /// Upright, M-Ray moves the picture up under a small header and lists the scene below it.
+    private func pictureRect(in size: CGSize) -> CGRect {
+        guard showsMRay, !sideLayout else {
+            return VideoFrame.rect(aspect: model.aspect, video: model.presentationSize, in: size, displayScale: displayScale)
+        }
+        return MRayGeometry.upright(video: model.presentationSize, screen: size, top: safe.top + Space.s1 + mrayHeader + Space.s1)
+    }
+
+    private func subtitleLift(in size: CGSize) -> CGFloat {
+        if showsMRay { return sideLayout ? max(0, size.height - mrayFloor) : 0 }
+        return model.chromeVisible ? max(0, size.height - bottomControls.minY) : 0
+    }
+
     /// Opposite the subtitles, clear of the chrome while it shows.
     private var timingCapsule: some View {
         let atTop = session.settings.subtitleStyle.anchor == .bottom
@@ -194,7 +273,7 @@ struct PlayerView: View {
     // MARK: Picture
 
     private func picture(in size: CGSize) -> some View {
-        let rect = VideoFrame.rect(aspect: model.aspect, video: model.presentationSize, in: size, displayScale: displayScale)
+        let rect = pictureRect(in: size)
         return ZStack(alignment: .topLeading) {
             Color.black
             // A Chromecast draws the picture and its subtitles itself.
@@ -212,8 +291,8 @@ struct PlayerView: View {
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.aspect)
                 SubtitleOverlay(
                     model: model, picture: rect, screen: size,
-                    lift: model.chromeVisible ? max(0, size.height - bottomControls.minY) : 0,
-                    look: session.settings.subtitleStyle
+                    lift: subtitleLift(in: size),
+                    look: session.settings.subtitleStyle, moved: { captions = $0 }
                 )
             }
         }
@@ -326,6 +405,17 @@ struct PlayerView: View {
     private func tapped(at point: CGPoint, width: CGFloat) {
         let side = TapSide(x: point.x, width: width)
         taps.mode = session.settings.skipTaps
+        // Beside M-Ray's names a tap closes what is open, then brings the usual controls.
+        if showsMRay {
+            if mray.person != nil {
+                mray.person = nil
+            } else if mray.panel != nil {
+                mray.panel = nil
+            } else {
+                model.leaveMRay()
+            }
+            return
+        }
         // A tap on the picture beside the episodes panel closes it.
         if model.showsEpisodes, sideLayout {
             model.showsEpisodes = false
@@ -448,6 +538,8 @@ struct SubtitleOverlay: View {
     let screen: CGSize
     let lift: CGFloat
     let look: SubtitleLook
+    /// Where the text on screen is, whenever that changes.
+    var moved: @MainActor @Sendable (CGRect?) -> Void = { _ in }
 
     var body: some View {
         let visible = picture.intersection(CGRect(origin: .zero, size: screen))
@@ -477,6 +569,9 @@ struct SubtitleOverlay: View {
         .allowsHitTesting(false)
         .animation(.easeOut(duration: 0.18), value: lift)
         .accessibilityHidden(true)
+        .onPreferenceChange(CaptionFrameKey.self) { [moved] frame in
+            Task { @MainActor in moved(frame) }
+        }
     }
 
     /// One band of the picture: the cues the file places there, and the viewer's line when the look's edge is this one.
@@ -485,10 +580,12 @@ struct SubtitleOverlay: View {
         return VStack(spacing: 0) {
             ForEach(model.placedCues.filter { $0.alignment.vertical == place }, id: \.self) { cue in
                 SubtitleLine(text: cue.text, look: look, pictureHeight: pictureHeight, words: [])
+                    .reportsCaptionFrame()
                     .frame(maxWidth: .infinity, alignment: Self.side(cue.alignment.horizontal))
             }
             if let text = model.cueText, place == looksEdge {
                 SubtitleLine(text: text, look: look, pictureHeight: pictureHeight, words: model.cueWords)
+                    .reportsCaptionFrame()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Self.edge(place))
@@ -507,6 +604,24 @@ struct SubtitleOverlay: View {
         case .left: .leading
         case .centre: .center
         case .right: .trailing
+        }
+    }
+}
+
+/// The box around every subtitle on screen.
+private struct CaptionFrameKey: PreferenceKey {
+    static let defaultValue: CGRect? = nil
+
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
+        guard let next = nextValue() else { return }
+        value = value?.union(next) ?? next
+    }
+}
+
+private extension View {
+    func reportsCaptionFrame() -> some View {
+        background {
+            GeometryReader { Color.clear.preference(key: CaptionFrameKey.self, value: $0.frame(in: .global)) }
         }
     }
 }
@@ -533,6 +648,7 @@ private struct BitmapSubtitles: View {
                         .resizable()
                         .interpolation(.high)
                         .frame(width: frame.width, height: frame.height)
+                        .reportsCaptionFrame()
                         .offset(x: frame.minX, y: frame.minY - rise)
                 }
             }

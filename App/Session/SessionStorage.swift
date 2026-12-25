@@ -28,6 +28,9 @@ final class SessionStorage {
         static func arrKey(_ kind: ArrKind) -> String { "marquee.\(kind.rawValue).key" }
         static let homelabberAddress = "marquee.homelabber.address"
         static let homelabberToken = "marquee.homelabber.token"
+        static let mrayEnabled = "marquee.mray.enabled"
+        static let mrayAddress = "marquee.mray.address"
+        static let mrayToken = "marquee.mray.token"
         static let seerrAddress = "marquee.seerr.address"
         static let seerrKey = "marquee.seerr.key"
         static let seerrSession = "marquee.seerr.session"
@@ -185,6 +188,23 @@ final class SessionStorage {
         }
     }
 
+    /// M-Ray's switch, off until turned on, and its server; the token is a secret like Bazarr's key. Kept through
+    /// sign-out.
+    var mray: MRaySettings {
+        get {
+            var config: MRayConfig?
+            if let address = defaults.url(forKey: Key.mrayAddress), let token = secret(Key.mrayToken) {
+                config = MRayConfig(address: address, token: String(decoding: token, as: UTF8.self))
+            }
+            return MRaySettings(isOn: defaults.bool(forKey: Key.mrayEnabled), config: config)
+        }
+        set {
+            defaults.set(newValue.isOn, forKey: Key.mrayEnabled)
+            defaults.set(newValue.config?.address, forKey: Key.mrayAddress)
+            setSecret(newValue.config.map { Data($0.token.utf8) }, for: Key.mrayToken)
+        }
+    }
+
     /// Seerr's address, and its API key when it signs in with one rather than the Plex profile; the key
     /// is a secret like Bazarr's. Kept through sign-out.
     var seerr: SeerrConfig? {
@@ -338,6 +358,7 @@ final class SessionStorage {
         clearSignIn()
         seerr = nil
         homelabber = nil
+        mray = MRaySettings()
         ntfy = nil
         setArr(nil, for: .radarr)
         setArr(nil, for: .sonarr)

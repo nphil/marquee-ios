@@ -341,10 +341,11 @@ struct Scrims: View {
 /// prominent one (play and pause) is a solid ink fill with a canvas glyph. Dimmed when disabled.
 struct PlayerButtonStyle: ButtonStyle {
     var prominent = false
+    var size = Size.control
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .modifier(PlayerControlFace(prominent: prominent, isPressed: configuration.isPressed))
+            .modifier(PlayerControlFace(prominent: prominent, size: size, isPressed: configuration.isPressed))
             .accessibilityShowsLargeContentViewer()
     }
 }
@@ -352,6 +353,7 @@ struct PlayerButtonStyle: ButtonStyle {
 /// A player control's glyph in its circle, for the button style and under a UIKit control.
 struct PlayerControlFace: ViewModifier {
     var prominent = false
+    var size = Size.control
     let isPressed: Bool
     @Environment(\.theme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -360,7 +362,7 @@ struct PlayerControlFace: ViewModifier {
         content
             .modifier(PlayerGlyph())
             .foregroundStyle(prominent ? theme.canvas : theme.ink)
-            .frame(width: Size.control, height: Size.control)
+            .frame(width: size, height: size)
             .background(prominent ? theme.ink : theme.glass, in: Circle())
             .overlay {
                 if !prominent { Circle().strokeBorder(theme.edge, lineWidth: 1) }

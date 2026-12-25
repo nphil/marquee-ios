@@ -84,7 +84,7 @@ Screens do not own fetch logic scattered across views:
 
 Integrations (SpeechDock, Bazarr, Radarr, Sonarr, M-Ray, Chromecast, the direct Live TV path, anything added later) are off until enabled in Settings, each with its own page and stored connection. They supply data to the core and never styling. Secrets such as an API key go to the Keychain, and an address that is not a viewing preference is kept per iPhone rather than per profile. Radarr and Sonarr are asked only by a title delete (`MediaDeletion`), which removes the title from them with its files and adds it to their import exclusion lists.
 
-M-Ray's rules live in MarqueeCore (`MRayEngine`, `MRayTagLayout`), so the iPhone and Android apps behave alike: an app reports what its player does, measures its labels and draws the published state.
+M-Ray's rules live in MarqueeCore (`MRayEngine`, `MRayTagLayout`), so the iPhone and Android apps behave alike: an app reports what its player does, measures its labels and draws the published state. On the iPhone `PlayerModel` reports each moment to `MRayCenter` (one per session, holding the settings and the engine), which hands the state back; `PlayerModel.showsMRay` decides whether `MRayLayer` stands in for `PlayerChrome`. VideoEngine does not report a stream's first keyframe, so none is sent for a remux.
 
 ### Seerr requests
 

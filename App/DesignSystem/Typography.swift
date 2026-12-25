@@ -5,6 +5,8 @@ import UIKit
 /// Every role scales with the iPhone's text size.
 enum TextRole {
     case display, title, headline, body, label, caption
+    /// M-Ray's pause screen (DESIGN §8.6.2): a row's heading; names, times and trivia; a small chip.
+    case section, footnoteStrong, footnote, captionStrong
 }
 
 extension View {
@@ -58,6 +60,14 @@ private struct TextRoleModifier: ViewModifier {
             content.font(.subheadline.weight(.medium)).lineHeight(.multiple(factor: 1.3))
         case .caption:
             content.font(.caption).lineHeight(.multiple(factor: 1.3))
+        case .section:
+            manrope(content, cut: .bold, size: Manrope.size(15, as: .subheadline, at: typeSize), tracking: -0.01, lineHeight: 1.25)
+        case .footnoteStrong:
+            content.font(.footnote.weight(.semibold)).lineHeight(.multiple(factor: 1.2))
+        case .footnote:
+            content.font(.footnote).lineHeight(.multiple(factor: 1.35))
+        case .captionStrong:
+            content.font(.caption.weight(.semibold)).lineHeight(.multiple(factor: 1.2))
         }
     }
 

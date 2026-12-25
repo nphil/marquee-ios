@@ -48,11 +48,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # The engine's FFmpeg has iOS slices only, so the package tests run on a simulator. Tests
-      # launched right after the simulator booted stalled for 5-40 s on this runner image
-      # (VideoEngine, 2026-11); booting first lets the boot overlap resolution and the build,
-      # and the tests start at least two minutes after it.
-      - name: Boot simulator
+      # The engine's FFmpeg has iOS slices only, so the package tests run on a simulator. It is only
+      # named here and boots after the build: builds sharing the runner with a booting simulator froze
+      # the whole Mac, `simctl` included (2026-12-25: this job and four UI jobs at once).
+      - name: Pick simulator
         id: simulator
         run: |
           UDID=$(xcrun simctl list -j devices available | python3 -c '
@@ -65,8 +64,6 @@ jobs:
                           raise SystemExit
           raise SystemExit("No iPhone 18 Pro simulator on iOS 27.0")
           ')
-          xcrun simctl boot "$UDID"
-          date +%s > "$RUNNER_TEMP/booted-at"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       # Listing the schemes resolves the package graph, so it shares the retry with resolution. Xcode
@@ -102,6 +99,15 @@ jobs:
           set -o pipefail
           python3 -u "$GITHUB_WORKSPACE/tools/stall_guard.py" 900 -- \
             xcodebuild build-for-testing -scheme "$SCHEME" -destination "id=$UDID" | xcbeautify
+
+      # Tests launched right after the simulator booted stalled for 5-40 s on this runner image
+      # (VideoEngine, 2026-11), so the tests start at least two minutes after this.
+      - name: Boot simulator
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          xcrun simctl boot "$UDID"
+          date +%s > "$RUNNER_TEMP/booted-at"
 
       # Test launches have stalled for good on this image. A stalled attempt is killed and tried again
       # on an erased simulator, three at most; a test failure ends the job at once.
@@ -317,8 +323,8 @@ jobs:
           done
           exit 1
 
-      # The first boot takes minutes; started now, it finishes while the project builds.
-      - name: Boot iPhone 18 Pro simulator
+      # Only named here; it boots after the build (see the Live engine job).
+      - name: Pick iPhone 18 Pro simulator
         id: simulator
         run: |
           UDID=$(xcrun simctl list -j devices available | python3 -c '
@@ -331,21 +337,31 @@ jobs:
                           raise SystemExit
           raise SystemExit("No iPhone 18 Pro simulator on iOS 27.0")
           ')
-          xcrun simctl boot "$UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
+      # A good build takes 6 to 15 minutes; a frozen one is killed instead of holding a Mac for the whole job.
       - name: Build for testing
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
+          NSUnbufferedIO: "YES"
         run: |
           set -o pipefail
-          xcodebuild build-for-testing \
+          python3 -u tools/stall_guard.py 1500 -- \
+            xcodebuild build-for-testing \
             -project Marquee.xcodeproj \
             -scheme Marquee \
             -destination "id=$UDID" \
             -derivedDataPath build/DD-sim \
             -clonedSourcePackagesDirPath build/SourcePackages \
             2>&1 | tee xcodebuild-build.log | xcbeautify
+
+      # Tests launched right after a boot stall, so it settles for two minutes.
+      - name: Boot simulator
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          python3 -u tools/stall_guard.py 600 -- xcrun simctl bootstatus "$UDID" -b
+          sleep 120
 
       # A failed test runs once more: the xcode-27 preview simulator sometimes stalls UI queries or app
       # launch for 30+ s under load (2026-11-07: testProfiles launch timeout, testProfilesDawn query
@@ -471,26 +487,36 @@ jobs:
           done
           exit 1
 
-      - name: Pick and boot the simulators
+      # Only named here; the first boots after the build (see the Live engine job).
+      - name: Pick the simulators
         id: simulators
         run: |
           python3 tools/size-simulators.py > udids.txt
           echo "small=$(sed -n 1p udids.txt)" >> "$GITHUB_OUTPUT"
           echo "large=$(sed -n 2p udids.txt)" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$(sed -n 1p udids.txt)"
 
       - name: Build for testing
         env:
           SMALL: ${{ steps.simulators.outputs.small }}
+          NSUnbufferedIO: "YES"
         run: |
           set -o pipefail
-          xcodebuild build-for-testing \
+          python3 -u tools/stall_guard.py 1500 -- \
+            xcodebuild build-for-testing \
             -project Marquee.xcodeproj \
             -scheme Marquee \
             -destination "id=$SMALL" \
             -derivedDataPath build/DD-sim \
             -clonedSourcePackagesDirPath build/SourcePackages \
             2>&1 | tee xcodebuild-build.log | xcbeautify
+
+      # Tests launched right after a boot stall, so it settles for two minutes.
+      - name: Boot the smallest simulator
+        env:
+          SMALL: ${{ steps.simulators.outputs.small }}
+        run: |
+          python3 -u tools/stall_guard.py 600 -- xcrun simctl bootstatus "$SMALL" -b
+          sleep 120
 
       # One simulator at a time: two on a runner double every test's time. A failed test runs once more.
       - name: Player controls, subtitles and A–Z rail screenshots

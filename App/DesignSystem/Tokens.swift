@@ -42,6 +42,33 @@ enum Size {
     static let miniProgress: CGFloat = 2
 }
 
+/// M-Ray's pause screen (DESIGN §8.6.2).
+enum PauseSize {
+    static let track: CGFloat = 4
+    static let thumb: CGFloat = 14
+    /// The least track the times leave to drag on.
+    static let trackMin: CGFloat = 72
+    /// A name tag: its photo, and the most its text takes before it wraps, at the default text size.
+    static let tagPhoto: CGFloat = 32
+    static let tagText: CGFloat = 150
+    static let chip: CGFloat = 22
+    /// Photos in the cast row over the picture, in the upright list, and on the person card and sheet.
+    static let castPhoto: CGFloat = 40
+    static let listPhoto: CGFloat = 44
+    static let cardPhoto: CGFloat = 64
+    static let sheetPhoto: CGFloat = 80
+    static let card: CGFloat = 360
+    /// The least a poster on the person card takes.
+    static let poster: CGFloat = 92
+    /// The circled source of a piece of trivia, and the dots that count them.
+    static let mark: CGFloat = 22
+    static let dot: CGFloat = 5
+    /// The dark band behind the time bar.
+    static let shade: CGFloat = 130
+    /// Trivia over the picture.
+    static let trivia: CGFloat = 420
+}
+
 enum Radius {
     static let sheet: CGFloat = 28
     static let card: CGFloat = 24
