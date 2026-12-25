@@ -181,7 +181,8 @@ public enum MRayTagLayout {
             // Being pushed in from an edge and straying from the own face both cost.
             var score = spot.cost + 2 * own + 2 * hypot(x - spot.x, y - spot.y)
             for (other, o) in faces.enumerated() where other != index {
-                if rect.distance(to: o) < own + 6 { score += 1000 }
+                // It would read as the other person's: first names, or the cast row, before that.
+                if rect.distance(to: o) < own + 6 { return nil }
                 if rect.intersects(MRayRect(x: o.x - o.width * 0.25, y: o.y - o.height * 0.35, width: o.width * 1.5, height: o.height * 1.35)) {
                     score += 600   // on another head
                 } else if rect.intersects(MRayRect(x: o.x - o.width * 0.6, y: o.y, width: o.width * 2.2, height: o.height * 2.6)) {

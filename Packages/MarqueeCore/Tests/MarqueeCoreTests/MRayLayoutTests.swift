@@ -117,6 +117,34 @@ struct MRayLayoutTests {
         #expect(result.fallback.isEmpty)
     }
 
+    /// Four faces crowd a sideways phone: with full names the only room for the last is by another man's cheek, so
+    /// all go by first name. A tablet has room for everyone's full name.
+    @Test(arguments: [MRaySize(width: 891, height: 411), MRaySize(width: 874, height: 402), MRaySize(width: 1280, height: 800)])
+    func aTagNeverReadsAsAnothersEvenAtTheCostOfFullNames(screen: MRaySize) {
+        let tablet = screen.height > 500
+        let scale = tablet ? 1.29 : 1
+        let height = min(screen.height, screen.width * 9 / 16), width = height * 16 / 9
+        // Tag widths as drawn on the phones: name and role, then the first name alone.
+        let widths: [(full: Double, short: Double)] = [(155, 96), (175, 98), (131, 84), (128, 95)]
+        let play = tablet ? 80.0 : 56
+        let input = MRayLayoutRequest(
+            faces: zip(Shot.fourFaces.boxes, widths).enumerated().map { index, face in
+                .init(
+                    id: "\(index)", box: face.0, fullSize: MRaySize(width: face.1.full * scale, height: 42 * scale),
+                    firstNameSize: MRaySize(width: face.1.short * scale, height: 42 * scale)
+                )
+            },
+            picture: MRayRect(x: (screen.width - width) / 2, y: (screen.height - height) / 2, width: width, height: height),
+            screen: screen, safeArea: tablet ? MRayInsets() : MRayInsets(left: 62, bottom: 21, right: 62),
+            play: MRayRect(x: (screen.width - play) / 2, y: (screen.height - play) / 2, width: play, height: play),
+            keepOut: tablet ? Screen.tablet.controls : [MRayRect(x: 62, y: screen.height - 73, width: screen.width - 124, height: 48)]
+        )
+        let result = MRayTagLayout.place(input)
+        check(input, result)
+        #expect(result.fallback.isEmpty)
+        #expect(result.usesFirstNames == !tablet)
+    }
+
     /// The upright picture is 226 points tall with Play in its middle, so a chip may have no room; the list
     /// under the picture names everyone.
     @Test(arguments: Shot.all)
