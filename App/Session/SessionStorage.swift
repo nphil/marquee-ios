@@ -35,6 +35,7 @@ final class SessionStorage {
         static let seerrKey = "marquee.seerr.key"
         static let seerrSession = "marquee.seerr.session"
         static let seerrPulsarr = "marquee.seerr.pulsarr"
+        static let seerrRealFilms = "marquee.seerr.realFilms"
         static let castEnabled = "marquee.cast.enabled"
         static let linkEnabled = "marquee.link.enabled"
         static let linkName = "marquee.link.name"
@@ -231,6 +232,12 @@ final class SessionStorage {
     var seerrPulsarr: Bool {
         get { defaults.bool(forKey: Key.seerrPulsarr) }
         set { defaults.set(newValue, forKey: Key.seerrPulsarr) }
+    }
+
+    /// Discover's "Real films only", on unless turned off.
+    var seerrRealFilms: Bool {
+        get { defaults.object(forKey: Key.seerrRealFilms) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: Key.seerrRealFilms) }
     }
 
     /// Whether the LumaTV remote is on. Its paired TVs and settings are LumaRemoteKit's own.

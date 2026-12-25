@@ -63,13 +63,15 @@ public final class SeerrPager {
         do {
             var titles: [SeerrTitle] = []
             var last: SeerrTitlePage?
-            for number in 1...pages {
+            var number = 0
+            repeat {
+                number += 1
                 let page = try await fetch(number)
                 guard current == generation else { return }
                 titles += page.titles
                 last = page
-                if !page.hasMore { break }
-            }
+                // With nothing yet to show, no tile can appear and ask for the next page.
+            } while last?.hasMore == true && (number < pages || titles.isEmpty && number < Self.emptyPages)
             if let last {
                 items = Self.unique(titles)
                 nextPage = last.page + 1
@@ -116,6 +118,9 @@ public final class SeerrPager {
         }
         if current == generation { isLoadingMore = false }
     }
+
+    /// How many pages a list reads while Discover's filters leave nothing to show.
+    static let emptyPages = 10
 
     /// How many titles from the end the next page starts: three rows of the widest grid.
     static let lead = 9

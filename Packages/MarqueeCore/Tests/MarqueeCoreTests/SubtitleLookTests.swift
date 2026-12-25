@@ -11,11 +11,21 @@ struct SubtitleLookTests {
         #expect(!look.isCustom)
         look.apply(.classic)
         look.reveal = .word
-        look.keepsFileStyling = false
+        look.keepsFileStyling = true
         #expect(!look.isCustom && look.background == .lineBox)
         look.size = 200
         look.resetToPreset()
-        #expect(look.preset == .classic && !look.isCustom && look.size == 100 && look.reveal == .word && !look.keepsFileStyling)
+        #expect(look.preset == .classic && !look.isCustom && look.size == 100 && look.reveal == .word && look.keepsFileStyling)
+    }
+
+    @Test func fileStylingIsOffUnlessChosen() throws {
+        #expect(!SubtitleLook().keepsFileStyling)
+        // What was stored while keeping was the default does not count as a choice.
+        let old = Data(#"{"preset":"blend","keepsFileStyling":true}"#.utf8)
+        #expect(!(try JSONDecoder().decode(SubtitleLook.self, from: old)).keepsFileStyling)
+        var chosen = SubtitleLook()
+        chosen.keepsFileStyling = true
+        #expect(try JSONDecoder().decode(SubtitleLook.self, from: JSONEncoder().encode(chosen)).keepsFileStyling)
     }
 
     @Test func storedLooksKeepCustomAndSurviveUnknownValues() throws {

@@ -53,19 +53,32 @@ public actor SeerrClient {
         try await get(SettingsWire.self, "/api/v1/settings/public", signsIn: false).settings
     }
 
-    /// One page of a Discover shelf; people in Trending are left out.
-    public func discover(_ shelf: SeerrShelf, page: Int = 1) async throws -> [SeerrTitle] {
-        try await titlePage(shelf.path, [URLQueryItem(name: "page", value: String(page))], requested: page).titles
+    /// One page of a Discover shelf; people in Trending, and titles Discover leaves out, are not in it.
+    public func discover(_ shelf: SeerrShelf, page: Int = 1, realFilmsOnly: Bool = true) async throws -> [SeerrTitle] {
+        var query = [URLQueryItem(name: "page", value: String(page))]
+        if realFilmsOnly, shelf == .popularMovies {
+            query += [
+                URLQueryItem(name: "voteCountGte", value: String(SeerrTitle.realFilmVotes)),
+                URLQueryItem(name: "withRuntimeGte", value: String(SeerrTitle.realFilmMinutes)),
+            ]
+        }
+        return try await titlePage(shelf.path, query, requested: page).titles
+            .filter { $0.showsInDiscover(realFilmsOnly: realFilmsOnly) }
     }
 
-    /// One page of a browse list: Trending, or Discover with the query's filters.
-    public func browse(_ feed: SeerrFeed, page: Int = 1) async throws -> SeerrTitlePage {
+    /// One page of a browse list: Trending, or Discover with the query's filters. A page can come back
+    /// shorter than Seerr's, or empty, when Discover leaves titles out.
+    public func browse(_ feed: SeerrFeed, page: Int = 1, realFilmsOnly: Bool = true) async throws -> SeerrTitlePage {
+        var answer: SeerrTitlePage
         switch feed {
         case .trending:
-            return try await titlePage(SeerrShelf.trending.path, [URLQueryItem(name: "page", value: String(page))], requested: page)
+            answer = try await titlePage(SeerrShelf.trending.path, [URLQueryItem(name: "page", value: String(page))], requested: page)
         case .discover(let query):
-            return try await titlePage(query.path, query.queryItems(page: page), kind: query.kind, requested: page)
+            let items = query.queryItems(page: page, realFilmsOnly: realFilmsOnly)
+            answer = try await titlePage(query.path, items, kind: query.kind, requested: page)
         }
+        answer.titles.removeAll { !$0.showsInDiscover(realFilmsOnly: realFilmsOnly) }
+        return answer
     }
 
     /// The genres of movies or series, for the browse screen's chips.
@@ -109,9 +122,20 @@ public actor SeerrClient {
         }
     }
 
-    public func search(_ text: String, page: Int = 1) async throws -> [SeerrTitle] {
-        let query = [URLQueryItem(name: "query", value: text), URLQueryItem(name: "page", value: String(page))]
-        return try await get(Page.self, "/api/v1/search", query: query).titles
+    /// Discover's search: what Plex does not have yet. Reads further pages of Seerr's results while
+    /// too few are left.
+    public func search(_ text: String, realFilmsOnly: Bool = true) async throws -> [SeerrTitle] {
+        var found: [SeerrTitle] = []
+        var seen = Set<SeerrTitle.ID>()
+        for number in 1...3 {
+            let query = [URLQueryItem(name: "query", value: text), URLQueryItem(name: "page", value: String(number))]
+            let page = try await titlePage("/api/v1/search", query, requested: number)
+            found += page.titles.filter {
+                $0.showsInDiscover(realFilmsOnly: realFilmsOnly) && !$0.isInPlex && seen.insert($0.id).inserted
+            }
+            if found.count >= 20 || !page.hasMore { break }
+        }
+        return found
     }
 
     public func details(_ kind: SeerrMediaKind, tmdbID: Int) async throws -> SeerrDetails {
@@ -472,7 +496,7 @@ public actor SeerrClient {
         let title: SeerrTitle?
 
         enum CodingKeys: String, CodingKey {
-            case id, mediaType, title, name, releaseDate, firstAirDate, posterPath, backdropPath, overview, mediaInfo
+            case id, mediaType, title, name, releaseDate, firstAirDate, posterPath, backdropPath, overview, mediaInfo, voteCount, genreIds
         }
 
         init(from decoder: any Decoder) throws {
@@ -488,7 +512,9 @@ public actor SeerrClient {
                 kind: kind, tmdbID: id, name: (kind == .movie ? c.string(.title) : c.string(.name)) ?? "",
                 year: date.flatMap { Int($0.prefix(4)) }, posterPath: c.string(.posterPath),
                 backdropPath: c.string(.backdropPath), overview: c.string(.overview) ?? "",
-                media: (try? c.decodeIfPresent(MediaWire.self, forKey: .mediaInfo))?.media
+                media: (try? c.decodeIfPresent(MediaWire.self, forKey: .mediaInfo))?.media,
+                voteCount: c.int(.voteCount), genreIDs: (try? c.decodeIfPresent([Int].self, forKey: .genreIds)) ?? [],
+                releaseDate: date
             )
         }
     }

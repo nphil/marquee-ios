@@ -39,6 +39,7 @@ struct SeerrBrowseView: View {
         let client: ObjectIdentifier?
         let feed: SeerrFeed
         let attempt: Int
+        let realFilmsOnly: Bool
     }
 
     private struct GenreKey: Hashable {
@@ -91,16 +92,18 @@ struct SeerrBrowseView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if !trending {
-                ToolbarItem(placement: .topBarTrailing) { viewMenu }
+            ToolbarItem(placement: .topBarTrailing) {
+                if trending { DiscoverViewMenu() } else { viewMenu }
             }
         }
-        .task(id: ListKey(client: clientID, feed: feed, attempt: attempt)) {
+        .task(id: ListKey(client: clientID, feed: feed, attempt: attempt, realFilmsOnly: session.seerr.realFilmsOnly)) {
             guard let client else { return }
-            let key = ListKey(client: clientID, feed: feed, attempt: attempt)
+            let key = ListKey(client: clientID, feed: feed, attempt: attempt, realFilmsOnly: session.seerr.realFilmsOnly)
             // Coming back from a title page restarts this task; the list, and the place in it, stay.
             guard loadedKey != key else { return }
-            await pager.reload { [feed = key.feed] page in try await client.browse(feed, page: page) }
+            await pager.reload { [feed = key.feed, realFilmsOnly = key.realFilmsOnly] page in
+                try await client.browse(feed, page: page, realFilmsOnly: realFilmsOnly)
+            }
             if pager.hasLoaded, !Task.isCancelled { loadedKey = key }
         }
         // What the chips and the menu list is extra: a failure leaves it out and the grid still loads.
@@ -279,6 +282,7 @@ struct SeerrBrowseView: View {
             .pickerStyle(.menu)
             streamingPickers
             Toggle("Upcoming Only", systemImage: "calendar.badge.clock", isOn: $query.upcoming)
+            RealFilmsToggle()
         } label: {
             Label("View", systemImage: "line.3.horizontal.decrease")
         }
@@ -416,5 +420,31 @@ extension SeerrSort {
         case .rating: "star"
         case .title: "textformat"
         }
+    }
+}
+
+/// Discover's one option that holds everywhere in it, for the pages without their own filters.
+struct DiscoverViewMenu: View {
+    var body: some View {
+        Menu {
+            RealFilmsToggle()
+        } label: {
+            Label("View", systemImage: "line.3.horizontal.decrease")
+        }
+        .accessibilityIdentifier("seerr.view")
+    }
+}
+
+/// "Real films only", shared by every View menu of Discover and kept for next time.
+private struct RealFilmsToggle: View {
+    @Environment(AppSession.self) private var session
+
+    var body: some View {
+        @Bindable var seerr = session.seerr
+        Toggle(isOn: $seerr.realFilmsOnly) {
+            Text("Real Films Only")
+            Text("No short films, TV movies or barely rated films")
+        }
+        .accessibilityIdentifier("seerr.realFilms")
     }
 }

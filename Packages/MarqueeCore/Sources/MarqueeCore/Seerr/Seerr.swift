@@ -165,9 +165,15 @@ public struct SeerrTitle: Sendable, Hashable, Identifiable {
     public var backdropPath: String?
     public var overview: String
     public var media: SeerrMedia?
+    /// TMDB's vote count, genre IDs and release date, which "Real films only" judges a film by.
+    public var voteCount: Int?
+    public var genreIDs: [Int]
+    /// `YYYY-MM-DD`.
+    public var releaseDate: String?
 
     public init(kind: SeerrMediaKind, tmdbID: Int, name: String, year: Int? = nil, posterPath: String? = nil,
-                backdropPath: String? = nil, overview: String = "", media: SeerrMedia? = nil) {
+                backdropPath: String? = nil, overview: String = "", media: SeerrMedia? = nil, voteCount: Int? = nil,
+                genreIDs: [Int] = [], releaseDate: String? = nil) {
         self.kind = kind
         self.tmdbID = tmdbID
         self.name = name
@@ -176,6 +182,9 @@ public struct SeerrTitle: Sendable, Hashable, Identifiable {
         self.backdropPath = backdropPath
         self.overview = overview
         self.media = media
+        self.voteCount = voteCount
+        self.genreIDs = genreIDs
+        self.releaseDate = releaseDate
     }
 
     public var id: String { "\(kind.rawValue)/\(tmdbID)" }

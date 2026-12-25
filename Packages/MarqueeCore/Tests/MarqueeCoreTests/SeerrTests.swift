@@ -134,7 +134,7 @@ struct SeerrTests {
             json(["page": 1, "results": [
                 ["id": 603, "mediaType": "movie", "title": "The Matrix", "releaseDate": "1999-03-30", "posterPath": "/m.jpg",
                  "mediaInfo": ["status": 3, "downloadStatus": [["title": "x"]]]],
-                ["id": 1399, "mediaType": "tv", "name": "Game of Thrones", "firstAirDate": "2011-04-17"],
+                ["id": 1399, "mediaType": "tv", "name": "Game of Thrones", "firstAirDate": "2011-04-17", "posterPath": "/g.jpg"],
                 ["id": 287, "mediaType": "person", "name": "Brad Pitt"],
             ]])
         }
@@ -160,13 +160,13 @@ struct SeerrTests {
         )
         let (client, transport) = Self.client(session: "connect.sid=x") { _, _ in
             // The entry names no media type; the list's kind stands in.
-            json(["page": 2, "totalPages": 5, "results": [["id": 603, "title": "The Matrix", "releaseDate": "1999-03-30"]]])
+            json(["page": 2, "totalPages": 5, "results": [["id": 603, "title": "The Matrix", "releaseDate": "1999-03-30", "posterPath": "/m.jpg"]]])
         }
         let page = try await client.browse(.discover(query), page: 2)
         #expect(page.titles.map(\.id) == ["movie/603"] && page.page == 2 && page.totalPages == 5 && page.hasMore)
         let sent = try #require(await transport.requests(to: "/api/v1/discover/movies").first)
         #expect(sent.url.query == "page=2&sortBy=vote_average.desc&genre=28&language=ja&primaryReleaseDateGte=2010-01-01"
-            + "&primaryReleaseDateLte=2019-12-31&voteAverageGte=7&voteCountGte=100&withRuntimeGte=90&withRuntimeLte=120"
+            + "&primaryReleaseDateLte=2019-12-31&voteAverageGte=7&voteCountGte=200&withRuntimeGte=90&withRuntimeLte=120"
             + "&watchRegion=GB&watchProviders=8")
     }
 
@@ -180,7 +180,7 @@ struct SeerrTests {
         #expect(Self.pairs(movieTitles.queryItems(page: 1)) == ["page=1", "sortBy=original_title.desc"])
 
         let (client, transport) = Self.client(session: "connect.sid=x") { _, _ in
-            json(["page": 1, "totalPages": 1, "results": [["id": 1399, "name": "Game of Thrones", "firstAirDate": "2011-04-17"]]])
+            json(["page": 1, "totalPages": 1, "results": [["id": 1399, "name": "Game of Thrones", "firstAirDate": "2011-04-17", "posterPath": "/g.jpg"]]])
         }
         let page = try await client.browse(.discover(query))
         #expect(page.titles.map(\.id) == ["tv/1399"] && !page.hasMore)
@@ -213,7 +213,7 @@ struct SeerrTests {
     @Test func trendingPagesAndLeavesPeopleOut() async throws {
         let (client, transport) = Self.client(session: "connect.sid=x") { _, _ in
             json(["page": 3, "results": [
-                ["id": 603, "mediaType": "movie", "title": "The Matrix"], ["id": 287, "mediaType": "person", "name": "Brad Pitt"],
+                ["id": 603, "mediaType": "movie", "title": "The Matrix", "posterPath": "/m.jpg"], ["id": 287, "mediaType": "person", "name": "Brad Pitt"],
             ]])
         }
         let page = try await client.browse(.trending, page: 3)
@@ -221,6 +221,53 @@ struct SeerrTests {
         // Without a page count the list ends where it is.
         #expect(page.page == 3 && !page.hasMore)
         #expect(await transport.requests(to: "/api/v1/discover/trending").first?.url.query == "page=3")
+    }
+
+    // MARK: What Discover leaves out
+
+    static func film(_ id: Int, votes: Int = 900, _ extra: [String: Any] = [:]) -> [String: Any] {
+        ["id": id, "mediaType": "movie", "title": "Film \(id)", "posterPath": "/p.jpg", "voteCount": votes,
+         "releaseDate": "1999-03-30"].merging(extra) { _, new in new }
+    }
+
+    @Test func realFilmsOnlyLeavesOutShortOnVotesTVMoviesAndPosterlessTitles() async throws {
+        let answer = json(["results": [
+            Self.film(1), Self.film(2, votes: 199), Self.film(3, ["genreIds": [18, 10770]]),
+            Self.film(4, ["posterPath": NSNull()]), Self.film(5, votes: 0, ["releaseDate": "2199-01-01"]),
+            ["id": 6, "mediaType": "tv", "name": "Small series", "posterPath": "/s.jpg", "voteCount": 3],
+        ]])
+        let (client, _) = Self.client(session: "connect.sid=x") { _, _ in answer }
+        #expect(try await client.discover(.trending).map(\.tmdbID) == [1, 5, 6])
+        #expect(try await client.discover(.trending, realFilmsOnly: false).map(\.tmdbID) == [1, 2, 3, 5, 6])
+    }
+
+    @Test func searchShowsOnlyWhatPlexDoesNotHave() async throws {
+        let (client, transport) = Self.client(session: "connect.sid=x") { request, _ in
+            request.url.query?.hasSuffix("page=1") == true
+                ? json(["page": 1, "totalPages": 2, "results": [
+                    Self.film(1, ["mediaInfo": ["status": 5]]), Self.film(2, ["mediaInfo": ["status": 1, "status4k": 5]]),
+                    ["id": 3, "mediaType": "tv", "name": "Some seasons", "posterPath": "/s.jpg", "mediaInfo": ["status": 4]],
+                ]])
+                : json(["page": 2, "totalPages": 2, "results": [Self.film(4)]])
+        }
+        #expect(try await client.search("film").map(\.tmdbID) == [3, 4])
+        #expect(await transport.requests(to: "/api/v1/search").count == 2)
+    }
+
+    @Test func realFilmFloorsGoToSeerrWhereRuntimeCanBeFiltered() async throws {
+        let short = SeerrBrowseQuery(kind: .movie, runtime: .short)
+        #expect(Self.pairs(short.queryItems(page: 1, realFilmsOnly: true)).suffix(3) == [
+            "voteCountGte=200", "withRuntimeGte=70", "withRuntimeLte=89",
+        ])
+        for query in [SeerrBrowseQuery(kind: .tv), SeerrBrowseQuery(kind: .movie, upcoming: true)] {
+            let names = query.queryItems(page: 1, realFilmsOnly: true).map(\.name)
+            #expect(!names.contains("voteCountGte") && !names.contains("withRuntimeGte"))
+        }
+        let (client, transport) = Self.client(session: "connect.sid=x") { _, _ in json(["results": []]) }
+        _ = try await client.discover(.popularMovies)
+        _ = try await client.discover(.popularMovies, realFilmsOnly: false)
+        let sent = await transport.requests(to: "/api/v1/discover/movies").map(\.url.query)
+        #expect(sent == ["page=1&voteCountGte=200&withRuntimeGte=70", "page=1"])
     }
 
     @Test func genresReadTheirListOncePerKind() async throws {
@@ -423,6 +470,16 @@ struct SeerrTests {
         pending.title.media = SeerrMedia(status: .pending)
         #expect(!pending.canRequest(is4K: false, user: admin, settings: fourK))
         #expect(Self.series.canRequest(is4K: false, user: Self.requester, settings: SeerrServerSettings()))
+    }
+
+    @Test func theRequestButtonNames4KWhenOnlyThe4KCopyIsLeft() {
+        let admin = SeerrUser(id: 1, name: "Admin", permissions: .admin)
+        let fourK = SeerrServerSettings(movie4KEnabled: true)
+        var movie = SeerrDetails(title: SeerrTitle(kind: .movie, tmdbID: 603, name: "The Matrix"))
+        #expect(movie.requestLabel(user: admin, settings: fourK) == "Request")
+        movie.title.media = SeerrMedia(status: .available)
+        #expect(movie.requestLabel(user: admin, settings: fourK) == "Request in 4K")
+        #expect(movie.requestLabel(user: admin, settings: SeerrServerSettings()) == nil)
     }
 
     @Test func plexLinkPrefersTheSignedInServer() {

@@ -60,6 +60,14 @@ struct SeerrPagerTests {
         #expect(pager.items.map(\.tmdbID) == Array(1...8))
     }
 
+    @Test func pagesTheFiltersEmptiedAreReadPast() async {
+        let pager = SeerrPager()
+        await pager.reload { page in
+            SeerrTitlePage(titles: page < 3 ? [] : [Self.title(1)], page: page, totalPages: 5)
+        }
+        #expect(pager.items.map(\.tmdbID) == [1] && pager.hasMore)
+    }
+
     @Test func aPageOfOnlyRepeatsLoadsTheNextOne() async {
         let pager = SeerrPager()
         await pager.reload { page in

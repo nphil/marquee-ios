@@ -67,6 +67,15 @@ struct PlexTVTests {
         #expect(fromWrapped.first?.isProtected == true && fromWrapped.first?.isRestricted == true)
     }
 
+    @Test func homeUsersListTheOwnerFirstAndGuestLast() async throws {
+        let body = json([
+            ["id": 1, "title": "Guest", "guest": true], ["id": 2, "title": "Zed"], ["id": 3, "title": "Owner", "admin": true],
+            ["id": 4, "title": "Amy"],
+        ])
+        let users = try await plexTV(FakeTransport { _, _ in body }).homeUsers()
+        #expect(users.map(\.title) == ["Owner", "Zed", "Amy", "Guest"])
+    }
+
     @Test func accountReadsTheSignedInUser() async throws {
         let body = json(["id": 1, "uuid": "u1", "username": "owner", "title": "Owner", "homeAdmin": true, "protected": false])
         let transport = FakeTransport { _, _ in body }

@@ -28,7 +28,7 @@ public struct SubtitleLook: Sendable, Equatable, Codable {
     public var blendsWithVideo = true
     public var reveal = Reveal.off
     /// Draws a styled file's own colours and fonts; false draws it in this look too.
-    public var keepsFileStyling = true
+    public var keepsFileStyling = false
 
     public init() {}
 
@@ -204,6 +204,8 @@ public struct SubtitleLook: Sendable, Equatable, Codable {
 
     private enum CodingKeys: String, CodingKey {
         case preset, font, isBold, size, colour, opacity, edge, edgeWidth, background, backgroundColour, backgroundOpacity
-        case cornerRadius, padding, anchor, edgeDistance, lineSpacing, blendsWithVideo, reveal, keepsFileStyling
+        case cornerRadius, padding, anchor, edgeDistance, lineSpacing, blendsWithVideo, reveal
+        // `keepsFileStyling` was written while keeping was the default, so what it holds is no one's choice.
+        case keepsFileStyling = "fileStyling"
     }
 }

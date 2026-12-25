@@ -25,7 +25,11 @@ final class SeerrSettings {
     var pulsarr: Bool {
         didSet { storage.seerrPulsarr = pulsarr }
     }
-    /// Bumped by each request sent, so Requests shows it on return.
+    /// Discover leaves out films that are short, made for TV or barely rated.
+    var realFilmsOnly: Bool {
+        didSet { storage.seerrRealFilms = realFilmsOnly }
+    }
+    /// Bumped by each request sent, so Discover shows it on return.
     private(set) var requestsSent = 0
     @ObservationIgnored private let storage: SessionStorage
     @ObservationIgnored private let transport: any PlexTransport
@@ -51,9 +55,10 @@ final class SeerrSettings {
         transport = URLSessionTransport(session: URLSession(configuration: configuration))
         config = storage.seerr
         pulsarr = storage.seerrPulsarr
+        realFilmsOnly = storage.seerrRealFilms
     }
 
-    /// An address is saved; Requests is offered.
+    /// An address is saved; Discover is offered.
     var isEnabled: Bool { config != nil }
 
     /// The client for the active profile, kept while the address, sign-in and profile stay the same so
@@ -159,7 +164,7 @@ struct SeerrView: View {
                 if let problem = shownProblem, problem != .key {
                     ProblemLine(text: Self.text(for: problem))
                 } else {
-                    Text("Seerr takes requests for movies and series and hands them to Radarr and Sonarr. With its address, Requests can find titles and ask for them.")
+                    Text("Seerr takes requests for movies and series and hands them to Radarr and Sonarr. With its address, Discover can find titles and ask for them.")
                         .foregroundStyle(theme.ink2)
                 }
             }
@@ -235,7 +240,7 @@ struct SeerrView: View {
                                 method = .plex
                             }
                         } message: {
-                            Text("The address, sign-in and API key are removed from this iPhone, and Requests goes away.")
+                            Text("The address, sign-in and API key are removed from this iPhone, and Discover goes away.")
                         }
                 }
                 .listRowBackground(theme.sheet)

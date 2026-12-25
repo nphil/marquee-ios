@@ -192,7 +192,7 @@ private struct SectionBrowser: View {
                 if !tabs.isTab(.requests), Destination.requests.isAvailable(in: session) {
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Requests", systemImage: "plus") { openDestination(.requests) }
+                        Button("Discover", systemImage: "plus") { openDestination(.requests) }
                             .accessibilityIdentifier("library.requests")
                     }
                 }

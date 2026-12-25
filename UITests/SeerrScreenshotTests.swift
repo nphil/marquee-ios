@@ -20,8 +20,24 @@ final class SeerrScreenshotTests: XCTestCase {
         field.tap()
         field.typeText("Wing")
         waitFor("seerr.poster.movie/9101", in: app)
+        // Plex already has one result and another has too few votes for a real film.
+        XCTAssertFalse(element("seerr.poster.movie/9102", in: app).exists)
+        XCTAssertFalse(element("seerr.poster.movie/9106", in: app).exists)
         tap("seerr.poster.movie/9101", in: app)
         XCTAssertTrue(app.buttons["Request"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    /// The View menu's one option for the whole of Discover, and a title whose 4K copy alone is left.
+    @MainActor
+    func testRealFilmsSwitchAndRequestIn4K() throws {
+        let app = launchSeerr(mode: "dark")
+        app.navigationBars.buttons["View"].firstMatch.tap()
+        XCTAssertTrue(element("seerr.realFilms", in: app).waitForExistence(timeout: 5), "No Real Films Only")
+        try snap("seerr-08-real-films-rose-pine")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
+        tap("seerr.poster.movie/9102", in: app)
+        XCTAssertTrue(app.buttons["Request in 4K"].firstMatch.waitForExistence(timeout: 10))
+        try snap("seerr-09-title-4k-rose-pine")
     }
 
     @MainActor
@@ -56,7 +72,7 @@ private extension XCTestCase {
             "-marquee.tabs", "(home, library, liveTV, requests, search)",
             "-marquee.uitest.seerr", "http://seerr.local:5055",
         ])
-        open(tab: "Requests", title: "Requests", in: app)
+        open(tab: "Discover", title: "Discover", in: app)
         waitFor("seerr.poster.movie/9101", in: app)
         return app
     }
@@ -83,7 +99,7 @@ private extension XCTestCase {
         myRequests.tap()
         waitFor("seerr.request.502", in: app)
         try snap("seerr-04-my-requests-\(suffix)")
-        app.buttons["Discover"].firstMatch.tap()
+        app.segmentedControls.buttons["Discover"].tap()
         // The genre cards sit below the first shelves, which a lazy stack creates only as they scroll in.
         _ = reveal("seerr.genre.movie.28", in: app)
         tap("seerr.genre.movie.28", in: app)

@@ -119,9 +119,8 @@ struct SeerrTitleView: View {
                             .buttonStyle(.round)
                             .accessibilityLabel("Open in Library")
                         }
-                        if details.canRequest(is4K: false, user: content.user, settings: content.settings)
-                            || details.canRequest(is4K: true, user: content.user, settings: content.settings) {
-                            Button("Request", systemImage: "plus") { showingRequest = true }
+                        if let label = details.requestLabel(user: content.user, settings: content.settings) {
+                            Button(label, systemImage: "plus") { showingRequest = true }
                                 .buttonStyle(.pill)
                         }
                     }

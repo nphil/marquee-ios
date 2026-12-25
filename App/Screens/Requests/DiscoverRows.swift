@@ -7,6 +7,8 @@ struct DiscoverRows: View {
     let feed: DiscoverFeed
     let client: SeerrClient
 
+    @Environment(AppSession.self) private var session
+
     /// What a row's loading task restarts on: another Seerr, or `DiscoverFeed.generation` after a reload.
     private struct LoadID: Hashable {
         let client: ObjectIdentifier
@@ -18,7 +20,7 @@ struct DiscoverRows: View {
             ForEach(SeerrDiscoverRow.all) { row in
                 rowView(row)
                     .task(id: LoadID(client: ObjectIdentifier(client), generation: feed.generation)) {
-                        feed.load(row, using: client)
+                        feed.load(row, using: client, realFilmsOnly: session.seerr.realFilmsOnly)
                     }
             }
         }

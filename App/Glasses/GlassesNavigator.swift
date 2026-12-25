@@ -630,7 +630,7 @@ final class GlassesNavigator {
             })
         }
         if session.seerr.isEnabled {
-            tiles.append(GlassesTile(id: "requests", title: "Requests", art: .symbol("plus.circle")) { [weak self] in
+            tiles.append(GlassesTile(id: "requests", title: "Discover", art: .symbol("plus.circle")) { [weak self] in
                 guard let self else { return }
                 push(requestsPage())
             })
@@ -857,7 +857,7 @@ final class GlassesNavigator {
         searchTask = Task { [weak self, weak page] in
             try? await Task.sleep(for: Self.searchDelay)
             guard !Task.isCancelled, let self, let page else { return }
-            async let requests = Self.seerrSearch(client, text)
+            async let requests = Self.seerrSearch(client, text, realFilmsOnly: session.seerr.realFilmsOnly)
             let hubs = (try? await library.search(text, limit: 20)) ?? []
             var rows = keys
             for hub in hubs {
@@ -874,9 +874,9 @@ final class GlassesNavigator {
         }
     }
 
-    private static func seerrSearch(_ client: SeerrClient?, _ text: String) async -> [SeerrTitle]? {
+    private static func seerrSearch(_ client: SeerrClient?, _ text: String, realFilmsOnly: Bool) async -> [SeerrTitle]? {
         guard let client else { return nil }
-        return try? await client.search(text)
+        return try? await client.search(text, realFilmsOnly: realFilmsOnly)
     }
 
     private func requestTile(_ title: SeerrTitle) -> GlassesTile {
@@ -889,12 +889,12 @@ final class GlassesNavigator {
     }
 
     private func requestsPage() -> GlassesPage {
-        let page = GlassesPage(title: "Requests")
+        let page = GlassesPage(title: "Discover")
         page.run { [weak self, weak page] in
             guard let self, let page, let client = session.seerr.client else { return }
             var rows: [GlassesRow] = []
             for shelf in SeerrShelf.allCases {
-                guard let titles = try? await client.discover(shelf), !titles.isEmpty, !Task.isCancelled else { continue }
+                guard let titles = try? await client.discover(shelf, realFilmsOnly: session.seerr.realFilmsOnly), !titles.isEmpty, !Task.isCancelled else { continue }
                 rows.append(GlassesRow(id: shelf.rawValue, title: shelf.title, shape: .poster, tiles: titles.map(requestTile)))
                 page.setRows(rows, loading: true)
             }

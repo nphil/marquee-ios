@@ -11,7 +11,7 @@ extension Destination {
         case .liveTV: "Live TV"
         case .watchlist: "Watchlist"
         case .search: "Search"
-        case .requests: "Requests"
+        case .requests: "Discover"
         case .downloads: "Downloads"
         }
     }

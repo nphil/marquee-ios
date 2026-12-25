@@ -56,6 +56,7 @@ extension BackupScope {
         public static let seerrAddress = "marquee.seerr.address"
         public static let seerrKey = "marquee.seerr.key"
         public static let seerrPulsarr = "marquee.seerr.pulsarr"
+        public static let seerrRealFilms = "marquee.seerr.realFilms"
         public static let radarrAddress = "marquee.radarr.address"
         public static let radarrKey = "marquee.radarr.key"
         public static let sonarrAddress = "marquee.sonarr.address"
@@ -123,7 +124,7 @@ extension BackupScope {
 /// How the phone's own entries and the integrations either platform can apply turn into each other.
 extension BackupScope {
     private static let links: [(name: String, address: String?, secret: String?, options: [String: String])] = [
-        (BackupIntegrationName.seerr, Phone.seerrAddress, Phone.seerrKey, ["pulsarr": Phone.seerrPulsarr]),
+        (BackupIntegrationName.seerr, Phone.seerrAddress, Phone.seerrKey, ["pulsarr": Phone.seerrPulsarr, "realFilms": Phone.seerrRealFilms]),
         (BackupIntegrationName.radarr, Phone.radarrAddress, Phone.radarrKey, [:]),
         (BackupIntegrationName.sonarr, Phone.sonarrAddress, Phone.sonarrKey, [:]),
         (BackupIntegrationName.bazarr, Phone.bazarrAddress, Phone.bazarrKey, [:]),
@@ -174,7 +175,7 @@ extension BackupScope {
             }
             for (option, optionKey) in link.options {
                 guard let text = integration.options[option] else { continue }
-                add(Phone.defaults, optionKey, option == "pulsarr" || option == "enabled" ? .bool(text == "true") : .string(text))
+                add(Phone.defaults, optionKey, ["pulsarr", "realFilms", "enabled"].contains(option) ? .bool(text == "true") : .string(text))
             }
         }
         return entries

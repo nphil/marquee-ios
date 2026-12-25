@@ -215,8 +215,10 @@ public struct SeerrBrowseQuery: Sendable, Hashable {
         kind == .movie ? "/api/v1/discover/movies" : "/api/v1/discover/tv"
     }
 
-    /// The discover endpoint's parameters for one page. `today` anchors Upcoming.
-    func queryItems(page: Int, today: Date = Date()) -> [URLQueryItem] {
+    /// The discover endpoint's parameters for one page. `today` anchors Upcoming. `realFilmsOnly` asks
+    /// Seerr for its floors itself, except on Upcoming, where films have few votes and runtimes not yet.
+    func queryItems(page: Int, today: Date = Date(), realFilmsOnly: Bool = false) -> [URLQueryItem] {
+        let realFilms = realFilmsOnly && kind == .movie && !upcoming
         var items = [
             URLQueryItem(name: "page", value: String(page)),
             URLQueryItem(name: "sortBy", value: sort.sortBy(for: kind, reversed: reversed)),
@@ -234,9 +236,10 @@ public struct SeerrBrowseQuery: Sendable, Hashable {
         add(dates.0, from)
         add(dates.1, to)
         add("voteAverageGte", minRating)
-        add("voteCountGte", sort == .rating || minRating != nil ? Self.voteFloor : nil)
+        let votes = sort == .rating || minRating != nil ? Self.voteFloor : nil
+        add("voteCountGte", realFilms ? SeerrTitle.realFilmVotes : votes)
         let minutes = runtime?.minutes(for: kind)
-        add("withRuntimeGte", minutes?.min)
+        add("withRuntimeGte", realFilms ? max(minutes?.min ?? 0, SeerrTitle.realFilmMinutes) : minutes?.min)
         add("withRuntimeLte", minutes?.max)
         add("watchRegion", streaming?.region)
         add("watchProviders", streaming?.provider)

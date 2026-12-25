@@ -112,6 +112,27 @@ public struct SeerrSeasonChoice: Sendable, Hashable, Identifiable {
     public var isRequestable: Bool { badge == nil }
 }
 
+extension SeerrTitle {
+    /// "Real films only": a film needs this many TMDB votes and minutes, and is not a TV movie.
+    static let realFilmVotes = 200
+    static let realFilmMinutes = 70
+    private static let tvMovieGenre = 10770
+
+    /// Plex has a whole copy. A series with only some seasons stays requestable.
+    var isInPlex: Bool { media?.status == .available || media?.status4K == .available }
+
+    /// Whether Discover lists the title on a shelf or in results. A title without a poster never is.
+    /// Runtime is Seerr's to filter (see `SeerrBrowseQuery`); lists it cannot filter keep short films.
+    func showsInDiscover(realFilmsOnly: Bool, today: Date = Date()) -> Bool {
+        guard let posterPath, !posterPath.isEmpty else { return false }
+        guard realFilmsOnly, kind == .movie else { return true }
+        if genreIDs.contains(Self.tvMovieGenre) { return false }
+        // A film not out yet has had no chance to collect votes.
+        if let releaseDate, releaseDate > SeerrBrowseQuery.isoDate(today) { return true }
+        return voteCount.map { $0 >= Self.realFilmVotes } ?? true
+    }
+}
+
 extension SeerrDetails {
     /// The seasons a request could include, specials only when Seerr allows them. A season is taken
     /// once it is available, on its way, or in an open request of the same quality.
@@ -144,6 +165,13 @@ extension SeerrDetails {
             guard status != .available, status != .blocklisted else { return false }
             return seasonChoices(is4K: is4K, settings: settings).contains(where: \.isRequestable)
         }
+    }
+
+    /// The title page's request button: nil when there is nothing to request, and naming 4K when
+    /// only the 4K copy is left.
+    public func requestLabel(user: SeerrUser, settings: SeerrServerSettings) -> String? {
+        if canRequest(is4K: false, user: user, settings: settings) { return "Request" }
+        return canRequest(is4K: true, user: user, settings: settings) ? "Request in 4K" : nil
     }
 
     /// The request to send. Without partial requests Seerr takes every open season, so the choice is

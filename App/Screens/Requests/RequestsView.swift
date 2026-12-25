@@ -22,6 +22,7 @@ struct RequestsView: View {
         var client: ObjectIdentifier?
         var attempt: Int
         var extra: String = ""
+        var realFilmsOnly = true
     }
     private var query: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -32,7 +33,7 @@ struct RequestsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s4) {
                     if let client {
-                        Picker("Requests", selection: $page) {
+                        Picker("Discover", selection: $page) {
                             Text("Discover").tag(Page.discover)
                             Text("My Requests").tag(Page.requests)
                         }
@@ -58,8 +59,13 @@ struct RequestsView: View {
             .tabBarFollowsScroll()
             .scrollDismissesKeyboard(.immediately)
         }
-        .navigationTitle("Requests")
+        .navigationTitle("Discover")
         .toolbarTitleDisplayMode(.inlineLarge)
+        .toolbar {
+            if client != nil, page == .discover {
+                ToolbarItem(placement: .topBarTrailing) { DiscoverViewMenu() }
+            }
+        }
         .background(theme.canvas)
         .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search movies and series")
         .task(id: clientID) {
@@ -68,19 +74,23 @@ struct RequestsView: View {
         .onChange(of: session.seerr.requestsSent) {
             feed.invalidate()
         }
+        .onChange(of: session.seerr.realFilmsOnly) {
+            feed.invalidate()
+        }
         .task(id: LoadID(client: clientID, attempt: requestsAttempt, extra: String(session.seerr.requestsSent))) {
             guard let client else { return }
             await loadRequests(client)
         }
-        .task(id: LoadID(client: clientID, attempt: searchAttempt, extra: query)) {
+        .task(id: LoadID(client: clientID, attempt: searchAttempt, extra: query, realFilmsOnly: session.seerr.realFilmsOnly)) {
             guard let client, !query.isEmpty else { return }
             let words = query
+            let realFilmsOnly = session.seerr.realFilmsOnly
             searchResults = nil
             searchError = nil
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             do {
-                let titles = try await client.search(words)
+                let titles = try await client.search(words, realFilmsOnly: realFilmsOnly)
                 guard !Task.isCancelled else { return }
                 searchQuery = words
                 searchResults = titles
@@ -106,7 +116,7 @@ struct RequestsView: View {
     /// Pull to refresh on Discover asks every row again; the other pages have nothing to refresh.
     private func refreshDiscover(_ client: SeerrClient?) async {
         guard let client, page == .discover, query.isEmpty else { return }
-        await feed.refresh(using: client)
+        await feed.refresh(using: client, realFilmsOnly: session.seerr.realFilmsOnly)
     }
 
     @ViewBuilder private func searchContent(width: CGFloat) -> some View {

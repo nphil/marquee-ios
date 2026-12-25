@@ -182,9 +182,12 @@ public struct PlexTV: Sendable {
             .map(\.element)
     }
 
-    /// Profiles in the user's Plex Home; empty for an account without a Home.
+    /// Profiles in the user's Plex Home, in the picker's order: the server's owner first, Guest last and
+    /// the rest as Plex lists them. Empty for an account without a Home.
     public func homeUsers() async throws -> [PlexHomeUser] {
-        try await http.decode(HomeUsers.self, from: request(.get, "/api/v2/home/users")).users
+        let users = try await http.decode(HomeUsers.self, from: request(.get, "/api/v2/home/users")).users
+        func rank(_ user: PlexHomeUser) -> Int { user.isAdmin ? 0 : user.isGuest ? 2 : 1 }
+        return users.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }
 
     /// Switches to `user` and returns that profile's account token. A protected profile needs its PIN.

@@ -58,14 +58,14 @@ final class DiscoverFeed {
     }
 
     /// Loads `row` unless it was asked for lately.
-    func load(_ row: SeerrDiscoverRow, using client: SeerrClient) {
+    func load(_ row: SeerrDiscoverRow, using client: SeerrClient, realFilmsOnly: Bool) {
         use(client)
         if let start = starts[row], Date.now.timeIntervalSince(start.at) < Self.freshFor { return }
         startCount += 1
         let id = startCount
         starts[row] = Start(id: id, at: .now)
         tasks[row] = Task { [weak self] in
-            let result = await Self.fetch(row, from: client)
+            let result = await Self.fetch(row, from: client, realFilmsOnly: realFilmsOnly)
             self?.finish(row, id: id, result)
         }
     }
@@ -77,10 +77,10 @@ final class DiscoverFeed {
     }
 
     /// Pull to refresh: loads the rows asked for so far again, and waits for them.
-    func refresh(using client: SeerrClient) async {
+    func refresh(using client: SeerrClient, realFilmsOnly: Bool) async {
         let asked = SeerrDiscoverRow.all.filter { starts[$0] != nil || settled.contains($0) }
         invalidate()
-        for row in asked { load(row, using: client) }
+        for row in asked { load(row, using: client, realFilmsOnly: realFilmsOnly) }
         for row in asked {
             if let task = tasks[row] { await task.value }
         }
@@ -97,11 +97,11 @@ final class DiscoverFeed {
         generation += 1
     }
 
-    private static func fetch(_ row: SeerrDiscoverRow, from client: SeerrClient) async -> Result<Content, any Error> {
+    private static func fetch(_ row: SeerrDiscoverRow, from client: SeerrClient, realFilmsOnly: Bool) async -> Result<Content, any Error> {
         do {
             switch row {
             case .shelf(let shelf):
-                let titles = try await client.discover(shelf)
+                let titles = try await client.discover(shelf, realFilmsOnly: realFilmsOnly)
                 return .success(.titles(titles))
             case .genres(let kind):
                 let genres = try await client.genreCards(kind)
