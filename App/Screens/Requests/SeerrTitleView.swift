@@ -12,6 +12,8 @@ struct SeerrTitleView: View {
     @Environment(\.theme) private var theme
     @State private var remote = Remote<Content>()
     @State private var showingRequest = false
+    /// The library's item, found while the page was waiting for it.
+    @State private var arrived: PlexMetadata?
 
     private struct Content: Sendable {
         let clientID: ObjectIdentifier
@@ -19,7 +21,8 @@ struct SeerrTitleView: View {
         let details: SeerrDetails
         let user: SeerrUser
         let settings: SeerrServerSettings
-        let plex: PlexMetadata?
+        /// Nil when Seerr does not call the title available.
+        let plex: SeerrPlexLookup?
     }
 
     var body: some View {
@@ -43,6 +46,8 @@ struct SeerrTitleView: View {
         .task(id: LoadKey(library: library?.instance, attempt: remote.attempt,
                           extra: LoadInputs(title: title.id, clientID: clientID, sent: session.seerr.requestsSent))) {
             await load()
+            arrived = nil
+            await awaitArrival()
         }
         .onChange(of: clientID) { _, _ in showingRequest = false }
         .diagPresentation("seerr.request", isPresented: showingRequest)
@@ -72,6 +77,9 @@ struct SeerrTitleView: View {
         let details = content.details
         let current = details.title
         let height = (max(width, 1) * 9 / 16).rounded()
+        let item = arrived ?? content.plex?.item
+        // Seerr can call a title available before the library lists it.
+        let waiting = item == nil && content.plex != nil
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 DetailHero(backdrop: TMDBImage.url(current.backdropPath, pixels: width * 2)?.absoluteString,
@@ -92,13 +100,13 @@ struct SeerrTitleView: View {
                         Button("Retry") { remote.retry() }
                     }
                     if let badge = current.media?.badge(is4K: false) {
-                        StatusLine(symbol: "info.circle.fill", tint: theme.accent, text: badgeText(badge, media: current.media, is4K: false))
+                        StatusLine(symbol: "info.circle.fill", tint: theme.accent, text: badgeText(badge, media: current.media, is4K: false, waiting: waiting))
                     }
                     if let badge = current.media?.badge(is4K: true) {
-                        StatusLine(symbol: "info.circle.fill", tint: theme.accent, text: "4K · " + badgeText(badge, media: current.media, is4K: true))
+                        StatusLine(symbol: "info.circle.fill", tint: theme.accent, text: "4K · " + badgeText(badge, media: current.media, is4K: true, waiting: waiting))
                     }
                     HStack(spacing: Space.s3) {
-                        if let item = content.plex {
+                        if let item {
                             if let target = playTarget(item) {
                                 Button { playback.play(target) } label: {
                                     Label("Play", systemImage: "play.fill")
@@ -146,9 +154,11 @@ struct SeerrTitleView: View {
         return parts.joined(separator: " · ")
     }
 
-    private func badgeText(_ badge: SeerrBadge, media: SeerrMedia?, is4K: Bool) -> String {
-        guard let name = media?.openRequest(is4K: is4K)?.requesterName, !name.isEmpty else { return badge.title }
-        return "\(badge.title) · Requested by \(name)"
+    private func badgeText(_ badge: SeerrBadge, media: SeerrMedia?, is4K: Bool, waiting: Bool) -> String {
+        let unlisted = waiting && (badge == .available || badge == .partiallyAvailable)
+        let status = unlisted ? "Waiting for Plex to list it…" : badge.title
+        guard let name = media?.openRequest(is4K: is4K)?.requesterName, !name.isEmpty else { return status }
+        return "\(status) · Requested by \(name)"
     }
 
     private func playTarget(_ item: PlexMetadata) -> PlexMetadata? {
@@ -167,24 +177,35 @@ struct SeerrTitleView: View {
         let library = library
         let title = title
         let requestsSent = session.seerr.requestsSent
+        let finder = session.seerr.finder
         await remote.load {
             async let details = client.details(title.kind, tmdbID: title.tmdbID)
             async let user = client.me()
             async let settings = client.serverSettings()
             let (loaded, account, options) = try await (details, user, settings)
-            var plex: PlexMetadata?
-            if let library, let link = loaded.title.media?.plexLink(serverID: library.server.id) {
-                switch link {
-                case .item(let key):
-                    plex = try? await library.metadata(key)
-                case .unconfirmed(let key):
-                    if let ids = try? await library.externalIDs(key), ids.contains("tmdb://\(title.tmdbID)") {
-                        plex = try? await library.metadata(key)
-                    }
-                }
+            var plex: SeerrPlexLookup?
+            if let library, let media = loaded.title.media, media.isAvailable {
+                plex = await finder.find(title.kind, tmdbID: title.tmdbID,
+                                         link: media.plexLink(serverID: library.server.id), in: library)
             }
             return Content(clientID: ObjectIdentifier(client), requestsSent: requestsSent,
                            details: loaded, user: account, settings: options, plex: plex)
+        }
+    }
+
+    /// Looks again for as long as the page is open, until the library lists the title.
+    private func awaitArrival() async {
+        guard let content = remote.value, case .waiting(var delay)? = content.plex, let library,
+              let media = content.details.title.media else { return }
+        let link = media.plexLink(serverID: library.server.id)
+        while (try? await Task.sleep(for: delay)) != nil {
+            switch await session.seerr.finder.find(title.kind, tmdbID: title.tmdbID, link: link, in: library) {
+            case .found(let item):
+                arrived = item
+                return
+            case .waiting(let next):
+                delay = next
+            }
         }
     }
 

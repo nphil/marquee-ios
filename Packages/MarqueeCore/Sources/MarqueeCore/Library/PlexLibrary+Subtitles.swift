@@ -6,13 +6,6 @@ extension PlexLibrary {
         _ = try await send(.put, "/library/metadata/\(ratingKey)/refresh", [], headers: [:], idempotent: false)
     }
 
-    /// The item's ids at IMDb, TMDB and TVDB, as `imdb://tt0133093`.
-    public func externalIDs(_ ratingKey: String) async throws -> [String] {
-        let query = [URLQueryItem(name: "includeGuids", value: "1")]
-        let response = try await send(.get, "/library/metadata/\(ratingKey)", query, headers: [:])
-        return try PlexJSON.decode(GuidEnvelope.self, from: response.body).ids
-    }
-
     /// What the server's subtitle agents (OpenSubtitles and the like) find for an item in one language,
     /// best match first. `language` is a two-letter code: the server fails on a three-letter one. Full
     /// subtitles only, neither forced nor for the deaf, as the server offers by default.
@@ -34,42 +27,6 @@ extension PlexLibrary {
     public func addSubtitle(_ ratingKey: String, candidate: PlexSubtitleCandidate) async throws {
         let query = [URLQueryItem(name: "key", value: candidate.key)]
         _ = try await send(.put, "/library/metadata/\(ratingKey)/subtitles", query, headers: [:], idempotent: false)
-    }
-}
-
-private struct GuidEnvelope: Decodable {
-    let ids: [String]
-
-    private struct Container: Decodable {
-        let metadata: [Item]
-
-        enum CodingKeys: String, CodingKey { case metadata = "Metadata" }
-
-        init(from decoder: any Decoder) throws {
-            metadata = decoder.lenientList(CodingKeys.metadata)
-        }
-    }
-
-    private struct Item: Decodable {
-        let guids: [Guid]
-
-        enum CodingKeys: String, CodingKey { case guids = "Guid" }
-
-        init(from decoder: any Decoder) throws {
-            guids = decoder.lenientList(CodingKeys.guids)
-        }
-    }
-
-    private struct Guid: Decodable {
-        let id: String
-    }
-
-    enum CodingKeys: String, CodingKey { case container = "MediaContainer" }
-
-    init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        let container = try c.decode(Container.self, forKey: .container)
-        ids = container.metadata.first?.guids.map(\.id) ?? []
     }
 }
 

@@ -38,6 +38,11 @@ extension SeerrMedia {
         }
     }
 
+    /// Seerr calls the title, or part of it, available in either quality.
+    public var isAvailable: Bool {
+        [status, status4K].contains { $0 == .available || $0 == .partiallyAvailable }
+    }
+
     /// The Plex item to play: one Seerr links on the signed-in server, or else one whose link names no
     /// server, to be checked against its TMDB id. Nil when the title is not in Plex.
     public func plexLink(serverID: String?) -> SeerrPlexLink? {

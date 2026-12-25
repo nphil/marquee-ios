@@ -924,19 +924,30 @@ final class GlassesNavigator {
                         self?.request(details, is4K: is4K, settings: server)
                     })
                 }
-                if let library = session.library, case .item(let key) = details.title.media?.plexLink(serverID: library.server.id) {
-                    tiles.append(GlassesTile(id: "play", title: "Play", art: .symbol("play.fill")) { [weak self] in
-                        guard let self else { return }
-                        Task {
-                            guard let item = try? await library.metadata(key) else { return }
-                            self.play(item)
-                        }
-                    })
+                let show: (SeerrPlexLookup?) -> Void = { [weak self, weak page] plex in
+                    var shown = tiles
+                    if let item = plex?.item {
+                        shown.append(GlassesTile(id: "play", title: "Play", art: .symbol("play.fill")) { [weak self] in self?.play(item) })
+                    } else if plex != nil {
+                        shown.append(GlassesTile(id: "waiting", title: "Waiting for Plex to list it…", art: .symbol("clock")) {})
+                    } else if shown.isEmpty {
+                        shown.append(GlassesTile(id: "requested", title: "Already Requested", art: .symbol("checkmark.circle")) {})
+                    }
+                    page?.setRows([GlassesRow(id: "actions", title: nil, shape: .card, tiles: shown)])
                 }
-                if tiles.isEmpty {
-                    tiles.append(GlassesTile(id: "requested", title: "Already Requested", art: .symbol("checkmark.circle")) {})
+                guard let library = session.library, let media = details.title.media, media.isAvailable else {
+                    show(nil)
+                    return
                 }
-                page.setRows([GlassesRow(id: "actions", title: nil, shape: .card, tiles: tiles)])
+                let link = media.plexLink(serverID: library.server.id)
+                let finder = session.seerr.finder
+                var plex = await finder.find(title.kind, tmdbID: title.tmdbID, link: link, in: library)
+                show(plex)
+                // Looks again for as long as the page is open.
+                while case .waiting(let delay) = plex, (try? await Task.sleep(for: delay)) != nil {
+                    plex = await finder.find(title.kind, tmdbID: title.tmdbID, link: link, in: library)
+                    if plex.item != nil { show(plex) }
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 page.failed((error as? SeerrError).map { SeerrView.text(for: $0) } ?? error.localizedDescription)

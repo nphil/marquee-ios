@@ -31,6 +31,8 @@ final class SeerrSettings {
     @ObservationIgnored private let transport: any PlexTransport
     @ObservationIgnored private var testTask: Task<Void, Never>?
     @ObservationIgnored private var cached: (key: ClientKey, client: SeerrClient)?
+    /// Finds the library's item for a title Seerr calls available; shared, so its limits hold across pages.
+    @ObservationIgnored let finder = SeerrPlexFinder()
 
     private struct ClientKey: Equatable {
         let config: SeerrConfig
