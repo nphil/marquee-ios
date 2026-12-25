@@ -40,7 +40,8 @@ jobs:
   live:
     name: Live engine
     runs-on: xcode-27
-    timeout-minutes: 40
+    # Room for a stalled attempt and its retry; each attempt has its own limit (tools/stall_guard.py).
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: Packages/MarqueeLive
@@ -69,19 +70,21 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       # Listing the schemes resolves the package graph, so it shares the retry with resolution. Xcode
-      # names the scheme that builds every target after the package, or <package>-Package.
+      # names the scheme that builds every target after the package, or <package>-Package. Both have
+      # stalled for good on this image, so each has a time limit (a good run takes 5 to 6 minutes).
       - name: Resolve Swift packages
         id: scheme
         run: |
+          guard() { python3 -u "$GITHUB_WORKSPACE/tools/stall_guard.py" "$@"; }
           for attempt in 1 2 3; do
-            if SCHEMES=$(xcodebuild -list -json) \
+            if SCHEMES=$(guard 480 --stdout-only -- xcodebuild -list -json) \
                && SCHEME=$(echo "$SCHEMES" | python3 -c '
           import json, sys
           info = json.load(sys.stdin)
           schemes = (info.get("workspace") or info.get("project") or {}).get("schemes", [])
           print(next(name for name in ("MarqueeLive-Package", "MarqueeLive") if name in schemes))
           ') \
-               && xcodebuild -resolvePackageDependencies -scheme "$SCHEME"; then
+               && guard 240 -- xcodebuild -resolvePackageDependencies -scheme "$SCHEME"; then
               echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -90,21 +93,48 @@ jobs:
           done
           exit 1
 
+      - name: Build MarqueeLive tests
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+          SCHEME: ${{ steps.scheme.outputs.scheme }}
+          NSUnbufferedIO: "YES"
+        run: |
+          set -o pipefail
+          python3 -u "$GITHUB_WORKSPACE/tools/stall_guard.py" 900 -- \
+            xcodebuild build-for-testing -scheme "$SCHEME" -destination "id=$UDID" | xcbeautify
+
+      # Test launches have stalled for good on this image. A stalled attempt is killed and tried again
+      # on an erased simulator, three at most; a test failure ends the job at once.
       - name: MarqueeLive tests
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
           SCHEME: ${{ steps.scheme.outputs.scheme }}
+          NSUnbufferedIO: "YES"
+          TEST_RUNNER_NSUnbufferedIO: "YES"
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -scheme "$SCHEME" -destination "id=$UDID" 2>&1 | xcbeautify
-          xcrun simctl bootstatus "$UDID" -b
+          guard() { python3 -u "$GITHUB_WORKSPACE/tools/stall_guard.py" "$@"; }
+          guard 300 -- xcrun simctl bootstatus "$UDID" -b
           SETTLE=$(( $(cat "$RUNNER_TEMP/booted-at") + 120 - $(date +%s) ))
           if [ "$SETTLE" -gt 0 ]; then sleep "$SETTLE"; fi
-          # Naming each test target fails the run if the scheme leaves one out. A failed test runs once
-          # more, as in the App job: the simulator's stalls also hit real-time playback deadlines here.
-          xcodebuild test-without-building -scheme "$SCHEME" -destination "id=$UDID" \
-            -retry-tests-on-failure -test-iterations 2 \
-            -only-testing:LiveEngineTests -only-testing:MarqueeLiveTests 2>&1 | xcbeautify
+          for attempt in 1 2 3; do
+            echo "Test attempt $attempt of 3"
+            # Naming each test target fails the run if the scheme leaves one out. A failed test runs once
+            # more, as in the App job: the simulator's stalls also hit real-time playback deadlines here.
+            code=0
+            guard 600 -- xcodebuild test-without-building -scheme "$SCHEME" -destination "id=$UDID" \
+              -retry-tests-on-failure -test-iterations 2 \
+              -only-testing:LiveEngineTests -only-testing:MarqueeLiveTests | xcbeautify || code=$?
+            if [ "$code" != 124 ] || [ "$attempt" = 3 ]; then exit "$code"; fi
+            echo "Attempt $attempt stalled; erasing the simulator."
+            xcrun simctl shutdown "$UDID" || true
+            killall -9 com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null || true
+            sleep 5
+            xcrun simctl erase "$UDID"
+            xcrun simctl boot "$UDID"
+            guard 300 -- xcrun simctl bootstatus "$UDID" -b
+            sleep 120
+          done
 
   app:
     name: App
