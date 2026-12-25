@@ -175,6 +175,18 @@ The LumaTV remote's layout and input maths; LumaRemoteKit owns the connection an
 - `RemotePadMode`: `dpad`, `joystick`, `touchpad`; anything unknown or unsaved is `dpad`.
 - `JoystickRepeater`: turns a held joystick into `DpadKey` repeats, slow near the centre and fast at the edge. `TrackpadTracker` and `ScrollMomentum`: the touchpad's taps, drags, two-finger scroll and fling. `AirMouseMath` and `OneEuroFilter`: the air mouse's turn rates and their smoothing.
 
+## M-Ray (`MRay/`)
+
+Who is on screen, the cast and trivia while a title is paused, from an M-Ray server the person runs. No app screen draws it yet.
+
+- `MRayConfig.parse(address:token:)`: HTTPS, or plain HTTP on the home network; the token is 1 to 256 printable ASCII characters and stays out of descriptions. `MRaySettings` is off by default; `activeConfig` is nil while off. The apps keep `marquee.mray.enabled`, `marquee.mray.address` and, as a secret, `marquee.mray.token`. `MRayError.message` and `MRayWording` hold the shared wording.
+- `MRayClient`: `scene(item:positionMs:keyframe:)`, `prepare(item:keyframe:)`, `status()`, `enable()` and `disable()`. The app never calls `disable`: other devices share the server.
+- `MRayScene.decode` refuses anything that is not an M-Ray reply or is over 256 KiB, and drops faces under 0.80 confidence, boxes outside the frame and people without an id, name or HTTPS photo. At most 5 faces, 40 cast (named people first, then billing) and 2 facts.
+- `MRayEngine` (actor) runs the pause screen. The switch is `turnOn(_:)` / `turnOff()`, launch is `apply(_:)`, the settings page asks `status()`, and the player awaits `playing(_:keyframe:)`, `paused(_:positionMs:keyframe:ownCast:)`, `seeking()` and `closed()` in order. `updates` and `state` give the `MRayState`: `hidden`, `finding`, `ready`, `noFaces` or `ownCast`. While off it sends nothing. `MRayClock` is injectable.
+- Timing: the request leaves 250 ms after the pause and content shows at 1 s; a `loading` reply is asked again 1 s later, until 45 s after the pause. Frames within 120 ms are the same frame; 8 finished scenes are kept. A title is prepared after 5 s of playback, once, and again on a new keyframe.
+- With no usable answer the state is the title's own Plex cast (`MRayPerson.ownCast`), or `hidden` without one. A failure after a `loading` reply keeps what is shown.
+- `MRayTagLayout.place(_:)` puts a name tag or chip beside each face from measured label sizes, the picture, safe area, Play button, controls and Cast row, all in screen points. Tags never cover a face, a control or each other and stay 18 pt from Play (chips 16); all switch to first names when that places more. Faces more than half cut off or with no free place are in `fallback`; `MRayState.castRow(unplaced:)` lists them in the Cast row. Request, result and state are `Codable` for the Android bridge.
+
 ## Backup (`Backup/`)
 
 The settings backup shared with the Android app: the file, the keys that open it and an all-or-nothing restore (DESIGN §8.13). It uses CryptoKit on Apple platforms and swift-crypto elsewhere.

@@ -94,6 +94,7 @@ struct BackupScopeTests {
         let secrets = [
             "marquee.bazarr.key": "Bazarr", "marquee.radarr.key": "Radarr", "marquee.sonarr.key": "Sonarr",
             "marquee.homelabber.token": "HomeLabber", "marquee.seerr.key": "Seerr", "marquee.diag.token": "Diagnostic Logs",
+            "marquee.mray.token": "M-Ray",
         ]
         for (key, item) in secrets {
             #expect(scope.classify(store: BackupScope.Phone.secret, key: key) == .init(group: .integrations, item: item))
@@ -102,7 +103,8 @@ struct BackupScopeTests {
 
     @Test func addressesAreURLsAndTheRestAreNot() {
         let scope = BackupScope.phone
-        for key in ["marquee.seerr.address", "marquee.radarr.address", "marquee.sonarr.address", "marquee.bazarr.address", "marquee.homelabber.address"] {
+        for key in ["marquee.seerr.address", "marquee.radarr.address", "marquee.sonarr.address", "marquee.bazarr.address", "marquee.homelabber.address",
+                    "marquee.mray.address"] {
             #expect(scope.classify(store: "defaults", key: key)?.isURL == true, "\(key)")
         }
         for key in ["marquee.speechDock.address", "marquee.diag.server", "marquee.seerr.pulsarr"] {
@@ -291,7 +293,7 @@ struct BackupSnapshotTests {
     @Test func secretsAreNamedNeverSearchedFor() {
         #expect(Set(BackupScope.phone.keys(in: BackupScope.Phone.secret)) == [
             "marquee.seerr.key", "marquee.radarr.key", "marquee.sonarr.key", "marquee.bazarr.key",
-            "marquee.homelabber.token", "marquee.diag.token",
+            "marquee.homelabber.token", "marquee.diag.token", "marquee.mray.token",
         ])
     }
 }

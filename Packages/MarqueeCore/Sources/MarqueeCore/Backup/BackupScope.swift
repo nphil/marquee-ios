@@ -65,6 +65,9 @@ extension BackupScope {
         public static let speechDockAddress = "marquee.speechDock.address"
         public static let homeLabberAddress = "marquee.homelabber.address"
         public static let homeLabberToken = "marquee.homelabber.token"
+        public static let mrayEnabled = "marquee.mray.enabled"
+        public static let mrayAddress = "marquee.mray.address"
+        public static let mrayToken = "marquee.mray.token"
         public static let diagServer = "marquee.diag.server"
         public static let diagTopic = "marquee.diag.topic"
         public static let diagToken = "marquee.diag.token"
@@ -97,6 +100,7 @@ extension BackupScope {
             inn(Phone.sonarrAddress, .integrations, item: "Sonarr", url: true),
             inn(Phone.bazarrAddress, .integrations, item: "Bazarr", url: true),
             inn(Phone.homeLabberAddress, .integrations, item: "HomeLabber", url: true),
+            inn(Phone.mrayAddress, .integrations, item: "M-Ray", url: true), inn("marquee.mray.", .integrations, item: "M-Ray", prefix: true),
             inn("marquee.speechDock.", .integrations, item: "SpeechDock", prefix: true),
             inn("marquee.diag.", .integrations, item: "Diagnostic Logs", prefix: true),
             inn("marquee.cast.", .integrations, item: "Chromecast", prefix: true),
@@ -111,6 +115,7 @@ extension BackupScope {
             Rule(store: Phone.tv, key: "", isPrefix: true, classification: .init(group: .tvs, item: nil)),
             secret(Phone.seerrKey, "Seerr"), secret(Phone.radarrKey, "Radarr"), secret(Phone.sonarrKey, "Sonarr"),
             secret(Phone.bazarrKey, "Bazarr"), secret(Phone.homeLabberToken, "HomeLabber"), secret(Phone.diagToken, "Diagnostic Logs"),
+            secret(Phone.mrayToken, "M-Ray"),
         ])
     }()
 }
@@ -124,6 +129,7 @@ extension BackupScope {
         (BackupIntegrationName.bazarr, Phone.bazarrAddress, Phone.bazarrKey, [:]),
         (BackupIntegrationName.speechDock, Phone.speechDockAddress, nil, [:]),
         (BackupIntegrationName.homeLabber, Phone.homeLabberAddress, Phone.homeLabberToken, [:]),
+        (BackupIntegrationName.mray, Phone.mrayAddress, Phone.mrayToken, ["enabled": Phone.mrayEnabled]),
         (BackupIntegrationName.diagnostics, Phone.diagServer, Phone.diagToken, ["topic": Phone.diagTopic]),
     ]
 
@@ -168,7 +174,7 @@ extension BackupScope {
             }
             for (option, optionKey) in link.options {
                 guard let text = integration.options[option] else { continue }
-                add(Phone.defaults, optionKey, option == "pulsarr" ? .bool(text == "true") : .string(text))
+                add(Phone.defaults, optionKey, option == "pulsarr" || option == "enabled" ? .bool(text == "true") : .string(text))
             }
         }
         return entries
