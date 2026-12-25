@@ -37,9 +37,12 @@ Read first: `docs/HANDOFF.md` (unfinished work, how it lands, decisions already 
 | `Subtitles/` | `Bazarr` client (search, download), `SpeechDock` (word timing: the file as the service reads it, request windows, client), `SubtitleLook` (presets, fonts, edges, boxes, position), `SubtitleTiming` (offset), `SubtitleReveal` (Reveal as Spoken modes), `CueMarkup` (`{\anN}` placement of SRT cues) |
 | `Downloads/` | `DownloadRecord` and `DownloadStore`, `PlexDownloadQueue`, `DownloadQualityPlan` (tiers sized per title, measured or estimated), `HomeLabber` (quality map client), `QualityMapAnswer` and `QualityCurve` (a title's measured curve per screen, and the steps Auto streams at), `QualityMapCache`, `TranscodeLadder`, `HLSPlaylist` and `StreamedFile` (a conversion's segments joined into one `.ts`) |
 | `MRay/` | M-Ray (who is on screen while paused): settings, server client, reply filters, `MRayEngine` and its rules, name tag placement (`MRayTagLayout`) |
+| `Trailers/` | Trailers a library lacks: `TrailerFinder` (Plex's own, then YouTube; what is remembered and dropped), `PlexTrailers`, `HLSVariants`, `YatteeConfig` and `YatteeClient` (the viewer's Yattee server) |
 | `Navigation/` | `Destination` and `TabLayout`: the person's tabs and their rules |
 | `Link/` | Linked phones: `LinkInvite` (the QR code's link, ids, names), `LinkKeys` (HKDF keys), `LinkMessage` (preamble, messages, status, `LinkDialing`, `LinkStatusPacer`) |
 | `Backup/` | The backup file (`BackupFile`: container, header; `Backup`: seal, open, inspect), its keys (`BackupKeyring`, `BackupAccount`; `BackupCrypto`: ChaCha20-Poly1305, HKDF, PBKDF2), what it covers (`BackupScope`, `BackupSnapshot`) and the all-or-nothing restore (`BackupRestore`, over the platform's `BackupStore`) |
+
+A title page's trailer, owned or in Requests, is `App/Browse/TrailerPreview.swift` (hero, mute, full screen) over `App/Browse/TrailerCenter.swift` (one per session: Core's finder, the Yattee settings, the run's mute choice); its settings page is `App/Settings/YouTubeTrailersView.swift`.
 
 M-Ray in the App is `App/Settings/MRayView.swift` (`MRayCenter` and the settings page) and `App/Player/MRay/` (the pause screen and the person card). `App/Player/PauseDim.swift` dims an untouched paused picture. Reveal as Spoken gets its word timing from SpeechDock through `App/Player/WordTiming.swift`. Remote server content in the App is `App/Browse/Remote.swift`.
 

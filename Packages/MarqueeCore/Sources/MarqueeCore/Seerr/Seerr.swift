@@ -294,15 +294,18 @@ public struct SeerrDetails: Sendable, Hashable {
     public var runtime: Int?
     public var seasons: [SeerrSeason]
     public var tvdbID: Int?
+    /// The trailers and teasers TMDB lists on YouTube, in its order.
+    public var trailers: [TrailerVideo]
 
     public init(title: SeerrTitle, tagline: String? = nil, genres: [String] = [], runtime: Int? = nil,
-                seasons: [SeerrSeason] = [], tvdbID: Int? = nil) {
+                seasons: [SeerrSeason] = [], tvdbID: Int? = nil, trailers: [TrailerVideo] = []) {
         self.title = title
         self.tagline = tagline
         self.genres = genres
         self.runtime = runtime
         self.seasons = seasons
         self.tvdbID = tvdbID
+        self.trailers = trailers
     }
 }
 
