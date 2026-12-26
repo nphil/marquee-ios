@@ -90,7 +90,7 @@ public struct TranscodeRequest: Sendable, Hashable {
     }
 
     func queryItems(location: String) -> [URLQueryItem] {
-        [
+        var items: [(String, String)] = [
             ("hasMDE", "1"),
             ("path", path),
             ("mediaIndex", String(mediaIndex)),
@@ -113,9 +113,10 @@ public struct TranscodeRequest: Sendable, Hashable {
             ("offset", String(offset)),
             ("copyts", "1"),
             ("mediaBufferSize", "102400"),
-        ].map { URLQueryItem(name: $0.0, value: $0.1) }
-            + (audioEnhancements.contains(.boostDialog) ? [URLQueryItem(name: "boostDialog", value: "1")] : [])
-            + (audioEnhancements.contains(.normalizeLoudness) ? [URLQueryItem(name: "normalizeLoudness", value: "1")] : [])
-            + (profileExtra.map { [URLQueryItem(name: PlexHeader.profileExtra, value: $0)] } ?? [])
+        ]
+        if audioEnhancements.contains(.boostDialog) { items.append(("boostDialog", "1")) }
+        if audioEnhancements.contains(.normalizeLoudness) { items.append(("normalizeLoudness", "1")) }
+        if let profileExtra { items.append((PlexHeader.profileExtra, profileExtra)) }
+        return items.map { URLQueryItem(name: $0.0, value: $0.1) }
     }
 }
