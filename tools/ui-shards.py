@@ -10,6 +10,7 @@ Prints the matrix as JSON: {"include": [{"shard": 1, "standard": "Class/test ...
 Usage: ui-shards.py SHARDS [--no-accessibility] [--only=PATTERN], the pattern being searched for in "Class/test".
 """
 import json
+import math
 import pathlib
 import re
 import sys
@@ -216,6 +217,9 @@ def main():
         units.append((seconds, accessibility, f"{cls}/{test}"))
     if not units:
         sys.exit("No UI tests found in UITests/")
+
+    if only.pattern:
+        shards = min(shards, math.ceil(sum(unit[0] for unit in units) / 1200))
 
     # Longest first onto the lightest shard.
     bins = [{"seconds": 0, "standard": [], "accessibility": []} for _ in range(min(shards, len(units)))]

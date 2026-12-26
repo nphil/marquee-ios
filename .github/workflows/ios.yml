@@ -293,9 +293,9 @@ jobs:
             FLAGS="--no-accessibility"
             echo "No app, test or CI files changed: the accessibility pass is skipped."
           fi
-          # A run started by hand for a few tests puts them on one Mac.
+          # A run started by hand for a few tests takes a Mac per 20 estimated minutes, three at most.
           SHARDS=4
-          if [ -n "$ONLY" ]; then SHARDS=1; fi
+          if [ -n "$ONLY" ]; then SHARDS=3; fi
           echo "matrix=$(python3 tools/ui-shards.py "$SHARDS" --only="$ONLY" $FLAGS)" >> "$GITHUB_OUTPUT"
 
   ui:
@@ -382,6 +382,8 @@ jobs:
       # launch for 30+ s under load (2026-11-07: testProfiles launch timeout, testProfilesDawn query
       # timeout), which red-flagged releases whose code passed elsewhere. A real failure fails twice.
       - name: UI tests and screenshots
+        # Under the job's own limit, so a hung run still uploads its log and screenshots.
+        timeout-minutes: 65
         env:
           UDID: ${{ steps.simulator.outputs.udid }}
         run: |
