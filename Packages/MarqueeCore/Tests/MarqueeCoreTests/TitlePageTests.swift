@@ -25,7 +25,8 @@ struct TitlePageTests {
             case "/api/v1/movie/1":
                 return json(["id": 1, "title": "Film", "voteAverage": 7.4,
                              "keywords": [["id": 5, "name": "desert"], ["id": 10051, "name": "heist"]],
-                             "credits": ["cast": [["id": 9, "name": "A Player", "character": "Lead"]]]])
+                             "credits": ["cast": [["id": 9, "name": "A Player", "character": "Lead"]],
+                                         "crew": [["id": 3, "name": "A Director", "job": "Director"], ["id": 4, "name": "A Writer", "job": "Writer"]]]])
             case "/api/v1/movie/1/ratingscombined":
                 return json(["rt": ["criticsScore": 88, "audienceScore": 70], "imdb": ["criticsScore": 7.9]])
             default:
@@ -37,6 +38,7 @@ struct TitlePageTests {
         #expect(page.ratings == TitleScores(tmdb: 7.4, imdb: 7.9, rottenTomatoes: 88, rottenAudience: 70, metacritic: 77))
         #expect(page.themes.map(\.keywordID) == [10051, 5])
         #expect(page.cast.map(\.tmdbID) == [9])
+        #expect(page.directors == ["A Director"])
     }
 
     @Test func seriesWithoutScoresStillOpenAndAskNoOneElse() async throws {

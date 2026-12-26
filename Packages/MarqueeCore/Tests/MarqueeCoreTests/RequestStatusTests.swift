@@ -13,8 +13,8 @@ private func holding(complete: Bool = false, released: Bool = true, lastSearch: 
     ArrHolding(id: 7, complete: complete, released: released, releaseDate: now, lastSearch: lastSearch)
 }
 
-private func resolve(_ media: SeerrMedia?, _ facts: ArrFacts, releaseDate: String? = nil, speeds: [String: Int64] = [:]) -> RequestStatus {
-    RequestStatus.resolve(movie, media: media, releaseDate: releaseDate, facts: facts, speeds: speeds, today: now)
+private func resolve(_ media: SeerrMedia?, _ facts: ArrFacts, releaseDate: String? = nil, running: [String: NZBGetClient.Running] = [:]) -> RequestStatus {
+    RequestStatus.resolve(movie, media: media, releaseDate: releaseDate, facts: facts, running: running, today: now)
 }
 
 private func item(_ fields: [String: Any]) throws -> ArrQueueItem {
@@ -31,8 +31,9 @@ private actor Sleeps {
 
 struct RequestStatusTests {
     @Test func aDownloadShowsOnlyWhatTheQueueSays() throws {
-        let entry = try item(["size": 1000.0, "sizeleft": 334.0, "timeleft": "1.02:00:30", "status": "downloading", "downloadId": "n1"])
-        guard case .downloading(let progress) = resolve(media(), .held(holding(), queue: [entry]), speeds: ["n1": 5000]) else {
+        let entry = try item(["size": 1000.0, "sizeleft": 334.0, "timeleft": "1.02:00:30", "status": "downloading", "downloadId": "n1",
+                              "quality": ["quality": ["name": "Bluray-1080p"]]])
+        guard case .downloading(let progress) = resolve(media(), .held(holding(), queue: [entry]), running: ["n1": .init(bytesPerSecond: 5000, health: 98)]) else {
             Issue.record("not downloading")
             return
         }
@@ -40,6 +41,8 @@ struct RequestStatusTests {
         #expect(progress.bytesLeft == 334)
         #expect(progress.secondsLeft == 93630)
         #expect(progress.bytesPerSecond == 5000)
+        #expect(progress.health == 98)
+        #expect(progress.quality == "Bluray-1080p")
 
         let unsized = try item(["status": "queued"])
         #expect(resolve(media(), .held(holding(), queue: [unsized])) == .downloading(DownloadProgress(phase: .queued)))
@@ -62,6 +65,17 @@ struct RequestStatusTests {
         #expect(resolve(media(), .unknown, releaseDate: "2027-05-01").title == "Waiting for a release")
         #expect(resolve(nil, .unknown) == .notRequested)
         #expect(resolve(media(.available), .held(holding(), queue: [])) == .available)
+    }
+
+    @Test func theStepsMarkWhatIsBehindAndWhatStopped() {
+        let unpacking = RequestStatus.downloading(DownloadProgress(phase: .finishing)).steps()
+        #expect(unpacking.map(\.kind) == [.requested, .found, .downloaded, .unpacked, .inLibrary])
+        #expect(unpacking.map(\.state) == [.done, .done, .done, .now, .ahead])
+        let blocked = RequestStatus.needsAttention(app: .radarr, reason: "No files")
+        #expect(blocked.steps(isImport: true).map(\.state) == [.done, .done, .done, .failed])
+        #expect(blocked.steps().map(\.state) == [.done, .done, .failed, .ahead])
+        #expect(RequestStatus.waitingForRelease(nil).steps().first { $0.state == .now }?.kind == .released)
+        #expect(RequestStatus.declined.steps().isEmpty)
     }
 
     @Test func pollsSlowlyWhenIdleAndQuicklyWhileDownloadingAndTellsWhenAvailable() async throws {
@@ -96,6 +110,29 @@ struct RequestStatusTests {
         #expect(statuses.last == .available)
         #expect(await step.durations == [.seconds(60), .seconds(10), .seconds(60)])
         #expect(await available.first { _ in true } == movie)
+    }
+
+    @Test func anotherCopyTakesTheBlockedOneOffTheQueueForGood() async throws {
+        let transport = FakeTransport { request, _ in
+            switch request.url.path {
+            case "/api/v3/movie": json([["id": 7, "hasFile": false]])
+            case "/api/v3/queue/details":
+                json([["id": 4, "movieId": 7, "size": 10.0, "sizeleft": 0.0, "trackedDownloadStatus": "warning",
+                       "trackedDownloadState": "importBlocked", "errorMessage": "No files"]])
+            case "/api/v3/queue/4": json([:])
+            default: json(["id": 1, "title": "Film", "mediaInfo": ["status": 3, "requests": [["id": 1, "status": 2]]]])
+            }
+        }
+        let monitor = RequestMonitor(
+            seerr: SeerrClient(config: SeerrConfig(address: URL(string: "http://seerr.test")!, auth: .apiKey("k")), transport: transport),
+            radarr: ArrClient(kind: .radarr, config: ArrConfig(address: URL(string: "http://radarr.test")!, apiKey: "k"), transport: transport))
+        let report = try #require(await monitor.check([movie]).first)
+        #expect(report.problem?.isImport == true)
+        try await monitor.lookForAnotherCopy(of: report)
+        let sent = try #require(await transport.requests.last)
+        #expect(sent.method == .delete)
+        #expect(sent.url.query?.contains("blocklist=true") == true)
+        #expect(sent.url.query?.contains("skipRedownload=false") == true)
     }
 
     @Test func servicesThatAreNotSetUpGetNothing() async {

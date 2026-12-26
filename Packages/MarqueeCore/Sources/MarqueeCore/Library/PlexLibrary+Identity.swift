@@ -118,7 +118,7 @@ struct IdentifiedItem: Decodable {
     }
 }
 
-private struct IdentifiedEnvelope: Decodable {
+struct IdentifiedEnvelope: Decodable {
     let items: [IdentifiedItem]
 
     private struct Container: Decodable {

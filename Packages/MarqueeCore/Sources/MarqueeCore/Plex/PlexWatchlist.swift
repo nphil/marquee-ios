@@ -57,6 +57,13 @@ public struct PlexWatchlist: Sendable {
             .lazy.compactMap(\.guid).first { Self.catalogueKey(guid: $0) != nil }
     }
 
+    /// The TMDB id of a catalogue title, for its Discover page.
+    public func tmdbID(guid: String) async throws -> Int? {
+        guard let key = Self.catalogueKey(guid: guid) else { return nil }
+        return try await http.decode(IdentifiedEnvelope.self, from: request(.get, "/library/metadata/\(key)")).items.first
+            .flatMap { DiscoverTheme.tmdbID(inExternalIDs: $0.externalIDs) }
+    }
+
     /// The catalogue key of a `plex://movie/5d776b59ad5437001f79c6f8` guid. Titles matched by an older agent
     /// (`com.plexapp.agents.imdb://…`) have none and cannot be watchlisted.
     public static func catalogueKey(guid: String?) -> String? {

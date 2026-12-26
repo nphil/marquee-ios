@@ -413,13 +413,13 @@ struct SeerrTests {
         #expect(Self.series.canRequest(is4K: false, user: Self.requester, settings: SeerrServerSettings()))
     }
 
-    @Test func theRequestButtonNames4KWhenOnlyThe4KCopyIsLeft() {
+    @Test func theDownloadButtonNames4KWhenOnlyThe4KCopyIsLeft() {
         let admin = SeerrUser(id: 1, name: "Admin", permissions: .admin)
         let fourK = SeerrServerSettings(movie4KEnabled: true)
         var movie = SeerrDetails(title: SeerrTitle(kind: .movie, tmdbID: 603, name: "The Matrix"))
-        #expect(movie.requestLabel(user: admin, settings: fourK) == "Request")
+        #expect(movie.requestLabel(user: admin, settings: fourK) == "Download")
         movie.title.media = SeerrMedia(status: .available)
-        #expect(movie.requestLabel(user: admin, settings: fourK) == "Request in 4K")
+        #expect(movie.requestLabel(user: admin, settings: fourK) == "Download in 4K")
         #expect(movie.requestLabel(user: admin, settings: SeerrServerSettings()) == nil)
     }
 

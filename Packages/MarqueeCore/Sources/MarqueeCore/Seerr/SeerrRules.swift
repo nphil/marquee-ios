@@ -170,8 +170,8 @@ extension SeerrDetails {
     /// The title page's request button: nil when there is nothing to request, and naming 4K when
     /// only the 4K copy is left.
     public func requestLabel(user: SeerrUser, settings: SeerrServerSettings) -> String? {
-        if canRequest(is4K: false, user: user, settings: settings) { return "Request" }
-        return canRequest(is4K: true, user: user, settings: settings) ? "Request in 4K" : nil
+        if canRequest(is4K: false, user: user, settings: settings) { return "Download" }
+        return canRequest(is4K: true, user: user, settings: settings) ? "Download in 4K" : nil
     }
 
     /// The request to send. Without partial requests Seerr takes every open season, so the choice is

@@ -41,8 +41,15 @@ public struct NZBGetClient: Sendable {
         try await call("version", as: String.self)
     }
 
-    /// Bytes a second of the download running now, by the id Radarr and Sonarr know it by.
-    func speeds() async throws -> [String: Int64] {
+    /// What NZBGet alone knows of a running download.
+    struct Running: Sendable {
+        var bytesPerSecond: Int64
+        /// Percent of the articles still to be had, 100 while none is missing.
+        var health: Int?
+    }
+
+    /// The download running now, by the id Radarr and Sonarr know it by.
+    func running() async throws -> [String: Running] {
         struct Status: Decodable { let DownloadRate: Int64 }
         struct Group: Decodable {
             struct Parameter: Decodable {
@@ -51,12 +58,16 @@ public struct NZBGetClient: Sendable {
             }
             let NZBID: Int
             let Status: String
+            /// In thousandths.
+            let Health: Int?
             let Parameters: [Parameter]?
         }
         let rate = try await call("status", as: Status.self).DownloadRate
-        let running = try await call("listgroups", as: [Group].self).filter { $0.Status == "DOWNLOADING" }
+        let groups = try await call("listgroups", as: [Group].self).filter { $0.Status == "DOWNLOADING" }
         return Dictionary(
-            running.map { group in (group.Parameters?.first { $0.Name == "drone" }?.Value ?? String(group.NZBID), rate) },
+            groups.map { group in
+                (group.Parameters?.first { $0.Name == "drone" }?.Value ?? String(group.NZBID), Running(bytesPerSecond: rate, health: group.Health.map { $0 / 10 }))
+            },
             uniquingKeysWith: { first, _ in first })
     }
 

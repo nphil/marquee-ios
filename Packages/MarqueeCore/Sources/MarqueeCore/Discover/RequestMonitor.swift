@@ -6,6 +6,25 @@ public struct RequestReport: Sendable, Hashable {
     public var status: RequestStatus
     /// Radarr or Sonarr is set up but did not answer, so the status is only what Seerr knows.
     public var unreachable: ArrKind?
+    /// The download that needs attention, when the status says one does.
+    public var problem: DownloadProblem?
+}
+
+/// A download Radarr or Sonarr cannot finish by itself.
+public struct DownloadProblem: Sendable, Hashable {
+    var queueID: Int
+    /// The files are there and could not be taken in; false when the download itself failed.
+    public var isImport: Bool
+    public var quality: String?
+    public var bytesTotal: Int64?
+
+    init?(_ item: ArrQueueItem) {
+        guard let id = item.id else { return nil }
+        queueID = id
+        isImport = item.trackedDownloadState?.hasPrefix("import") == true
+        quality = item.quality?.quality?.name
+        bytesTotal = item.size.map { Int64($0) }
+    }
 }
 
 /// Reads request status from Seerr, Radarr, Sonarr and NZBGet, only while a screen reads `updates`.
@@ -69,13 +88,14 @@ public actor RequestMonitor {
     /// One round over `subjects`; each queue and NZBGet are read at most once.
     public func check(_ subjects: [RequestSubject]) async -> [RequestReport] {
         var queues: [ArrKind: [ArrQueueItem]] = [:]
-        var speeds: [String: Int64]?
+        var running: [String: NZBGetClient.Running]?
         var down: Set<ArrKind> = []
         var reports: [RequestReport] = []
         for subject in subjects where !Task.isCancelled {
             guard let details = try? await seerr.details(subject.kind, tmdbID: subject.tmdbID) else { continue }
             let media = details.title.media
             var facts = ArrFacts.unknown
+            var problem: DownloadProblem?
             let app = subject.app
             let client = app == .radarr ? radarr : sonarr
             // A title Seerr has no record of, or calls available, needs no look at the app.
@@ -92,8 +112,9 @@ public actor RequestMonitor {
                         if queues[app] == nil { queues[app] = try await client.queue() }
                         let queue = queues[app, default: []].filter { (app == .radarr ? $0.movieId : $0.seriesId) == holding.id }
                         facts = .held(holding, queue: queue)
-                        if let nzbget, speeds == nil, !queue.isEmpty {
-                            speeds = (try? await nzbget.speeds()) ?? [:]
+                        if !queue.isEmpty, queue.allSatisfy(RequestStatus.hasProblem) { problem = DownloadProblem(queue[0]) }
+                        if let nzbget, running == nil, !queue.isEmpty {
+                            running = (try? await nzbget.running()) ?? [:]
                         }
                     } else {
                         facts = .notHeld
@@ -103,11 +124,18 @@ public actor RequestMonitor {
                 }
             }
             let status = RequestStatus.resolve(
-                subject, media: media, releaseDate: details.title.releaseDate, facts: facts, speeds: speeds ?? [:], today: now())
-            reports.append(RequestReport(subject: subject, status: status, unreachable: down.contains(app) ? app : nil))
+                subject, media: media, releaseDate: details.title.releaseDate, facts: facts, running: running ?? [:], today: now())
+            reports.append(RequestReport(subject: subject, status: status, unreachable: down.contains(app) ? app : nil, problem: problem))
             note(subject, status)
         }
         return reports
+    }
+
+    /// Gives up on a copy that cannot be finished: Radarr or Sonarr removes it, never takes it again and looks
+    /// for another.
+    public func lookForAnotherCopy(of report: RequestReport) async throws {
+        guard let problem = report.problem, let client = report.subject.app == .radarr ? radarr : sonarr else { return }
+        try await client.replace(queueID: problem.queueID)
     }
 
     private func note(_ subject: RequestSubject, _ status: RequestStatus) {

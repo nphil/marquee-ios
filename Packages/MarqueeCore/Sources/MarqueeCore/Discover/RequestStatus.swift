@@ -29,6 +29,10 @@ public struct DownloadProgress: Sendable, Hashable {
     public var secondsLeft: TimeInterval?
     /// From NZBGet only.
     public var bytesPerSecond: Int64?
+    /// Percent of the download that can still be had; from NZBGet only.
+    public var health: Int?
+    /// "Bluray-1080p", as Radarr or Sonarr names the copy.
+    public var quality: String?
 
     public var title: String {
         switch phase {
@@ -96,10 +100,10 @@ enum ArrFacts: Sendable {
 
 extension RequestStatus {
     /// Seerr's record and the app's facts into one status. `releaseDate` is TMDB's `YYYY-MM-DD`;
-    /// `speeds` are NZBGet's, by download id.
+    /// `running` is NZBGet's, by download id.
     static func resolve(
         _ subject: RequestSubject, media: SeerrMedia?, releaseDate: String?, facts: ArrFacts,
-        speeds: [String: Int64] = [:], today: Date
+        running: [String: NZBGetClient.Running] = [:], today: Date
     ) -> RequestStatus {
         if media?.status == .available || media?.status4K == .available { return .available }
         let requests = (media?.requests ?? []).sorted { $0.id > $1.id }
@@ -109,7 +113,7 @@ extension RequestStatus {
         if case .held(let holding, let queue) = facts {
             // A series can have every aired episode and still wait for a new season's approval.
             if holding.complete, !(awaiting && subject.kind == .tv) { return .available }
-            if !queue.isEmpty { return progress(queue, app: subject.app, speeds: speeds) }
+            if !queue.isEmpty { return progress(queue, app: subject.app, running: running) }
             if awaiting { return .awaitingApproval }
             if let have = holding.have, have > 0 { return .partlyAvailable(have: have, total: holding.total) }
             if !holding.released { return .waitingForRelease(holding.releaseDate) }
@@ -132,7 +136,7 @@ extension RequestStatus {
     }
 
     /// Entries with a problem only count while nothing else is moving.
-    private static func progress(_ queue: [ArrQueueItem], app: ArrKind, speeds: [String: Int64]) -> RequestStatus {
+    private static func progress(_ queue: [ArrQueueItem], app: ArrKind, running: [String: NZBGetClient.Running]) -> RequestStatus {
         let moving = queue.filter { !hasProblem($0) }
         guard !moving.isEmpty else {
             let item = queue[0]
@@ -150,8 +154,10 @@ extension RequestStatus {
             progress.percent = Int(((total - left) / total * 100).rounded(.down))
         }
         progress.secondsLeft = moving.compactMap(\.secondsLeft).max()
-        let running = moving.compactMap { $0.downloadId.flatMap { speeds[$0] } }
-        progress.bytesPerSecond = running.first
+        let live = moving.lazy.compactMap { $0.downloadId.flatMap { running[$0] } }.first
+        progress.bytesPerSecond = live?.bytesPerSecond
+        progress.health = live?.health
+        progress.quality = moving.lazy.compactMap { $0.quality?.quality?.name }.first
         if moving.allSatisfy({ ["importPending", "importing", "imported"].contains($0.trackedDownloadState) }) {
             progress.phase = .importing
         } else if moving.allSatisfy({ $0.status == "paused" }) {
@@ -164,7 +170,7 @@ extension RequestStatus {
         return .downloading(progress)
     }
 
-    private static func hasProblem(_ item: ArrQueueItem) -> Bool {
+    static func hasProblem(_ item: ArrQueueItem) -> Bool {
         ["warning", "error"].contains(item.trackedDownloadStatus)
             || ["failed", "warning"].contains(item.status)
             || ["importBlocked", "failedPending", "failed"].contains(item.trackedDownloadState)

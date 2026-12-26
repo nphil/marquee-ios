@@ -11,6 +11,8 @@ public struct TitlePageDetails: Sendable, Hashable {
     public var themes: [DiscoverTheme]
     /// Billing order, each with the TMDB id a person page needs.
     public var cast: [SeerrCastMember]
+    /// A film's directors, a series' creators.
+    public var directors: [String] = []
 }
 
 extension SeerrClient {
@@ -24,7 +26,7 @@ extension SeerrClient {
         var ratings = await seerrScores ?? TitleScores()
         ratings.tmdb = title.voteAverage
         if let found = await other { ratings = ratings.filling(from: found) }
-        return TitlePageDetails(details: title.details, ratings: ratings, themes: title.themes, cast: title.cast)
+        return TitlePageDetails(details: title.details, ratings: ratings, themes: title.themes, cast: title.cast, directors: title.directors)
     }
 
     /// Titles TMDB holds similar, with posters; owned ones are listed with their badge.
@@ -71,8 +73,15 @@ extension SeerrClient {
         let voteAverage: Double?
         let themes: [DiscoverTheme]
         let cast: [SeerrCastMember]
+        let directors: [String]
 
-        enum CodingKeys: String, CodingKey { case voteAverage, keywords }
+        enum CodingKeys: String, CodingKey { case voteAverage, keywords, credits, createdBy }
+
+        struct Credits: Decodable { let crew: [Person]? }
+        struct Person: Decodable {
+            let name: String
+            let job: String?
+        }
 
         struct Keyword: Decodable {
             let id: Int
@@ -83,6 +92,9 @@ extension SeerrClient {
             details = try DetailsWire(from: decoder).details
             cast = try TitleCast(from: decoder).members
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            let crew = (try? c.decodeIfPresent(Credits.self, forKey: .credits))?.crew ?? []
+            let creators = (try? c.decodeIfPresent([Person].self, forKey: .createdBy)) ?? []
+            directors = crew.filter { $0.job == "Director" }.map(\.name) + creators.map(\.name)
             voteAverage = (try? c.decodeIfPresent(Double.self, forKey: .voteAverage)).flatMap { $0 > 0 ? $0 : nil }
             let keywords = (try? c.decodeIfPresent([Keyword].self, forKey: .keywords)) ?? []
             let themes = keywords.map { DiscoverTheme.catalogued($0.id) ?? DiscoverTheme(keywordID: $0.id, name: $0.name) }

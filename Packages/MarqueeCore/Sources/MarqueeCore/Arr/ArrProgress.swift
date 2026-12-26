@@ -15,6 +15,7 @@ struct ArrHolding: Sendable {
 
 /// One entry of the download queue.
 struct ArrQueueItem: Sendable, Decodable {
+    var id: Int?
     var movieId: Int?
     var seriesId: Int?
     var size: Double?
@@ -31,6 +32,13 @@ struct ArrQueueItem: Sendable, Decodable {
     var errorMessage: String?
     /// The download client's own id.
     var downloadId: String?
+
+    var quality: Quality?
+
+    struct Quality: Sendable, Decodable {
+        struct Name: Sendable, Decodable { var name: String? }
+        var quality: Name?
+    }
 
     struct Message: Sendable, Decodable {
         var title: String?
@@ -52,6 +60,15 @@ extension ArrClient {
     /// The whole download queue: one call covers every title watched.
     func queue() async throws -> [ArrQueueItem] {
         try await read([ArrQueueItem].self, "/api/v3/queue/details")
+    }
+
+    /// Takes a download off the queue and out of its client, and marks that copy as one never to take again;
+    /// the service then looks for another by itself.
+    func replace(queueID: Int) async throws {
+        let query = [("removeFromClient", "true"), ("blocklist", "true"), ("skipRedownload", "false")].map { URLQueryItem(name: $0, value: $1) }
+        let response = try await send(.delete, "/api/v3/queue/\(queueID)", query: query)
+        // Gone already is what was wanted.
+        guard (200..<300).contains(response.status) || response.status == 404 else { throw failure(response) }
     }
 
     /// The film Radarr holds, or nil.
