@@ -479,8 +479,8 @@ final class AppSession {
     /// with an address saves a Bazarr there, answered by the fake Plex's `bazarr` fixtures;
     /// `-marquee.uitest.seerr` saves a Seerr signing in with an API key, answered by the `seerr`
     /// fixtures; `-marquee.uitest.radarr`, `.sonarr` and `.nzbget` save those services at an address, and
-    /// `-marquee.uitest.mdblist YES` turns MDBList on; `-marquee.uitest.speechDock` does the same for SpeechDock and its `speechdock`
-    /// fixtures, `-marquee.uitest.homelabber` for HomeLabber and its `homelabber` fixtures,
+    /// `-marquee.uitest.mdblist YES` turns MDBList on; `-marquee.uitest.speechDock` does the same for
+    /// SpeechDock and its `speechdock` fixtures, `-marquee.uitest.homelabber` for HomeLabber and its `homelabber` fixtures,
     /// `-marquee.uitest.mray` turns M-Ray on at an address answered by the `mray` fixtures,
     /// `-marquee.uitest.yattee` YouTube trailers at one answered by the `yattee` fixtures, and
     /// `-marquee.uitest.remote YES` turns the LumaTV remote on, and `-marquee.uitest.remoteAccess` chooses its

@@ -7,7 +7,7 @@ contains "Accessibility": those run after the shard's standard units, with Incre
 accessibility text size on the simulator.
 
 Prints the matrix as JSON: {"include": [{"shard": 1, "standard": "Class/test ...", "accessibility": "..."}]}.
-Usage: ui-shards.py SHARDS [--no-accessibility]
+Usage: ui-shards.py SHARDS [--no-accessibility] [--only=PATTERN], the pattern being searched for in "Class/test".
 """
 import json
 import pathlib
@@ -204,12 +204,13 @@ def discover(root):
 def main():
     shards = int(sys.argv[1])
     with_accessibility = "--no-accessibility" not in sys.argv[2:]
+    only = re.compile(next((flag.removeprefix("--only=") for flag in sys.argv[2:] if flag.startswith("--only=")), ""))
     root = pathlib.Path(__file__).resolve().parent.parent / "UITests"
 
     units = []
     for cls, test in discover(root):
         accessibility = "Accessibility" in cls or "Accessibility" in test
-        if accessibility and not with_accessibility:
+        if (accessibility and not with_accessibility) or not only.search(f"{cls}/{test}"):
             continue
         seconds = SECONDS.get(f"{cls}/{test}", DEFAULT_SECONDS)
         units.append((seconds, accessibility, f"{cls}/{test}"))

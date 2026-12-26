@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Confirmations above the tab bar, one at a time (DESIGN §11, §12). A toast with Undo stays eight
-/// seconds. A change that waits on a toast (`commit`) is sent
-/// when the toast expires or another replaces it, and never once Undo is tapped.
+/// Confirmations above the tab bar, one at a time (DESIGN §11, §12). A toast with Undo stays eight seconds. A change
+/// that waits on a toast (`commit`) is sent when the toast expires or another replaces it, and never once Undo is
+/// tapped.
 @MainActor @Observable
 final class ToastCenter {
     struct Toast: Identifiable {

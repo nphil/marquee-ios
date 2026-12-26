@@ -3,6 +3,10 @@ name: iOS
 on:
   push:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Only the UI tests whose Class/test matches this pattern, on one Mac, without the other jobs
+        default: ""
 
 # One queue per ref: a second push waits for the first run instead of racing it, so two runs on
 # main never claim the same version. `supersede.yml` cancels the waiting-for run once it has
@@ -21,6 +25,7 @@ env:
 jobs:
   core:
     name: Core
+    if: ${{ !inputs.tests }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -39,6 +44,7 @@ jobs:
 
   live:
     name: Live engine
+    if: ${{ !inputs.tests }}
     runs-on: xcode-27
     # Room for a stalled attempt and its retry; each attempt has its own limit (tools/stall_guard.py).
     timeout-minutes: 60
@@ -144,6 +150,7 @@ jobs:
 
   app:
     name: App
+    if: ${{ !inputs.tests }}
     runs-on: xcode-27
     timeout-minutes: 30
     outputs:
@@ -277,6 +284,8 @@ jobs:
       # If the comparison with main fails, the pass runs.
       - name: Shard the tests
         id: plan
+        env:
+          ONLY: ${{ inputs.tests }}
         run: |
           FLAGS=""
           if [ "$GITHUB_REF" != refs/heads/main ] \
@@ -284,12 +293,16 @@ jobs:
             FLAGS="--no-accessibility"
             echo "No app, test or CI files changed: the accessibility pass is skipped."
           fi
-          echo "matrix=$(python3 tools/ui-shards.py 4 $FLAGS)" >> "$GITHUB_OUTPUT"
+          # A run started by hand for a few tests puts them on one Mac.
+          SHARDS=4
+          if [ -n "$ONLY" ]; then SHARDS=1; fi
+          echo "matrix=$(python3 tools/ui-shards.py "$SHARDS" --only="$ONLY" $FLAGS)" >> "$GITHUB_OUTPUT"
 
   ui:
     name: UI tests ${{ matrix.shard }}
     # After the builds, so `app` and `live` (which the release waits for) get the Mac slots first.
     needs: [plan, app, live]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && !contains(needs.*.result, 'failure') }}
     runs-on: xcode-27
     # A shard measured 41-62 min with every test passing (2026-11-10): about 35 min of tests after a 6-15 min
     # build. The limit only stops a hung run; it is not a performance gate.

@@ -7,7 +7,7 @@ import SwiftUI
 struct DiscoverPosterLink: View {
     let title: SeerrTitle
     let width: CGFloat
-    /// The scores show in shelves and grids alike; only the zoom's name differs, as one title can sit in several.
+    /// Where it sits names the zoom to its page: one title can be in several places at once.
     var inGrid = false
     var shelf = ""
 
@@ -31,7 +31,6 @@ struct DiscoverPoster: View {
 
     @Environment(AppSession.self) private var session
     @Environment(\.theme) private var theme
-    @Environment(\.displayScale) private var scale
 
     var body: some View {
         let scores = ScoreLine(session.scores.entry(for: title).scores)
