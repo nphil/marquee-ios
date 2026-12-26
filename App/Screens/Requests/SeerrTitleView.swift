@@ -45,6 +45,7 @@ struct SeerrTitleView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: LoadKey(library: library?.instance, attempt: remote.attempt,
                           extra: LoadInputs(title: title.id, clientID: clientID, sent: session.seerr.requestsSent))) {
+            session.trailers.prepare(TrailerTitle(title), enabled: session.settings.playsTrailers)
             await load()
             arrived = nil
             await awaitArrival()
@@ -84,7 +85,8 @@ struct SeerrTitleView: View {
             VStack(alignment: .leading, spacing: 0) {
                 DetailHero(backdrop: TMDBImage.url(current.backdropPath, pixels: width * 2)?.absoluteString,
                            poster: TMDBImage.url(current.posterPath, pixels: width * 2)?.absoluteString,
-                           size: CGSize(width: width, height: height))
+                           size: CGSize(width: width, height: height),
+                           trailer: TrailerPlan(title: TrailerTitle(title), videos: .known(details.trailers)))
                 VStack(alignment: .leading, spacing: Space.s5) {
                     Text(current.name)
                         .textRole(.title)

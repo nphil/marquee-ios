@@ -152,8 +152,10 @@ SECONDS = {
     "ThemeMusicAccessibilityScreenshots/testThemeMusicSetting": 56,
     "ThemeMusicSettingsTests/testThemeMusicSettingDawn": 49,
     "ThemeMusicSettingsTests/testThemeMusicSettingRosePine": 44,
+    "TrailerPreviewTests/testDiscoverTitlePlaysPlexsTrailer": 60,
     "TrailerPreviewTests/testTheSettingTurnsItOff": 57,
     "TrailerPreviewTests/testTrailerPlaysInTheHero": 31,
+    "TrailerPreviewTests/testYouTubeTrailersSettings": 60,
     "WatchedShowTests/testMarkShowAndSeasonWatchedFromDetail": 58,
     "WatchedShowTests/testMarkShowWatchedFromContinueWatching": 21,
 }

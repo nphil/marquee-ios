@@ -69,6 +69,10 @@ extension BackupScope {
         public static let mrayEnabled = "marquee.mray.enabled"
         public static let mrayAddress = "marquee.mray.address"
         public static let mrayToken = "marquee.mray.token"
+        public static let yatteeEnabled = "marquee.yattee.enabled"
+        public static let yatteeAddress = "marquee.yattee.address"
+        public static let yatteeUsername = "marquee.yattee.username"
+        public static let yatteePassword = "marquee.yattee.password"
         public static let diagServer = "marquee.diag.server"
         public static let diagTopic = "marquee.diag.topic"
         public static let diagToken = "marquee.diag.token"
@@ -102,6 +106,8 @@ extension BackupScope {
             inn(Phone.bazarrAddress, .integrations, item: "Bazarr", url: true),
             inn(Phone.homeLabberAddress, .integrations, item: "HomeLabber", url: true),
             inn(Phone.mrayAddress, .integrations, item: "M-Ray", url: true), inn("marquee.mray.", .integrations, item: "M-Ray", prefix: true),
+            inn(Phone.yatteeAddress, .integrations, item: YatteeWording.name, url: true),
+            inn("marquee.yattee.", .integrations, item: YatteeWording.name, prefix: true),
             inn("marquee.speechDock.", .integrations, item: "SpeechDock", prefix: true),
             inn("marquee.diag.", .integrations, item: "Diagnostic Logs", prefix: true),
             inn("marquee.cast.", .integrations, item: "Chromecast", prefix: true),
@@ -116,7 +122,7 @@ extension BackupScope {
             Rule(store: Phone.tv, key: "", isPrefix: true, classification: .init(group: .tvs, item: nil)),
             secret(Phone.seerrKey, "Seerr"), secret(Phone.radarrKey, "Radarr"), secret(Phone.sonarrKey, "Sonarr"),
             secret(Phone.bazarrKey, "Bazarr"), secret(Phone.homeLabberToken, "HomeLabber"), secret(Phone.diagToken, "Diagnostic Logs"),
-            secret(Phone.mrayToken, "M-Ray"),
+            secret(Phone.mrayToken, "M-Ray"), secret(Phone.yatteePassword, YatteeWording.name),
         ])
     }()
 }
@@ -131,6 +137,8 @@ extension BackupScope {
         (BackupIntegrationName.speechDock, Phone.speechDockAddress, nil, [:]),
         (BackupIntegrationName.homeLabber, Phone.homeLabberAddress, Phone.homeLabberToken, [:]),
         (BackupIntegrationName.mray, Phone.mrayAddress, Phone.mrayToken, ["enabled": Phone.mrayEnabled]),
+        (BackupIntegrationName.yattee, Phone.yatteeAddress, Phone.yatteePassword,
+         ["enabled": Phone.yatteeEnabled, "username": Phone.yatteeUsername]),
         (BackupIntegrationName.diagnostics, Phone.diagServer, Phone.diagToken, ["topic": Phone.diagTopic]),
     ]
 

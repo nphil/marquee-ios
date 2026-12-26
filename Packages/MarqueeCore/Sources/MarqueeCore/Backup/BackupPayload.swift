@@ -187,6 +187,7 @@ public enum BackupIntegrationName {
     public static let speechDock = "speechDock"
     public static let homeLabber = "homeLabber"
     public static let mray = "mray"
+    public static let yattee = "yattee"
     public static let diagnostics = "diagnostics"
 }
 
@@ -235,6 +236,7 @@ public struct BackupContents: Equatable, Sendable {
         case BackupIntegrationName.speechDock: "SpeechDock"
         case BackupIntegrationName.homeLabber: "HomeLabber"
         case BackupIntegrationName.mray: "M-Ray"
+        case BackupIntegrationName.yattee: YatteeWording.name
         case BackupIntegrationName.diagnostics: "Diagnostic Logs"
         default: name
         }

@@ -28,7 +28,9 @@ final class AppSession {
     /// Said on the sign-in screen after Delete All Local Data, until the next sign-in starts.
     private(set) var signedOutNotice: SignedOutNotice?
     /// plex.tv with the active profile's token; set while signed in.
-    private(set) var plexTV: PlexTV?
+    private(set) var plexTV: PlexTV? {
+        didSet { trailers.setAccount(plexTV?.http) }
+    }
     /// The account's own servers, its Plex Home's and those friends share.
     private(set) var servers: [PlexServer] = []
     private(set) var homeUsers: [PlexHomeUser] = []
@@ -80,6 +82,8 @@ final class AppSession {
     let homelabber: HomeLabberSettings
     /// M-Ray, who is on screen when paused (DESIGN §8.7 Integrations), kept per iPhone.
     let mray: MRayCenter
+    /// Title pages' trailers and the YouTube trailers plugin (DESIGN §8.7 Integrations), kept per iPhone.
+    let trailers: TrailerCenter
     /// Seerr (DESIGN §8.7 Integrations, §8.8 Requests), kept per iPhone.
     let seerr: SeerrSettings
     /// The Chromecast plugin (DESIGN §8.7 Integrations), kept per iPhone.
@@ -124,6 +128,7 @@ final class AppSession {
         arr = ArrSettings(storage: storage, transport: transport)
         homelabber = HomeLabberSettings(storage: storage, transport: transport, downloads: downloads)
         mray = MRayCenter(storage: storage, transport: transport)
+        trailers = TrailerCenter(storage: storage, transport: transport)
         seerr = SeerrSettings(storage: storage)
         speechDock = SpeechDockSettings(storage: storage, transport: transport)
         cast = CastCenter(storage: storage)
@@ -336,6 +341,8 @@ final class AppSession {
         signOut()
         mray.setOn(false)
         mray.save(nil)
+        trailers.setOn(false)
+        trailers.save(nil)
         storage.eraseAll()
         backup.reset()
         for kind in ArrKind.allCases { arr.save(nil, for: kind) }
@@ -454,7 +461,8 @@ final class AppSession {
     /// `-marquee.uitest.seerr` saves a Seerr signing in with an API key, answered by the `seerr`
     /// fixtures; `-marquee.uitest.speechDock` does the same for SpeechDock and its `speechdock`
     /// fixtures, `-marquee.uitest.homelabber` for HomeLabber and its `homelabber` fixtures,
-    /// `-marquee.uitest.mray` turns M-Ray on at an address answered by the `mray` fixtures, and
+    /// `-marquee.uitest.mray` turns M-Ray on at an address answered by the `mray` fixtures,
+    /// `-marquee.uitest.yattee` YouTube trailers at one answered by the `yattee` fixtures, and
     /// `-marquee.uitest.remote YES` turns the LumaTV remote on, and `-marquee.uitest.remoteAccess` chooses its
     /// access (`miniBar`; anything else is the Button by Profile). `-marquee.uitest.ntfy` with a server saves
     /// Diagnostic Logs sending to its `marquee-test` topic, answered by the `ntfy` fixtures.
@@ -471,6 +479,10 @@ final class AppSession {
         if let address = arguments.string(forKey: "marquee.uitest.mray").flatMap(URL.init(string:)) {
             mray.save(MRayConfig(address: address, token: "fakefakefakefakefakefakefakefake"))
             mray.setOn(true)
+        }
+        if let address = arguments.string(forKey: "marquee.uitest.yattee").flatMap(URL.init(string:)) {
+            trailers.save(YatteeConfig(address: address, username: "viewer", password: "fakefakefake"))
+            trailers.setOn(true)
         }
         if let address = arguments.string(forKey: "marquee.uitest.seerr").flatMap(URL.init(string:)) {
             // The fake server cannot set Seerr's session cookie, so the tests sign in with a key.
