@@ -62,6 +62,24 @@ struct DiscoverScanTests {
         #expect(scan.more.isEmpty)
     }
 
+    /// Seerr's pages move as they are read, and each read asks on its own.
+    @Test func aTitleOnTwoReadsIsListedOnce() async throws {
+        let transport = FakeTransport { request, _ in
+            let page = Int(request.url.query("page")!)!
+            return json(["page": page, "totalPages": 2, "results": [entry(1, status: 5, key: "11"), entry(2)]])
+        }
+        let (library, _) = PlexLibraryTests.library { _ in container(["Metadata": [item("11", tmdb: 1)]]) }
+        let filter = DiscoverFilter(kind: .movie, themes: [theme])
+        let read = try await DiscoverScan.pages(
+            2...2, of: filter, sort: .popular, sectionKey: nil, seerr: seerr(transport), library: library, scores: nil)
+        #expect(read.library.map(\.ratingKey) == ["11"] && read.libraryTMDBIDs == [1])
+        #expect(read.more.map(\.tmdbID) == [2] && read.totalPages == 2)
+        let scan = DiscoverScan(seerr: seerr(transport), library: library)
+        await scan.show(filter)
+        #expect(scan.library.map(\.ratingKey) == ["11"] && scan.more.map(\.tmdbID) == [2])
+        #expect(scan.moreCount == .exact(1))
+    }
+
     @Test func readsAFewPagesAtATimeAndCountsOnlyWhatItHasRead() async {
         let transport = numbered(6)
         let (library, _) = PlexLibraryTests.library { _ in container([:]) }
