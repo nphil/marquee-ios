@@ -1,61 +1,39 @@
 import MarqueeCore
 import SwiftUI
 
-/// Library (DESIGN §8.2): one movie or TV library at a time, picked from the title menu, shown as a poster
-/// grid with a View menu, filter chips and an A–Z rail, or as its collections or the server's picks. The
-/// title menu and the header also open the places that are not tabs (§7).
+/// Movies and TV Shows (DESIGN §8.2): one library at a time as a poster grid with its count, a sort menu and
+/// an A–Z rail, or as its collections or the server's picks. With several libraries of the kind the title is a
+/// menu of them. Once Refine or Moods has something picked, what was found takes the grid's place.
 struct LibraryView: View {
+    /// Movies or shows.
+    let kind: PlexMediaType
+
     @Environment(\.plexLibrary) private var library
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppSession.self) private var session
-    @Environment(\.tabSelection) private var tabs
-    @Environment(\.openDestination) private var openDestination
     @State private var sections = Remote<[PlexLibrarySection]>()
-    @AppStorage("library.section") private var chosenKey = ""
+    @State private var finder: Finder
+    @AppStorage private var chosenKey: String
+    /// The library last opened of either kind: where a kind starts before it has one of its own, and whose
+    /// posters Under Posters shows.
+    @AppStorage("library.section") private var lastKey = ""
+
+    init(kind: PlexMediaType) {
+        self.kind = kind
+        _finder = State(initialValue: Finder(kind == .movie ? .movies : .shows))
+        _chosenKey = AppStorage(wrappedValue: "", "library.section.\(kind == .movie ? "movies" : "shows")")
+    }
+
+    private var name: String {
+        (kind == .movie ? Destination.movies : .shows).title
+    }
 
     var body: some View {
+        let section = sections.value.flatMap { chosen(from: browsable($0)) }
         WidthReader { width in
             RemoteContent(remote: sections) { sections in
-                let movieAndTV = sections.filter { $0.type == .movie || $0.type == .show }
-                let favorites = movieAndTV.filter { !session.settings.hiddenLibraries.contains(HomeLayout.libraryID($0)) }
-                let browsable = favorites.isEmpty ? movieAndTV : favorites
-                if let section = browsable.first(where: { $0.key == chosenKey }) ?? browsable.first {
-                    SectionBrowser(section: section, width: width)
-                        .id(section.key)
-                        .titleMenu(section.title) {
-                            Section {
-                                ForEach(browsable) { library in
-                                    MenuChoice(
-                                        title: library.title,
-                                        systemImage: library.type.libraryImage,
-                                        value: library.key,
-                                        selection: Binding(get: { section.key }, set: { chosenKey = $0 })
-                                    )
-                                }
-                            }
-                            // Search and Requests have their own buttons in the header.
-                            let places = [Destination.liveTV, .watchlist, .downloads].filter {
-                                !tabs.isTab($0) && $0.isAvailable(in: session)
-                            }
-                            if !places.isEmpty {
-                                Section {
-                                    ForEach(places) { place in
-                                        Button(place.title, systemImage: place.systemImage) { openDestination(place) }
-                                    }
-                                }
-                            }
-                        }
-                } else {
-                    EmptyState(
-                        title: "No libraries",
-                        message: "This server shares no movie or TV libraries.",
-                        systemImage: "film.stack",
-                        action: EmptyState.Action(title: "Refresh", systemImage: "arrow.clockwise") { self.sections.retry() }
-                    )
-                    .navigationTitle("Library")
-                    .toolbarTitleDisplayMode(.inlineLarge)
-                }
+                page(browsable(sections), width: width)
             } skeleton: {
                 ScrollView {
                     Skeleton.Grid(metrics: PosterGridMetrics(width: width - Space.inset * 2, typeSize: typeSize))
@@ -63,16 +41,60 @@ struct LibraryView: View {
                         .padding(.top, Space.s3)
                 }
                 .scrollDisabled(true)
-                .navigationTitle("Library")
+                .navigationTitle(name)
                 .toolbarTitleDisplayMode(.inlineLarge)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(theme.canvas)
+        .toolbar { FinderTools(finder: finder) }
+        .finds(with: finder, in: section.map { [$0.key] } ?? [])
         .task(id: LoadKey(library: library?.instance, attempt: sections.attempt)) {
             guard let library else { return }
             await sections.load { try await library.sections() }
         }
+    }
+
+    @ViewBuilder
+    private func page(_ libraries: [PlexLibrarySection], width: CGFloat) -> some View {
+        if let section = chosen(from: libraries) {
+            let browser = SectionBrowser(section: section, width: width, finder: finder)
+                .id(section.key)
+            if libraries.count > 1 {
+                browser.titleMenu(section.title) {
+                    ForEach(libraries) { library in
+                        MenuChoice(
+                            title: library.title, systemImage: library.type.libraryImage, value: library.key,
+                            selection: Binding(get: { section.key }, set: { chosenKey = $0; lastKey = $0 })
+                        )
+                    }
+                }
+            } else {
+                browser
+                    .navigationTitle(name)
+                    .toolbarTitleDisplayMode(.inlineLarge)
+            }
+        } else {
+            EmptyState(
+                title: kind == .movie ? "No movie library" : "No TV library",
+                message: "This server shares no \(kind == .movie ? "movies" : "TV shows") with this profile.",
+                systemImage: kind.libraryImage,
+                action: EmptyState.Action(title: "Refresh", systemImage: "arrow.clockwise") { sections.retry() }
+            )
+            .navigationTitle(name)
+            .toolbarTitleDisplayMode(.inlineLarge)
+        }
+    }
+
+    /// The kind's libraries without the ones hidden in Settings, or all of them when every one is hidden.
+    private func browsable(_ sections: [PlexLibrarySection]) -> [PlexLibrarySection] {
+        let all = sections.filter { $0.type == kind }
+        let shown = all.filter { !session.settings.hiddenLibraries.contains(HomeLayout.libraryID($0)) }
+        return shown.isEmpty ? all : shown
+    }
+
+    private func chosen(from libraries: [PlexLibrarySection]) -> PlexLibrarySection? {
+        libraries.first { $0.key == chosenKey } ?? libraries.first { $0.key == lastKey } ?? libraries.first
     }
 }
 
@@ -90,7 +112,7 @@ extension PlexMediaType {
 }
 
 extension SectionQuery.Sort {
-    /// The glyph beside the name in the View menu.
+    /// The glyph beside the name in the sort menu.
     var systemImage: String {
         switch self {
         case .title: "textformat"
@@ -109,25 +131,20 @@ extension SectionQuery.Sort {
 private struct SectionBrowser: View {
     let section: PlexLibrarySection
     let width: CGFloat
+    let finder: Finder
 
     @Environment(\.plexLibrary) private var library
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(LibraryChanges.self) private var changes
-    @Environment(AppSession.self) private var session
-    @Environment(\.tabSelection) private var tabs
-    @Environment(\.openDestination) private var openDestination
     @State private var segment = Segment.all
     @State private var sort = SectionQuery.Sort.title
     @State private var reversed = false
-    @State private var unwatchedOnly = false
-    @State private var genre: PlexDirectory? = nil
     @State private var titles = PagedLoader<PlexMetadata>()
     @State private var collections = PagedLoader<PlexMetadata>()
     @State private var recommended = Remote<[PlexHub]>()
     @State private var letters = Remote<[AlphabetIndexEntry]>()
-    @State private var genres = Remote<[PlexDirectory]>()
     @State private var jumpTask: Task<Void, Never>? = nil
 
     enum Segment: Hashable {
@@ -141,7 +158,7 @@ private struct SectionBrowser: View {
     }
 
     private var query: SectionQuery {
-        SectionQuery(type: section.type, sort: sort, reversed: reversed, unwatchedOnly: unwatchedOnly, genre: genre)
+        SectionQuery(type: section.type, sort: sort, reversed: reversed)
     }
 
     private var showsRail: Bool {
@@ -158,47 +175,13 @@ private struct SectionBrowser: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.s4) {
-                    header
-                    switch segment {
-                    case .all: titlesGrid
-                    case .collections: collectionsGrid
-                    case .recommended: recommendedShelves
-                    }
-                }
-                .padding(.top, Space.s2)
-                .padding(.bottom, Space.s6)
-            }
-            .refreshable { await refresh() }
-            .scrollHeader()
-            .tabBarFollowsScroll()
-            .safeAreaInset(edge: .top, spacing: 0) { banner }
-            .overlay(alignment: .trailing) {
-                if showsRail, let entries = letters.value {
-                    AlphabetRail(entries: entries) { jump(to: $0, proxy) }
-                        .padding(.vertical, Space.s4)
-                }
-            }
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if !tabs.isTab(.search) {
-                        Button("Search", systemImage: Destination.search.systemImage) { openDestination(.search) }
-                            .accessibilityIdentifier("library.search")
-                    }
-                    if segment == .all { viewMenu }
-                }
-                if !tabs.isTab(.requests), Destination.requests.isAvailable(in: session) {
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Discover", systemImage: "plus") { openDestination(.requests) }
-                            .accessibilityIdentifier("library.requests")
-                    }
-                }
+        Group {
+            if finder.isActive {
+                FinderResults(finder: finder)
+            } else {
+                browser
             }
         }
-        .navigationTitle(section.title)
         .task(id: GridKey(library: library?.instance, query: query)) {
             guard let library else { return }
             let key = section.key
@@ -222,65 +205,64 @@ private struct SectionBrowser: View {
             guard let library, segment == .recommended else { return }
             await loadRecommended(library)
         }
-        .task(id: library?.instance) {
-            guard let library else { return }
-            let key = section.key
-            await genres.load { try await library.genres(in: key) }
-        }
         .onChange(of: changes.revision) { old, _ in
             refreshTouched(after: old)
         }
     }
 
-    // MARK: Header
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: Space.s3) {
-            Picker("Show", selection: $segment) {
-                Text("All").tag(Segment.all)
-                Text("Collections").tag(Segment.collections)
-                Text("Recommended").tag(Segment.recommended)
+    private var browser: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.s3) {
+                    Picker("Show", selection: $segment) {
+                        Text("All").tag(Segment.all)
+                        Text("Collections").tag(Segment.collections)
+                        Text("Recommended").tag(Segment.recommended)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, Space.inset)
+                    switch segment {
+                    case .all: titlesGrid
+                    case .collections: collectionsGrid
+                    case .recommended: recommendedShelves
+                    }
+                }
+                .padding(.top, Space.s2)
+                .padding(.bottom, Space.s6)
             }
-            .pickerStyle(.segmented)
-            if segment == .all, unwatchedOnly || genre != nil {
-                ChipFlow {
-                    if unwatchedOnly {
-                        FilterChip(title: "Unwatched") { unwatchedOnly = false }
-                    }
-                    if let genre {
-                        FilterChip(title: genre.title) { self.genre = nil }
-                    }
+            .refreshable { await refresh() }
+            .scrollHeader()
+            .tabBarFollowsScroll()
+            .safeAreaInset(edge: .top, spacing: 0) { banner }
+            .overlay(alignment: .trailing) {
+                if showsRail, let entries = letters.value {
+                    AlphabetRail(entries: entries) { jump(to: $0, proxy) }
+                        .padding(.vertical, Space.s4)
                 }
             }
         }
-        .padding(.horizontal, Space.inset)
     }
 
-    private var viewMenu: some View {
-        Menu {
-            Section {
-                ForEach(SectionQuery.Sort.allCases, id: \.self) { field in
-                    MenuChoice(title: field.title, systemImage: field.systemImage, value: field, selection: sortField)
-                }
+    // MARK: Header
+
+    /// How many titles the library holds, and their order.
+    private var countRow: some View {
+        HStack(spacing: Space.s2) {
+            Text(titles.totalSize.map { "\($0.formatted()) \($0 == 1 ? "title" : "titles")" } ?? " ")
+                .textRole(.label)
+                .monospacedDigit()
+                .foregroundStyle(theme.ink2)
+                .accessibilityIdentifier("library.count")
+            Spacer(minLength: Space.s2)
+            Menu {
+                LibrarySortChoices(sort: sortField, reversed: $reversed)
+            } label: {
+                SortLabel(title: sort.title)
             }
-            if let orders = sort.orders {
-                // Both read downward from the first item: A to Z, newest to oldest, highest to lowest.
-                Section {
-                    MenuChoice(title: orders.first, systemImage: "arrow.down", value: false, selection: $reversed)
-                    MenuChoice(title: orders.reversed, systemImage: "arrow.up", value: true, selection: $reversed)
-                }
-            }
-            if let genres = genres.value, !genres.isEmpty {
-                Picker("Genre", systemImage: "theatermasks", selection: $genre) {
-                    Text("All Genres").tag(PlexDirectory?.none)
-                    ForEach(genres, id: \.key) { Text($0.title).tag(Optional($0)) }
-                }
-                .pickerStyle(.menu)
-            }
-            Toggle("Unwatched Only", systemImage: "eye.slash", isOn: $unwatchedOnly)
-        } label: {
-            Label("View", systemImage: "line.3.horizontal.decrease")
+            .accessibilityIdentifier("library.sort")
         }
+        .padding(.leading, Space.inset)
+        .padding(.trailing, trailingInset)
     }
 
     /// A new field starts in its first order: A–Z, newest first, highest first.
@@ -297,33 +279,23 @@ private struct SectionBrowser: View {
 
     private var titlesGrid: some View {
         PagedContent(loader: titles, banner: false) {
-            grid(titles, zoomPrefix: "grid")
-                .environment(\.posterSort, sort)
+            VStack(alignment: .leading, spacing: Space.s1) {
+                countRow
+                grid(titles, zoomPrefix: "grid")
+                    .environment(\.posterSort, sort)
+            }
         } skeleton: {
             skeleton
         } empty: {
-            if unwatchedOnly || genre != nil {
-                EmptyState(
-                    title: "No matches",
-                    message: "Nothing in \(section.title) fits these filters.",
-                    systemImage: "line.3.horizontal.decrease",
-                    action: EmptyState.Action(title: "Clear Filters", systemImage: "xmark") {
-                        unwatchedOnly = false
-                        genre = nil
-                    }
-                )
-                .padding(.top, Space.s8)
-            } else {
-                EmptyState(
-                    title: section.type == .show ? "No shows yet" : "No movies yet",
-                    message: "Add some on the server.",
-                    systemImage: "film.stack",
-                    action: EmptyState.Action(title: "Refresh", systemImage: "arrow.clockwise") {
-                        Task { await titles.refresh() }
-                    }
-                )
-                .padding(.top, Space.s8)
-            }
+            EmptyState(
+                title: section.type == .show ? "No shows yet" : "No movies yet",
+                message: "Add some on the server.",
+                systemImage: "film.stack",
+                action: EmptyState.Action(title: "Refresh", systemImage: "arrow.clockwise") {
+                    Task { await titles.refresh() }
+                }
+            )
+            .padding(.top, Space.s8)
         }
     }
 

@@ -76,7 +76,7 @@ struct BackupSyncView: View {
                 Text(BackupError.noAccount.message)
                     .foregroundStyle(theme.ink2)
             } else {
-                Text("One encrypted file with the settings, themes, tab layout, integrations and their keys, and paired TVs. The Plex sign-in, downloads and caches are not in it. It can be saved anywhere Files reaches: iCloud Drive, a network share, Google Drive.")
+                Text("One encrypted file with the settings, themes, tab layout, integrations and their keys, and paired TVs. The Plex sign-in, saved titles and caches are not in it. It can be saved anywhere Files reaches: iCloud Drive, a network share, Google Drive.")
                     .foregroundStyle(theme.ink2)
             }
         }

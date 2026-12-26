@@ -86,6 +86,15 @@ final class AppSession {
     let trailers: TrailerCenter
     /// Seerr (DESIGN §8.7 Integrations, §8.8 Requests), kept per iPhone.
     let seerr: SeerrSettings
+    /// NZBGet's download speed and MDBList's scores (DESIGN §8.7 Integrations), kept per iPhone.
+    let nzbget: NZBGetSettings
+    let mdblist: MDBListSettings
+    /// The active profile's marks and history in Discover (DESIGN §8.5).
+    let discover: DiscoverCenter
+    /// The scores under Discover's posters.
+    let scores: ScoreBook
+    /// The active profile's requests, followed while a screen shows them.
+    let requests = RequestCenter()
     /// The Chromecast plugin (DESIGN §8.7 Integrations), kept per iPhone.
     let cast: CastCenter
     /// The LumaTV remote (DESIGN §8.7 Integrations), kept per iPhone.
@@ -130,6 +139,10 @@ final class AppSession {
         mray = MRayCenter(storage: storage, transport: transport)
         trailers = TrailerCenter(storage: storage, transport: transport)
         seerr = SeerrSettings(storage: storage)
+        nzbget = NZBGetSettings(storage: storage, transport: transport)
+        mdblist = MDBListSettings(storage: storage, transport: transport)
+        discover = DiscoverCenter(storage: storage)
+        scores = ScoreBook(inMemory: FakePlex.isActive)
         speechDock = SpeechDockSettings(storage: storage, transport: transport)
         cast = CastCenter(storage: storage)
         remote = TVRemote(storage: storage, inMemory: FakePlex.isActive)
@@ -138,6 +151,8 @@ final class AppSession {
         diagnostics = DiagnosticsSettings(storage: storage)
         backup = BackupCenter(storage: storage)
         homeSnapshots = Self.snapshotStore()
+        requests.session = self
+        mdblist.onSwitch = { [scores] in scores.reset() }
         restore()
         watchNetwork()
         watchForeground()
@@ -346,6 +361,10 @@ final class AppSession {
         storage.eraseAll()
         backup.reset()
         for kind in ArrKind.allCases { arr.save(nil, for: kind) }
+        nzbget.save(nil)
+        mdblist.setOn(false)
+        mdblist.save(key: nil)
+        scores.reset()
         diagnostics.eraseAll()
         remote.eraseAll()
         glasses.reset()
@@ -459,7 +478,8 @@ final class AppSession {
     /// or `-marquee.fakeServerList YES` (open on the server list) is passed. `-marquee.uitest.bazarr`
     /// with an address saves a Bazarr there, answered by the fake Plex's `bazarr` fixtures;
     /// `-marquee.uitest.seerr` saves a Seerr signing in with an API key, answered by the `seerr`
-    /// fixtures; `-marquee.uitest.speechDock` does the same for SpeechDock and its `speechdock`
+    /// fixtures; `-marquee.uitest.radarr`, `.sonarr` and `.nzbget` save those services at an address, and
+    /// `-marquee.uitest.mdblist YES` turns MDBList on; `-marquee.uitest.speechDock` does the same for SpeechDock and its `speechdock`
     /// fixtures, `-marquee.uitest.homelabber` for HomeLabber and its `homelabber` fixtures,
     /// `-marquee.uitest.mray` turns M-Ray on at an address answered by the `mray` fixtures,
     /// `-marquee.uitest.yattee` YouTube trailers at one answered by the `yattee` fixtures, and
@@ -487,6 +507,18 @@ final class AppSession {
         if let address = arguments.string(forKey: "marquee.uitest.seerr").flatMap(URL.init(string:)) {
             // The fake server cannot set Seerr's session cookie, so the tests sign in with a key.
             seerr.save(SeerrConfig(address: address, auth: .apiKey("fakefakefakefakefakefakefakefake")))
+        }
+        for kind in ArrKind.allCases {
+            if let address = arguments.string(forKey: "marquee.uitest.\(kind.rawValue)").flatMap(URL.init(string:)) {
+                arr.save(ArrConfig(address: address, apiKey: "fakefakefakefakefakefakefakefake"), for: kind)
+            }
+        }
+        if let address = arguments.string(forKey: "marquee.uitest.nzbget").flatMap(URL.init(string:)) {
+            nzbget.save(NZBGetConfig(address: address, username: "viewer", password: "fakefakefake"))
+        }
+        if arguments.bool(forKey: "marquee.uitest.mdblist") {
+            mdblist.save(key: "fakefakefakefakefakefakefakefake")
+            mdblist.setOn(true)
         }
         if let origin = arguments.string(forKey: "marquee.uitest.speechDock").flatMap({ try? SpeechDock.origin($0).get() }) {
             speechDock.save(origin)
@@ -701,6 +733,7 @@ final class AppSession {
         settingsLoaded = true
         settingsProfile = key
         profileSettings = storage.profileSettings.load(profile: key, inheriting: sameAccount ? previous : nil)
+        discover.setProfile(key)
     }
 
     private func watchNetwork() {

@@ -44,7 +44,7 @@ enum DownloadText {
         return parts
     }
 
-    /// A Download menu choice: "Medium · 720p · 1.1 GB".
+    /// A Save to iPhone menu choice: "Medium · 720p · 1.1 GB".
     static func choice(_ option: DownloadQualityPlan.Option) -> String {
         [option.quality.title, option.resolution, option.bytes.map(size)].compactMap(\.self).joined(separator: " · ")
     }
@@ -68,7 +68,7 @@ enum DownloadText {
         return switch record.phase {
         case .waiting: "Waiting"
         case .converting: record.conversion?.progress.map { "Converting · \(percent($0))" } ?? "Converting"
-        case .downloading: record.fraction.map { "Downloading · \(percent($0))" } ?? "Downloading"
+        case .downloading: record.fraction.map { "Saving · \(percent($0))" } ?? "Saving"
         case .paused: "Paused"
         case .failed(let reason): "Failed · \(reason)"
         case .done: nil

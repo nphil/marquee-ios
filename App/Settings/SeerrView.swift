@@ -313,7 +313,13 @@ struct SeerrView: View {
         }
     }
 
-    /// Also what Requests and title pages say when Seerr can't load or refuses a request.
+    /// The line under any failure on a page Seerr fills.
+    static func message(for error: any Error) -> String {
+        guard let error = error as? SeerrError else { return "Couldn't reach Seerr. Try again." }
+        return text(for: error)
+    }
+
+    /// Also what Discover and title pages say when Seerr can't load or refuses a request.
     static func text(for error: SeerrError) -> String {
         switch error {
         case .unreachable: "Can't reach Seerr. No answer from that address. Check it, and that this iPhone is on the same network."

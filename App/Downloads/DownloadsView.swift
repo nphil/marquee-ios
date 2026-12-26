@@ -27,7 +27,7 @@ private struct DownloadsContent: View {
                         DownloadRow(record: record)
                     }
                 } header: {
-                    DownloadSectionTitle(title: "Downloading")
+                    DownloadSectionTitle(title: "Saving")
                 }
             }
             if !library.shows.isEmpty {
@@ -36,7 +36,7 @@ private struct DownloadsContent: View {
                         DownloadShowRow(show: show)
                     }
                 } header: {
-                    DownloadSectionTitle(title: "Shows")
+                    DownloadSectionTitle(title: "TV Shows")
                 }
             }
             if !library.movies.isEmpty {
@@ -58,13 +58,13 @@ private struct DownloadsContent: View {
         .overlay {
             if records.isEmpty {
                 EmptyState(
-                    title: "No Downloads",
-                    message: "Download a movie or episode to watch it without a connection.",
+                    title: "Nothing on this iPhone",
+                    message: "Save a movie or episode to iPhone to watch it without a connection.",
                     systemImage: "arrow.down.circle"
                 )
             }
         }
-        .navigationTitle("Downloads")
+        .navigationTitle(Destination.saved.title)
         .toolbarTitleDisplayMode(.inlineLarge)
         .selectingDownloads(records) {
             if !records.isEmpty { DownloadStorageBar() }

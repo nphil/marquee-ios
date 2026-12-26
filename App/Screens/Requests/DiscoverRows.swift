@@ -32,7 +32,9 @@ struct DiscoverRows: View {
             if let content {
                 switch (row, content) {
                 case (.shelf(let shelf), .titles(let titles)):
-                    TitleShelf(shelf: shelf, titles: titles)
+                    // What the library holds is on the other pages; what the profile marked or saw is left out.
+                    let hides = session.discover.hiding(hideWatched: true)
+                    TitleShelf(shelf: shelf, titles: titles.filter { $0.badge != .available && !hides($0) })
                 case (.genres(let kind), .genres(let genres)):
                     GenreShelf(title: row.title, kind: kind, genres: genres)
                 default:
@@ -56,11 +58,11 @@ private struct TitleShelf: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s3) {
-            ShelfHeader(title: shelf.title, seeAll: .seerrBrowse(shelf.feed))
+            ShelfHeader(title: shelf.title, seeAll: .results(.shelf(shelf)))
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: Space.s3) {
                     ForEach(titles) { title in
-                        SeerrTitleButton(title: title, width: Size.gridMin)
+                        DiscoverPosterLink(title: title, width: Size.gridMin, shelf: shelf.rawValue)
                     }
                 }
                 .scrollTargetLayout()
@@ -80,7 +82,7 @@ private struct GenreShelf: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s3) {
-            ShelfHeader(title: title, seeAll: .seerrBrowse(.discover(SeerrBrowseQuery(kind: kind))))
+            ShelfHeader(title: title, seeAll: .results(.shelf(kind == .movie ? .popularMovies : .popularSeries)))
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: Space.s3) {
                     ForEach(genres) { genre in
@@ -110,7 +112,7 @@ private struct GenreCard: View {
 
     var body: some View {
         Button {
-            openRoute(.seerrBrowse(.discover(SeerrBrowseQuery(kind: kind, genre: genre.id))))
+            openRoute(.results(.genre(genre, kind: kind)))
         } label: {
             VStack(alignment: .leading, spacing: Space.s1) {
                 PlexArtView(path: TMDBImage.url(genre.backdropPath, pixels: Self.artSize.width * scale)?.absoluteString, size: Self.artSize)

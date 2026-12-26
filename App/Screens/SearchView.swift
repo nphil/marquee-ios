@@ -1,47 +1,48 @@
 import MarqueeCore
 import SwiftUI
 
-/// Search (DESIGN §8.5): the standard search tab, whose landing page keeps the field at the top. Results
-/// arrive while typing, grouped into movies, shows, episodes and people, and the last four searches wait
-/// under an empty field. Opened from a button while Search is not a tab (§7), it comes with the field ready
-/// to type in.
+/// Search (DESIGN §8.5), opened from the magnifier on Home, Movies, TV Shows and Discover with its field ready.
+/// Results arrive while typing: the library's movies, shows and episodes, then "More to download" from Seerr
+/// (first when opened from Discover), then people. The last four searches wait under an empty field.
 struct SearchView: View {
-    var focusesField = false
+    let from: Finder.Place
 
     @Environment(\.plexLibrary) private var library
     @Environment(\.theme) private var theme
     @Environment(\.openRoute) private var openRoute
-    @Environment(\.sessionActions) private var session
+    @Environment(\.sessionActions) private var actions
+    @Environment(AppSession.self) private var session
     @Environment(LibraryChanges.self) private var changes
     @State private var text = ""
-    @State private var scope = SearchScope.all
+    @State private var scope: SearchScope
     @State private var results = Remote<SearchResults>()
+    @State private var more = Remote<MoreResults>()
     @AppStorage("search.recents") private var storedRecents = ""
     @FocusState private var fieldFocused: Bool
     @State private var focusedOnce = false
+
+    init(from: Finder.Place) {
+        self.from = from
+        _scope = State(initialValue: from == .movies ? .movies : from == .shows ? .shows : .all)
+    }
 
     private var query: String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var body: some View {
+        let groups = groups
+        let missing = missing
         List {
             if query.isEmpty {
                 recentSection
-            } else if let shown = results.value {
-                ForEach(groups(shown.hubs)) { group in
-                    Section {
-                        ForEach(group.rows) { row in
-                            Button { open(row.route) } label: { ResultRow(row: row) }
-                                .buttonStyle(.plain)
-                                .tileMenu(row.item, zoomID: row.route.zoomID)
-                                .listRowBackground(theme.canvas)
-                                .listRowSeparatorTint(theme.edge)
-                        }
-                    } header: {
-                        SectionTitle(title: group.title)
-                    }
+            } else {
+                if from == .discover { moreSection(missing) }
+                ForEach(groups) { group in
+                    section(group)
                 }
+                if from != .discover { moreSection(missing) }
+                if scope == .all, let people { section(people) }
             }
         }
         .listStyle(.plain)
@@ -50,12 +51,12 @@ struct SearchView: View {
         .scrollDismissesKeyboard(.immediately)
         .environment(\.defaultMinListRowHeight, Size.rowMin)
         .background(theme.canvas)
-        .overlay { state }
+        .overlay { state(isEmpty: groups.isEmpty && missing.isEmpty && (scope != .all || people == nil)) }
         .navigationTitle("Search")
-        .toolbarTitleDisplayMode(.inlineLarge)
+        .toolbarTitleDisplayMode(.inline)
         // Always shown: with the default placement iOS 27 tucks the field away as soon as the list
-        // has rows, which left the landing page with no way to type.
-        .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your library")
+        // has rows, which left the page with no way to type.
+        .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Movies, TV shows and people")
         .searchFocused($fieldFocused)
         .searchScopes($scope, activation: .onSearchPresentation) {
             ForEach(SearchScope.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -63,7 +64,7 @@ struct SearchView: View {
         .onSubmit(of: .search) { remember(query) }
         .task {
             // Once: back from a result, the keyboard stays down.
-            guard focusesField, !focusedOnce else { return }
+            guard !focusedOnce else { return }
             focusedOnce = true
             fieldFocused = true
         }
@@ -77,35 +78,48 @@ struct SearchView: View {
                 SearchResults(query: query, hubs: try await library.search(query, limit: 10))
             }
         }
+        .task(id: LoadKey(library: session.seerr.client.map(ObjectIdentifier.init), attempt: more.attempt, extra: query)) {
+            guard let client = session.seerr.client else {
+                more = Remote()
+                return
+            }
+            guard !query.isEmpty else { return }
+            let query = query
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            await more.load { MoreResults(query: query, titles: try await client.search(query)) }
+        }
     }
 
     // MARK: States
 
     @ViewBuilder
-    private var state: some View {
+    private func state(isEmpty: Bool) -> some View {
         if query.isEmpty {
             if recents.isEmpty {
                 EmptyState(
-                    title: "Search your library",
-                    message: "Find movies, shows, episodes and people on \(serverName).",
+                    title: "Search",
+                    message: session.seerr.client == nil
+                        ? "Find movies, shows, episodes and people on \(serverName)."
+                        : "Find what is on \(serverName), and what can be downloaded to it.",
                     systemImage: "magnifyingglass"
                 )
             }
-        } else if let shown = results.value {
-            if shown.query == query, groups(shown.hubs).isEmpty {
+        } else if isEmpty {
+            if results.value == nil, let failure = results.failure, !results.isLoading {
+                FailureState(failure: failure, server: serverName, retry: { results.retry() }, signIn: actions.signInAgain)
+            } else if results.value?.query == query, session.seerr.client == nil || more.value?.query == query || more.failure != nil {
                 EmptyState(
                     title: "No results for “\(query)”",
                     message: scope == .all ? "Check the spelling or try another word." : "Try All, or another word.",
                     systemImage: "magnifyingglass"
                 )
                 .accessibilityIdentifier("search.noResults")
+            } else {
+                Skeleton.Rows(artSize: ResultRow.art)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .padding(.top, Space.s3)
             }
-        } else if let failure = results.failure, !results.isLoading {
-            FailureState(failure: failure, server: serverName, retry: { results.retry() }, signIn: session.signInAgain)
-        } else {
-            Skeleton.Rows(artSize: ResultRow.art)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .padding(.top, Space.s3)
         }
     }
 
@@ -145,25 +159,68 @@ struct SearchView: View {
 
     // MARK: Results
 
-    private func groups(_ hubs: [PlexHub]) -> [ResultGroup] {
+    private func section(_ group: ResultGroup) -> some View {
+        Section {
+            ForEach(group.rows) { row in
+                Button { open(row.route) } label: { ResultRow(row: row) }
+                    .buttonStyle(.plain)
+                    .tileMenu(row.item, zoomID: row.route.zoomID)
+                    .listRowBackground(theme.canvas)
+                    .listRowSeparatorTint(theme.edge)
+            }
+        } header: {
+            SectionTitle(title: group.title)
+        }
+    }
+
+    /// What Seerr can download, or that it did not answer. The library's own results never wait for it.
+    @ViewBuilder
+    private func moreSection(_ titles: [SeerrTitle]) -> some View {
+        if !titles.isEmpty {
+            Section {
+                ForEach(titles) { title in
+                    let row = ResultRow.Model(title: title)
+                    Button { open(row.route) } label: { ResultRow(row: row) }
+                        .buttonStyle(.plain)
+                        .discoverMenu(title, zoomID: row.route.zoomID)
+                        .listRowBackground(theme.canvas)
+                        .listRowSeparatorTint(theme.edge)
+                }
+            } header: {
+                SectionTitle(title: "More to download")
+                    .accessibilityIdentifier("search.more")
+            }
+        } else if more.value == nil, more.failure != nil, scope != .episodes {
+            Retry(text: "Seerr can't be reached.") { more.retry() }
+                .listRowBackground(theme.canvas)
+                .listRowSeparator(.hidden)
+        }
+    }
+
+    /// What Seerr found of the picked kinds.
+    private var missing: [SeerrTitle] {
+        guard session.seerr.client != nil else { return [] }
+        return (more.value?.titles ?? []).filter { scope == .all || (scope == .movies && $0.kind == .movie) || (scope == .shows && $0.kind == .tv) }
+    }
+
+    private var groups: [ResultGroup] {
+        guard let hubs = results.value?.hubs else { return [] }
         let kinds = scope.kinds
-        var groups: [ResultGroup] = []
-        for (kind, title) in [("movie", "Movies"), ("show", "Shows"), ("episode", "Episodes")] where kinds.contains(kind) {
+        return [("movie", "Movies"), ("show", "TV Shows"), ("episode", "Episodes")].compactMap { kind, title in
+            guard kinds.contains(kind) else { return nil }
             let items = changes.shown(hubs.filter { $0.type == kind }.flatMap(\.items))
-            guard !items.isEmpty else { continue }
-            groups.append(ResultGroup(title: title, rows: items.map { ResultRow.Model(item: $0) }))
+            return items.isEmpty ? nil : ResultGroup(title: title, rows: items.map { ResultRow.Model(item: $0) })
         }
-        if scope == .all {
-            var seen = Set<String>()
-            let people = hubs.filter { $0.type == "actor" || $0.type == "director" }.flatMap { hub in
-                hub.directories.map { (person: $0, role: hub.type == "director" ? "Director" : "Actor") }
-            }
-            let rows = people.filter { seen.insert($0.person.key).inserted }.map { ResultRow.Model(person: $0.person, role: $0.role) }
-            if !rows.isEmpty {
-                groups.append(ResultGroup(title: "People", rows: rows))
-            }
+    }
+
+    private var people: ResultGroup? {
+        guard let hubs = results.value?.hubs else { return nil }
+        var seen = Set<String>()
+        let people = hubs.filter { $0.type == "actor" || $0.type == "director" }.flatMap { hub in
+            hub.directories.map { (person: $0, role: hub.type == "director" ? "Director" : "Actor") }
         }
-        return groups
+        let rows = people.filter { seen.insert($0.person.key).inserted }.map { ResultRow.Model(person: $0.person, role: $0.role) }
+        return rows.isEmpty ? nil : ResultGroup(title: "People", rows: rows)
     }
 
     private func open(_ route: Route) {
@@ -192,10 +249,16 @@ struct SearchView: View {
     }
 }
 
-/// The results of one search, kept with the words that found them.
+/// The library's results of one search, kept with the words that found them.
 struct SearchResults: Sendable {
     let query: String
     let hubs: [PlexHub]
+}
+
+/// Seerr's results of one search.
+private struct MoreResults: Sendable {
+    let query: String
+    let titles: [SeerrTitle]
 }
 
 private enum SearchScope: CaseIterable, Hashable {
@@ -205,7 +268,7 @@ private enum SearchScope: CaseIterable, Hashable {
         switch self {
         case .all: "All"
         case .movies: "Movies"
-        case .shows: "Shows"
+        case .shows: "TV Shows"
         case .episodes: "Episodes"
         }
     }
@@ -264,6 +327,16 @@ private struct ResultRow: View {
             art = item.posterPath
             isPerson = false
             route = Route.to(item, zoomID: "search/\(item.ratingKey)")
+        }
+
+        init(title: SeerrTitle) {
+            item = nil
+            id = title.id
+            self.title = title.name
+            detail = [title.kind == .movie ? "Movie" : "TV Show", title.year.map(String.init), title.badge?.posterLine].compactMap(\.self).joined(separator: " · ")
+            art = TMDBImage.url(title.posterPath, pixels: ResultRow.art.width * 3)?.absoluteString
+            isPerson = false
+            route = .seerrTitle(title, zoomID: "search/\(title.id)")
         }
 
         init(person: PlexDirectory, role: String) {

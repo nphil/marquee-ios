@@ -185,12 +185,12 @@ private struct MainTabs: View {
     @State private var tabsWidth: CGFloat = 0
 
     var body: some View {
-        let tabs = store.tabLayout.tabs(available: Destination.available(in: session))
+        let tabs = store.tabLayout.tabs
         let selection = picked.flatMap { tabs.contains($0) ? $0 : nil } ?? tabs.first ?? .home
         TabView(selection: Binding(get: { selection }, set: { picked = $0 })) {
             ForEach(tabs) { destination in
-                Tab(destination.title, systemImage: destination.systemImage, value: destination, role: destination == .search ? .search : nil) {
-                    BrowseStack(tab: destination.rawValue) { destination.page() }
+                Tab(destination.title, systemImage: destination.systemImage, value: destination) {
+                    BrowseStack(tab: destination.rawValue) { destination.page }
                         .miniBarInset(isSelected: destination == selection, width: tabsWidth, remoteBar: showsRemoteBar)
                 }
                 .badge(destination.badge(in: session))
@@ -211,8 +211,7 @@ private struct MainTabs: View {
             .interactiveDismissDisabled(session.player.zoomsFromBar)
         }
         // Minimise shrinks the bar while a page scrolls down; Hide is each browse stack's own (BrowseStack).
-        // Search keeps the bar still while its results scroll and the keyboard comes and goes.
-        .tabBarMinimizeBehavior(store.tabBar == .minimise && selection != .search ? .onScrollDown : .never)
+        .tabBarMinimizeBehavior(store.tabBar == .minimise ? .onScrollDown : .never)
         .browsePages(session, tabs: TabSelection(tabs: tabs, select: { picked = $0 }), toasts: toasts, followUp: followUp)
         .onChange(of: session.server?.id) { session.changes.forgetDeletions() }
         .onChange(of: selection, initial: true) { _, tab in

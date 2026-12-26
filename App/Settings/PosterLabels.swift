@@ -46,6 +46,8 @@ extension EnvironmentValues {
     @Entry var posterLabels = PosterLabels()
     /// The sort of the library grid a poster sits in, for its sort value; nil outside a library grid.
     @Entry var posterSort: SectionQuery.Sort? = nil
+    /// Results of Refine and Moods show the scores over the title.
+    @Entry var posterScores = false
 }
 
 /// The line under a poster's title. "Never" is quiet: a fact about the sort, not about the title.

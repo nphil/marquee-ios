@@ -349,7 +349,7 @@ private struct PersonPageView: View {
             }
             if !model.others.isEmpty {
                 PersonShelf(title: PersonWording.otherHeading, leading: leading) {
-                    ForEach(model.others) { SeerrTitleButton(title: $0, width: posterWidth) }
+                    ForEach(model.others) { DiscoverPosterLink(title: $0, width: posterWidth, shelf: "person") }
                 }
             }
             if items.isEmpty, model.others.isEmpty { withoutTitles }

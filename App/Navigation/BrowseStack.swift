@@ -108,11 +108,13 @@ private struct RouteDestination: View {
         case .person(let subject):
             PersonView(subject: subject)
         case .destination(let destination):
-            destination.page(pushed: true)
+            destination.page
         case .seerrTitle(let title, _):
             SeerrTitleView(title: title)
-        case .seerrBrowse(let feed):
-            SeerrBrowseView(feed: feed)
+        case .results(let seed):
+            FinderPage(seed: seed)
+        case .search(let place):
+            SearchView(from: place)
         }
     }
 }

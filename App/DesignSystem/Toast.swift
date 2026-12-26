@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Confirmations above the tab bar, one at a time (DESIGN §11, §12). A toast with Undo stays six
-/// seconds, so Undo is reachable for at least five. A change that waits on a toast (`commit`) is sent
+/// Confirmations above the tab bar, one at a time (DESIGN §11, §12). A toast with Undo stays eight
+/// seconds. A change that waits on a toast (`commit`) is sent
 /// when the toast expires or another replaces it, and never once Undo is tapped.
 @MainActor @Observable
 final class ToastCenter {
@@ -22,7 +22,7 @@ final class ToastCenter {
         current = toast
         AccessibilityNotification.Announcement(message).post()
         let id = toast.id
-        let seconds = undo == nil ? 3 : 6
+        let seconds = undo == nil ? 3 : 8
         expiry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, self?.current?.id == id else { return }

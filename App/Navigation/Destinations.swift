@@ -7,61 +7,46 @@ extension Destination {
     var title: String {
         switch self {
         case .home: "Home"
-        case .library: "Library"
+        case .movies: "Movies"
+        case .shows: "TV Shows"
+        case .discover: "Discover"
         case .liveTV: "Live TV"
         case .watchlist: "Watchlist"
-        case .search: "Search"
-        case .requests: "Discover"
-        case .downloads: "Downloads"
+        case .requests: "My Requests"
+        case .saved: "Saved"
         }
     }
 
     var systemImage: String {
         switch self {
         case .home: "house"
-        case .library: "rectangle.stack"
-        case .liveTV: "play.tv"
+        case .movies: "film"
+        case .shows: "tv"
+        case .discover: "safari"
+        case .liveTV: "antenna.radiowaves.left.and.right"
         case .watchlist: "bookmark"
-        case .search: "magnifyingglass"
-        case .requests: "rectangle.stack.badge.plus"
-        case .downloads: "arrow.down.circle"
+        case .requests: "tray.and.arrow.down"
+        case .saved: "iphone.and.arrow.forward.inward"
         }
     }
 
-    /// Requests needs Seerr set up; the rest are always there.
-    @MainActor
-    func isAvailable(in session: AppSession) -> Bool {
-        switch self {
-        case .requests: session.seerr.isEnabled
-        case .home, .library, .liveTV, .watchlist, .search, .downloads: true
-        }
-    }
-
-    @MainActor
-    static func available(in session: AppSession) -> Set<Destination> {
-        Set(allCases.filter { $0.isAvailable(in: session) })
-    }
-
-    /// The number on the tab: downloads under way. Zero shows none.
+    /// The number on the tab: titles being saved to the iPhone. Zero shows none.
     @MainActor
     func badge(in session: AppSession) -> Int {
-        switch self {
-        case .downloads: session.downloads.activeCount
-        case .home, .library, .liveTV, .watchlist, .search, .requests: 0
-        }
+        self == .saved ? session.downloads.activeCount : 0
     }
 
-    /// The page. Search opened from a button rather than its tab has its field ready to type in.
     @MainActor @ViewBuilder
-    func page(pushed: Bool = false) -> some View {
+    var page: some View {
         switch self {
         case .home: HomeView()
-        case .library: LibraryView()
+        case .movies: LibraryView(kind: .movie)
+        case .shows: LibraryView(kind: .show)
+        case .discover: DiscoverView()
         case .liveTV: LiveTVView()
         case .watchlist: WatchlistView()
-        case .search: SearchView(focusesField: pushed)
-        case .requests: RequestsView()
-        case .downloads: DownloadsView()
+        case .requests: MyRequestsView()
+        case .saved: DownloadsView()
         }
     }
 }

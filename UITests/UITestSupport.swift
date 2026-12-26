@@ -51,8 +51,17 @@ extension XCTestCase {
     /// Settings opens in a sheet from the profile button on Home.
     @MainActor
     func openSettings(in app: XCUIApplication) {
-        tap("profile.button", in: app)
+        openFromProfile("Settings", in: app)
         waitForBar("Settings", in: app)
+    }
+
+    /// Opens one of the places in the profile picture's menu on Home.
+    @MainActor
+    func openFromProfile(_ title: String, in app: XCUIApplication) {
+        tap("profile.button", in: app)
+        let entry = app.buttons[title].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "\(title) is missing from the profile menu")
+        entry.tap()
     }
 
     @MainActor

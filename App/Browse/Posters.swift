@@ -55,6 +55,7 @@ struct PosterCell: View {
     @Environment(\.theme) private var theme
     @Environment(\.posterLabels) private var labels
     @Environment(\.posterSort) private var sort
+    @Environment(\.posterScores) private var showsScores
 
     var body: some View {
         let radius = width >= 96 ? Radius.tile : Radius.control
@@ -67,6 +68,7 @@ struct PosterCell: View {
                 .zoomSource(zoomID, cornerRadius: radius)
             ProgressBar(value: item.progress ?? 0)
                 .opacity(item.progress == nil ? 0 : 1)
+            if showsScores { ScoreLine(item.scores) }
             VStack(alignment: .leading, spacing: 0) {
                 if labels.showsTitle {
                     Text(item.posterTitle)

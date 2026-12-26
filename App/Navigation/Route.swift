@@ -16,13 +16,15 @@ enum Route: Hashable {
     case destination(Destination)
     /// A title on Seerr, to request or, once it is in Plex, to play.
     case seerrTitle(SeerrTitle, zoomID: String? = nil)
-    /// A Seerr Discover list, paged with its filters: a shelf's "See all", or a genre card.
-    case seerrBrowse(SeerrFeed)
+    /// Titles behind a choice made elsewhere: a Discover shelf's "See all", a genre card, a theme.
+    case results(FinderSeed)
+    /// Search with its field ready, opened from the page whose titles come first.
+    case search(Finder.Place)
 
     var zoomID: String? {
         switch self {
         case .item(_, let zoomID), .watchlist(_, let zoomID), .seerrTitle(_, let zoomID): zoomID
-        case .hub, .person, .destination, .seerrBrowse: nil
+        case .hub, .person, .destination, .results, .search: nil
         }
     }
 
@@ -35,7 +37,8 @@ enum Route: Hashable {
         case .person(let subject): subject.diagName
         case .destination(let destination): "destination/\(destination.rawValue)"
         case .seerrTitle(let title, _): "seerr/\(title.kind.rawValue)/\(title.tmdbID)"
-        case .seerrBrowse: "seerr-browse"
+        case .results(let seed): "results/\(seed.place.rawValue)"
+        case .search(let place): "search/\(place.rawValue)"
         }
     }
 

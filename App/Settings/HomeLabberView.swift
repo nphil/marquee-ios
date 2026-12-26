@@ -100,7 +100,7 @@ struct HomeLabberView: View {
                 if let problem = shownProblem {
                     ProblemLine(text: Self.text(for: problem))
                 } else {
-                    Text("HomeLabber measures overnight how each title looks at different sizes. With its address and a Marquee token, High, Medium and Low downloads use the measured sizes, and Auto quality picks the best picture a slow connection can carry, instead of estimates. Make the token in HomeLabber under Settings, Media quality; it starts with hlmq_.")
+                    Text("HomeLabber measures overnight how each title looks at different sizes. With its address and a Marquee token, High, Medium and Low copies saved to the iPhone use the measured sizes, and Auto quality picks the best picture a slow connection can carry, instead of estimates. Make the token in HomeLabber under Settings, Media quality; it starts with hlmq_.")
                         .foregroundStyle(theme.ink2)
                 }
             }
@@ -136,7 +136,7 @@ struct HomeLabberView: View {
                                 token = ""
                             }
                         } message: {
-                            Text("The address and token are removed from this iPhone. Download sizes are estimated again, and Auto quality goes back to its usual steps.")
+                            Text("The address and token are removed from this iPhone. Sizes for copies saved to the iPhone are estimated again, and Auto quality goes back to its usual steps.")
                         }
                 }
                 .listRowBackground(theme.sheet)
@@ -182,7 +182,7 @@ struct HomeLabberView: View {
     private func status(_ homelabber: HomeLabberSettings) -> some View {
         switch homelabber.check {
         case _ where homelabber.config == nil:
-            Text("Not set up. Add the address and token, then test the connection. The token stays on this iPhone, in the Keychain like the Plex sign-in. Until then, download sizes are estimated from each title's details and Auto quality uses its usual steps.")
+            Text("Not set up. Add the address and token, then test the connection. The token stays on this iPhone, in the Keychain like the Plex sign-in. Until then, their sizes are estimated from each title's details and Auto quality uses its usual steps.")
                 .foregroundStyle(theme.ink2)
         case .untested:
             Text("Not tested yet.")
@@ -207,10 +207,10 @@ struct HomeLabberView: View {
     }
 
     static func text(for status: QualityMapStatus) -> String {
-        guard status.enabled else { return "Connected · The quality map is off in HomeLabber, so download sizes are estimated and Auto quality uses its usual steps." }
+        guard status.enabled else { return "Connected · The quality map is off in HomeLabber, so sizes are estimated and Auto quality uses its usual steps." }
         let progress = "\(status.scored.formatted()) of \(status.total.formatted()) titles measured"
         let lastRun = status.lastRun.map { " Last run \($0.formatted(date: .abbreviated, time: .shortened))." } ?? ""
-        return "Connected · \(progress)\(status.running ? ", measuring now" : ""). The others are estimated for downloads and streamed by Auto's usual steps.\(lastRun)"
+        return "Connected · \(progress)\(status.running ? ", measuring now" : ""). The others are estimated for saved copies and streamed by Auto's usual steps.\(lastRun)"
     }
 
     static func text(for error: HomeLabberError) -> String {

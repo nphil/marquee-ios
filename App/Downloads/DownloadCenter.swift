@@ -256,7 +256,7 @@ final class DownloadCenter {
             let choices = plan(for: snapshot.item, mediaIndex: mediaIndex, capabilities: capabilities)
             let option = choices?.options.first { $0.id == choice } ?? choices?.option(for: quality)
             let chosen = option?.quality ?? .original
-            guard chosen != .original || media.parts.count == 1 else { throw DownloadFailure.message("Original downloads with multiple parts are not supported. Choose a converted quality.") }
+            guard chosen != .original || media.parts.count == 1 else { throw DownloadFailure.message("Titles in several parts cannot be saved as Original. Choose a converted quality.") }
             // Offline there is no server to re-encode, so the phone has to play the original itself.
             if chosen == .original, let reason = DownloadPlayability.refusal(media: media, part: media.parts[0], capabilities: capabilities) {
                 throw DownloadFailure.message(reason)

@@ -1,16 +1,37 @@
 import MarqueeCore
 import SwiftUI
 
-/// Home's profile button (DESIGN §8.1): the profile's photo in an accent ring, opening Settings, whose
-/// Account row switches profiles, as in the Apple TV app. It stands on its own, without the bar's glass
-/// capsule (HomeView), so the ring reads as the edge.
+/// Home's profile button (DESIGN §8.1): the profile's photo in an accent ring. Its menu opens what belongs to
+/// the profile (Watchlist, My Requests, Saved), any other place that is not a tab, the profiles and Settings.
+/// It stands on its own, without the bar's glass capsule (HomeView), so the ring reads as the edge.
 struct ProfileButton: View {
     @Environment(AppSession.self) private var session
+    @Environment(ThemeStore.self) private var store
     @Environment(\.theme) private var theme
+    @Environment(\.tabSelection) private var tabs
+    @Environment(\.openDestination) private var openDestination
+    @State private var switchesProfile = false
+
+    /// The profile's own places, always, then the ones taken off the tab bar.
+    private var places: [Destination] {
+        let own: [Destination] = [.watchlist, .requests, .saved]
+        return own + store.tabLayout.order.filter { !own.contains($0) && !tabs.isTab($0) }
+    }
 
     var body: some View {
-        Button {
-            session.showsSettings = true
+        Menu {
+            Section {
+                ForEach(places) { place in
+                    Button(place.title, systemImage: place.systemImage) { openDestination(place) }
+                        .accessibilityIdentifier("profile.\(place.rawValue)")
+                }
+            }
+            Section {
+                Button("Switch Profile", systemImage: "person.2") { switchesProfile = true }
+                    .accessibilityIdentifier("profile.switch")
+                Button("Settings", systemImage: "gearshape") { session.showsSettings = true }
+                    .accessibilityIdentifier("profile.settings")
+            }
         } label: {
             // The photo, a gap and a 2 pt ring fill exactly the bar item's height (`Size.barButton`); a taller
             // frame is cut by the bar, at rest and in the sheet's zoom back into the button.
@@ -20,13 +41,18 @@ struct ProfileButton: View {
                 .frame(width: Size.barButton, height: Size.barButton)
                 .contentShape(Circle())
         }
-        .accessibilityLabel("Settings")
+        .accessibilityLabel("Profile")
         .accessibilityValue(session.user?.title ?? "")
-        .accessibilityHint("Profiles, appearance and playback settings.")
+        .accessibilityHint("Watchlist, requests, saved titles and settings.")
         .accessibilityShowsLargeContentViewer {
-            Label("Settings", systemImage: "person.crop.circle")
+            Label("Profile", systemImage: "person.crop.circle")
         }
         .accessibilityIdentifier("profile.button")
+        .sheet(isPresented: $switchesProfile) {
+            ProfileSwitcher()
+                .preferredColorScheme(store.presentationScheme(for: theme))
+        }
+        .diagPresentation("profiles", isPresented: switchesProfile)
     }
 }
 

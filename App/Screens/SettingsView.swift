@@ -112,7 +112,7 @@ struct SettingsView: View {
                     AudioSubtitleSettingsView()
                 }
                 .accessibilityIdentifier("settings.audio")
-                NavigationLink("Downloads") {
+                NavigationLink("Saved to iPhone") {
                     DownloadSettingsView()
                 }
                 .accessibilityIdentifier("settings.downloads")
@@ -154,6 +154,24 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("settings.\(kind.rawValue)")
                 }
+                NavigationLink {
+                    NZBGetView()
+                } label: {
+                    LabeledContent("NZBGet") {
+                        Text(session.nzbget.config == nil ? "Off" : "On")
+                            .foregroundStyle(theme.ink2)
+                    }
+                }
+                .accessibilityIdentifier("settings.nzbget")
+                NavigationLink {
+                    MDBListView()
+                } label: {
+                    LabeledContent("MDBList") {
+                        Text(session.mdblist.isActive ? "On" : "Off")
+                            .foregroundStyle(theme.ink2)
+                    }
+                }
+                .accessibilityIdentifier("settings.mdblist")
                 NavigationLink {
                     HomeLabberView()
                 } label: {

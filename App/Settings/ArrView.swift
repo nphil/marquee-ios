@@ -38,7 +38,7 @@ final class ArrSettings {
         ArrServices(radarr: client(.radarr), sonarr: client(.sonarr))
     }
 
-    private func client(_ kind: ArrKind) -> ArrClient? {
+    func client(_ kind: ArrKind) -> ArrClient? {
         configs[kind].map { ArrClient(kind: kind, config: $0, transport: transport) }
     }
 

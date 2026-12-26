@@ -42,8 +42,8 @@ struct WatchlistView: View {
                 .scrollDisabled(true)
             } empty: {
                 EmptyState(
-                    title: "Nothing saved",
-                    message: "Tap the bookmark on a title to save it here, from this iPhone or any Plex app.",
+                    title: "Your watchlist is empty",
+                    message: "Tap the bookmark on a title to add it here, from this iPhone or any Plex app.",
                     systemImage: "bookmark"
                 )
             }

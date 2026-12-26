@@ -40,6 +40,11 @@ final class SessionStorage {
         static let seerrSession = "marquee.seerr.session"
         static let seerrPulsarr = "marquee.seerr.pulsarr"
         static let seerrRealFilms = "marquee.seerr.realFilms"
+        static let nzbgetAddress = "marquee.nzbget.address"
+        static let nzbgetUser = "marquee.nzbget.user"
+        static let nzbgetPassword = "marquee.nzbget.password"
+        static let mdblistEnabled = "marquee.mdblist.enabled"
+        static let mdblistKey = "marquee.mdblist.key"
         static let castEnabled = "marquee.cast.enabled"
         static let linkEnabled = "marquee.link.enabled"
         static let linkName = "marquee.link.name"
@@ -125,6 +130,11 @@ final class SessionStorage {
         ProfileSettingsStore(prefix: Key.settingsPrefix, blobs: DefaultsBlobs(defaults: defaults), defaults: { ProfileSettings() })
     }
 
+    /// Each profile's "Mark Watched" and "Not Interested" marks in Discover.
+    var discoverFeedback: ProfileSettingsStore<DiscoverFeedback> {
+        DiscoverFeedback.store(DefaultsBlobs(defaults: defaults))
+    }
+
     /// The audio and subtitle picks remembered for a show or movie, under `TrackMemory.storageKey`.
     func trackMemory(forKey key: String) -> TrackMemory? {
         defaults.data(forKey: Key.tracksPrefix + key).flatMap { try? JSONDecoder().decode(TrackMemory.self, from: $0) }
@@ -178,6 +188,33 @@ final class SessionStorage {
     func setArr(_ config: ArrConfig?, for kind: ArrKind) {
         defaults.set(config?.address, forKey: Key.arrAddress(kind))
         setSecret(config.map { Data($0.apiKey.utf8) }, for: Key.arrKey(kind))
+    }
+
+    /// NZBGet's address and control login; the password is a secret like Bazarr's key. Kept through sign-out.
+    var nzbget: NZBGetConfig? {
+        get {
+            guard let address = defaults.url(forKey: Key.nzbgetAddress) else { return nil }
+            return NZBGetConfig(
+                address: address, username: defaults.string(forKey: Key.nzbgetUser) ?? "",
+                password: secret(Key.nzbgetPassword).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            )
+        }
+        set {
+            defaults.set(newValue?.address, forKey: Key.nzbgetAddress)
+            defaults.set(newValue?.username, forKey: Key.nzbgetUser)
+            setSecret(newValue.map { Data($0.password.utf8) }, for: Key.nzbgetPassword)
+        }
+    }
+
+    /// MDBList's switch, off until turned on, and the person's own key, a secret like Bazarr's. Kept through sign-out.
+    var mdblistEnabled: Bool {
+        get { defaults.bool(forKey: Key.mdblistEnabled) }
+        set { defaults.set(newValue, forKey: Key.mdblistEnabled) }
+    }
+
+    var mdblistKey: String? {
+        get { secret(Key.mdblistKey).map { String(decoding: $0, as: UTF8.self) } }
+        set { setSecret(newValue.map { Data($0.utf8) }, for: Key.mdblistKey) }
     }
 
     /// HomeLabber's address and its read-only token for the quality map; the token is a secret like
@@ -393,6 +430,8 @@ final class SessionStorage {
         ntfy = nil
         setArr(nil, for: .radarr)
         setArr(nil, for: .sonarr)
+        nzbget = nil
+        mdblistKey = nil
         defaults.removePersistentDomain(forName: domain)
     }
 

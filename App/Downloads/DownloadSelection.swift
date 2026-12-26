@@ -126,8 +126,8 @@ private struct SelectingDownloads<Idle: View>: ViewModifier {
     private func removeLabel(count: Int) -> String {
         switch count {
         case 0: "Remove"
-        case 1: "Remove 1 download"
-        default: "Remove \(count) downloads"
+        case 1: "Remove 1 title"
+        default: "Remove \(count) titles"
         }
     }
 

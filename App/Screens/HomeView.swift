@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Home (DESIGN §8.1): the rows the profile chose in Home Rows, in its order. Continue Watching shows
 /// as 16:9 cards and every other row as a poster shelf. While Watchlist is not a tab its titles follow
-/// Continue Watching; while Library is not a tab the title menu opens every place that is not one (§7).
+/// Continue Watching. Once Refine or Moods has something picked, what was found takes the rows' place.
 struct HomeView: View {
     @Environment(\.plexLibrary) private var library
     @Environment(\.theme) private var theme
@@ -13,7 +13,7 @@ struct HomeView: View {
     @Environment(ThemeStore.self) private var store
     @Environment(ToastCenter.self) private var toasts
     @Environment(\.tabSelection) private var tabs
-    @Environment(\.openDestination) private var openDestination
+    @State private var finder = Finder(.home)
     @State private var rows = Remote<[HomeRow]>()
     @State private var editing = false
     @State private var watchlistTitles = Remote<PlexPage<PlexMetadata>>()
@@ -26,23 +26,30 @@ struct HomeView: View {
         // Read here, not only inside the row content, so Home redraws on every layout change.
         let layout = session.settings.homeRows
         WidthReader { width in
-            RemoteContent(remote: rows) { rows in
-                content(layout.arrange(withoutDeleted(rows)), width: width)
-            } skeleton: {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Space.s7) {
-                        ContinueSkeleton(cardWidth: Self.cardWidth(for: width))
-                        Skeleton.Shelf()
-                        Skeleton.Shelf()
+            Group {
+                if finder.isActive {
+                    FinderResults(finder: finder)
+                } else {
+                    RemoteContent(remote: rows) { rows in
+                        content(layout.arrange(withoutDeleted(rows)), width: width)
+                    } skeleton: {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: Space.s7) {
+                                ContinueSkeleton(cardWidth: Self.cardWidth(for: width))
+                                Skeleton.Shelf()
+                                Skeleton.Shelf()
+                            }
+                            .padding(.vertical, Space.s3)
+                        }
+                        .scrollDisabled(true)
                     }
-                    .padding(.vertical, Space.s3)
                 }
-                .scrollDisabled(true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(theme.canvas)
         .navigationTitle("Home")
+        .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
             if session.glasses.isConnected {
                 ToolbarItem(placement: .topBarTrailing) { GlassesButton() }
@@ -60,10 +67,10 @@ struct HomeView: View {
             }
             ToolbarItem(placement: .topBarTrailing) { ProfileButton().sheetZoomSource(.settings, in: sheetNamespace) }
                 .sharedBackgroundVisibility(.hidden)
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            FinderTools(finder: finder)
         }
-        .modifier(PlacesMenu(places: tabs.isTab(.library) ? [] : store.tabLayout.order.filter {
-            !tabs.isTab($0) && $0.isAvailable(in: session)
-        }, open: openDestination))
+        .finds(with: finder)
         // A library's hubs are asked for only while one of its rows is shown, so showing one reloads.
         .task(id: LoadKey(library: library?.instance, attempt: rows.attempt, extra: Reload(
             revision: changes.revision,
@@ -274,24 +281,6 @@ struct HomeView: View {
         let revision: Int
         let libraries: Set<String>
         let hidden: Set<String>
-    }
-}
-
-/// Home's title menu, with every place that is not a tab, while Library is not one either (DESIGN §7).
-private struct PlacesMenu: ViewModifier {
-    let places: [Destination]
-    let open: OpenDestinationAction
-
-    func body(content: Content) -> some View {
-        if places.isEmpty {
-            content.toolbarTitleDisplayMode(.inlineLarge)
-        } else {
-            content.titleMenu("Home") {
-                ForEach(places) { place in
-                    Button(place.title, systemImage: place.systemImage) { open(place) }
-                }
-            }
-        }
     }
 }
 

@@ -54,7 +54,7 @@ final class DownloadFlowTests: XCTestCase {
         XCTAssertTrue(medium.label.contains("Measured"), "Medium is not HomeLabber's measured size: \(medium.label)")
         try snap("downloads-quality-menu-dark")
         medium.tap()
-        XCTAssertTrue(app.buttons["Downloaded"].waitForExistence(timeout: 20), "The converted download did not finish")
+        XCTAssertTrue(app.buttons["Saved to iPhone"].waitForExistence(timeout: 20), "The converted download did not finish")
 
         open(tab: "Home", title: "Home", in: app)
         openSettings(in: app)
@@ -73,7 +73,7 @@ final class DownloadFlowTests: XCTestCase {
         reveal("poster.101", in: app).tap()
         tap("detail.download", in: app)
         choice("Original", in: app).tap()
-        XCTAssertTrue(app.buttons["Downloaded"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Saved to iPhone"].waitForExistence(timeout: 20))
 
         open(tab: "Home", title: "Home", in: app)
         openSettings(in: app)
@@ -87,7 +87,7 @@ final class DownloadFlowTests: XCTestCase {
 
         tap("downloads.select", in: app)
         tap("downloads.row.101", in: app)
-        XCTAssertTrue(app.buttons["Remove 1 download"].waitForExistence(timeout: 10), "Ticking a download did not enable Remove")
+        XCTAssertTrue(app.buttons["Remove 1 title"].waitForExistence(timeout: 10), "Ticking a download did not enable Remove")
         try snap("downloads-select-\(mode)")
         tap("downloads.select", in: app)
 
@@ -107,10 +107,10 @@ final class DownloadFlowTests: XCTestCase {
         waitFor("downloads.row.101", in: app)
 
         app.buttons["More for Big Buck Bunny"].tap()
-        app.buttons["Remove Download"].tap()
-        XCTAssertTrue(app.staticTexts["Remove Download?"].waitForExistence(timeout: 10))
-        app.buttons["Remove Download"].tap()
-        XCTAssertTrue(app.staticTexts["No Downloads"].waitForExistence(timeout: 10))
+        app.buttons["Remove from iPhone"].tap()
+        XCTAssertTrue(app.staticTexts["Remove from iPhone?"].waitForExistence(timeout: 10))
+        app.buttons["Remove from iPhone"].tap()
+        XCTAssertTrue(app.staticTexts["Nothing on this iPhone"].waitForExistence(timeout: 10))
     }
 
     /// A Download menu choice; its label goes on to the picture and download sizes.

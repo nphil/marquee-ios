@@ -14,7 +14,7 @@ struct AppearanceView: View {
                 row("Theme", value: theme.name, id: "appearance.theme") { ThemeView() }
                 row(
                     "Tab Bar",
-                    value: "\(store.tabLayout.tabs(available: Destination.available(in: session)).count) Tabs",
+                    value: "\(store.tabLayout.tabs.count) Tabs",
                     id: "appearance.tabBar"
                 ) { TabBarView() }
                 row("Header Style", value: store.headerStyle.name, id: "appearance.headerStyle") { HeaderStyleView() }

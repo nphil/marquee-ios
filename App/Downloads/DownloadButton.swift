@@ -5,6 +5,7 @@ struct DownloadButton: View {
     let item: PlexMetadata
     let mediaIndex: Int
     @Environment(AppSession.self) private var session
+    @Environment(\.theme) private var theme
 
     private var record: DownloadRecord? {
         session.downloads.records.first { $0.ratingKey == item.ratingKey }
@@ -14,26 +15,27 @@ struct DownloadButton: View {
         if let record {
             Menu {
                 if record.phase == .done {
-                    Button("Play Download", systemImage: "play.fill") { session.playDownload(record) }
+                    Button("Play from iPhone", systemImage: "play.fill") { session.playDownload(record) }
                 } else if record.phase.isActive {
-                    Button("Pause Download", systemImage: "pause.fill") { session.downloads.pause(record.id) }
+                    Button("Pause Saving", systemImage: "pause.fill") { session.downloads.pause(record.id) }
                 } else {
-                    Button("Resume Download", systemImage: "arrow.clockwise") { session.downloads.resume(record.id) }
+                    Button("Resume Saving", systemImage: "arrow.clockwise") { session.downloads.resume(record.id) }
                 }
             } label: {
-                Image(systemName: record.phase == .done ? "checkmark.circle.fill" : "arrow.down.circle.fill")
+                Image(systemName: record.phase == .done ? "iphone.circle.fill" : Destination.saved.systemImage)
+                    .foregroundStyle(theme.accentText)
             }
             .buttonStyle(.round)
-            .accessibilityLabel(record.phase == .done ? "Downloaded" : "Download in progress")
+            .accessibilityLabel(record.phase == .done ? "Saved to iPhone" : "Saving to iPhone")
             .accessibilityIdentifier("detail.download")
         } else {
             Menu {
                 DownloadQualityChoices(item: item, mediaIndex: mediaIndex)
             } label: {
-                Image(systemName: "arrow.down.circle")
+                Image(systemName: Destination.saved.systemImage)
             }
             .buttonStyle(.round)
-            .accessibilityLabel("Download")
+            .accessibilityLabel("Save to iPhone")
             .accessibilityIdentifier("detail.download")
             // HomeLabber's scores and the show's genres, so the sizes are ready when the menu opens.
             .task(id: item.ratingKey) { await session.downloads.prepareChoices(for: item) }
@@ -41,8 +43,8 @@ struct DownloadButton: View {
     }
 }
 
-/// The same choices as the round button, in the three-dot menus: Download with its quality choices, or
-/// the state of the download already there.
+/// The same choices as the round button, in the three-dot menus: Save to iPhone with its quality choices, or
+/// the state of the copy already there.
 struct DownloadMenuItems: View {
     let item: PlexMetadata
     let mediaIndex: Int
@@ -52,28 +54,28 @@ struct DownloadMenuItems: View {
     var body: some View {
         if let record = session.downloads.records.first(where: { $0.ratingKey == item.ratingKey }) {
             if record.phase == .done {
-                Button("Play Download", systemImage: "play.fill") { session.playDownload(record) }
+                Button("Play from iPhone", systemImage: "play.fill") { session.playDownload(record) }
             } else if record.phase.isActive {
-                Button("Pause Download", systemImage: "pause.fill") { session.downloads.pause(record.id) }
+                Button("Pause Saving", systemImage: "pause.fill") { session.downloads.pause(record.id) }
             } else {
-                Button("Resume Download", systemImage: "arrow.clockwise") { session.downloads.resume(record.id) }
+                Button("Resume Saving", systemImage: "arrow.clockwise") { session.downloads.resume(record.id) }
             }
-            Button("Remove Download", systemImage: "trash", role: .destructive) { confirmRemoval(record) }
+            Button("Remove from iPhone", systemImage: "trash", role: .destructive) { confirmRemoval(record) }
         } else {
-            Menu("Download", systemImage: "arrow.down.circle") {
+            Menu("Save to iPhone", systemImage: Destination.saved.systemImage) {
                 DownloadQualityChoices(item: item, mediaIndex: mediaIndex)
             }
         }
     }
 }
 
-/// "Download Season" or "Download Show": every episode not already downloaded or queued, at the default quality.
+/// "Save Season to iPhone" or "Save Show to iPhone": every episode not already saved or queued, at the default quality.
 struct DownloadEpisodesItem: View {
     let item: PlexMetadata
     @Environment(AppSession.self) private var session
 
     var body: some View {
-        Button(item.type == .show ? "Download Show" : "Download Season", systemImage: "arrow.down.circle") {
+        Button(item.type == .show ? "Save Show to iPhone" : "Save Season to iPhone", systemImage: Destination.saved.systemImage) {
             Task { await session.downloads.enqueueEpisodes(under: item, capabilities: await session.player.capabilities.current()) }
         }
     }
@@ -126,7 +128,7 @@ private struct DownloadErrorAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         let downloads = session.downloads
-        content.alert("Download Problem", isPresented: Binding(
+        content.alert("Couldn't Save to iPhone", isPresented: Binding(
             get: { downloads.error != nil },
             set: { if !$0 { downloads.error = nil } }
         )) {
@@ -160,7 +162,7 @@ struct ConfirmDownloadRemoval {
     }
 }
 
-/// "Remove Download?" for every remove button below it, which call `confirmDownloadRemoval`, for one
+/// "Remove from iPhone?" for every remove button below it, which call `confirmDownloadRemoval`, for one
 /// download or several at once.
 private struct RemoveDownloadConfirmation: ViewModifier {
     @Environment(AppSession.self) private var session
@@ -168,7 +170,7 @@ private struct RemoveDownloadConfirmation: ViewModifier {
     @State private var isAsking = false
 
     private var title: String {
-        asking.count > 1 ? "Remove \(asking.count) Downloads?" : "Remove Download?"
+        asking.count > 1 ? "Remove \(asking.count) titles from iPhone?" : "Remove from iPhone?"
     }
 
     func body(content: Content) -> some View {
@@ -179,11 +181,11 @@ private struct RemoveDownloadConfirmation: ViewModifier {
                 isAsking = true
             })
             .confirmationDialog(title, isPresented: $isAsking, titleVisibility: .visible, presenting: asking) { records in
-                Button(records.count > 1 ? "Remove \(records.count) Downloads" : "Remove Download", role: .destructive) {
+                Button(records.count > 1 ? "Remove \(records.count) Titles" : "Remove from iPhone", role: .destructive) {
                     for record in records { session.downloads.remove(record.id) }
                 }
             } message: { records in
-                Text(records.count > 1 ? "Remove \(records.count) downloads from this iPhone?" : "Remove \(records.first?.title ?? "this download") from this iPhone?")
+                Text(records.count > 1 ? "Only the copies on this iPhone are removed." : "Only the copy of \(records.first?.title ?? "this title") on this iPhone is removed.")
             }
     }
 }

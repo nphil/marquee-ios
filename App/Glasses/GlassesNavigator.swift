@@ -636,7 +636,7 @@ final class GlassesNavigator {
             })
         }
         if session.downloads.records.contains(where: { $0.phase == .done }) {
-            tiles.append(GlassesTile(id: "downloads", title: "Downloads", art: .symbol("arrow.down.circle")) { [weak self] in
+            tiles.append(GlassesTile(id: "downloads", title: "Saved", art: .symbol("iphone.and.arrow.forward.inward")) { [weak self] in
                 guard let self else { return }
                 push(downloadsPage())
             })
@@ -973,7 +973,7 @@ final class GlassesNavigator {
     }
 
     private func downloadsPage() -> GlassesPage {
-        let page = GlassesPage(title: "Downloads", style: .grid)
+        let page = GlassesPage(title: "Saved", style: .grid)
         let store = session.downloads.store
         let tiles = session.downloads.records.filter { $0.phase == .done }.map { record in
             GlassesTile(

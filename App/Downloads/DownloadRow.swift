@@ -17,9 +17,9 @@ enum DownloadAction {
 
     var title: String {
         switch self {
-        case .play: "Play Download"
-        case .pause: "Pause Download"
-        case .resume: "Resume Download"
+        case .play: "Play from iPhone"
+        case .pause: "Pause Saving"
+        case .resume: "Resume Saving"
         case .retry: "Try Again"
         }
     }
@@ -44,10 +44,10 @@ enum DownloadAction {
 
     var hint: String {
         switch self {
-        case .play: "Plays the download"
-        case .pause: "Pauses the download"
-        case .resume: "Resumes the download"
-        case .retry: "Tries the download again"
+        case .play: "Plays the copy on this iPhone"
+        case .pause: "Pauses saving"
+        case .resume: "Resumes saving"
+        case .retry: "Tries saving again"
         }
     }
 
@@ -144,9 +144,9 @@ struct DownloadRow: View {
                 }
                 if hold == .wifi {
                     // Under the details, outside the row's own button, which would swallow its tap.
-                    Button("Download on Cellular") { session.downloads.settings.cellular = true }
+                    Button("Save over Cellular") { session.downloads.settings.cellular = true }
                         .buttonStyle(.tonal)
-                        .accessibilityHint("Allows downloads over cellular data")
+                        .accessibilityHint("Allows saving over cellular data")
                         .accessibilityIdentifier("downloads.cellular.\(record.id)")
                         .padding(.leading, typeSize.isAccessibilitySize ? 0 : Self.still.width + Space.s3)
                 }
@@ -252,6 +252,6 @@ struct DownloadRecordMenu: View {
     var body: some View {
         let action = DownloadAction(record.phase)
         Button(action.title, systemImage: action.symbol) { action.perform(record, in: session) }
-        Button("Remove Download", systemImage: "trash", role: .destructive) { confirmRemoval(record) }
+        Button("Remove from iPhone", systemImage: "trash", role: .destructive) { confirmRemoval(record) }
     }
 }
