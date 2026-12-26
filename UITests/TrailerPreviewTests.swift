@@ -37,7 +37,7 @@ final class TrailerPreviewTests: XCTestCase {
             "-marquee.fakeSignedIn", "YES", "-marquee.uitest.frame", "art/wing-it-backdrop.jpg",
             "-marquee.tabs", "(home, library, liveTV, requests, search)", "-marquee.uitest.seerr", "http://seerr.local:5055",
         ])
-        open(tab: "Requests", title: "Requests", in: app)
+        open(tab: "Discover", title: "Discover", in: app)
         waitFor("seerr.poster.movie/9101", in: app)
         tap("seerr.poster.movie/9101", in: app)
         waitFor("detail.trailerPreview", in: app)

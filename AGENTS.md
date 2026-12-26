@@ -42,7 +42,7 @@ Read first: `docs/HANDOFF.md` (unfinished work, how it lands, decisions already 
 | `Link/` | Linked phones: `LinkInvite` (the QR code's link, ids, names), `LinkKeys` (HKDF keys), `LinkMessage` (preamble, messages, status, `LinkDialing`, `LinkStatusPacer`) |
 | `Backup/` | The backup file (`BackupFile`: container, header; `Backup`: seal, open, inspect), its keys (`BackupKeyring`, `BackupAccount`; `BackupCrypto`: ChaCha20-Poly1305, HKDF, PBKDF2), what it covers (`BackupScope`, `BackupSnapshot`) and the all-or-nothing restore (`BackupRestore`, over the platform's `BackupStore`) |
 
-A title page's trailer, owned or in Requests, is `App/Browse/TrailerPreview.swift` (hero, mute, full screen) over `App/Browse/TrailerCenter.swift` (one per session: Core's finder, the Yattee settings, the run's mute choice); its settings page is `App/Settings/YouTubeTrailersView.swift`.
+A title page's trailer, owned or in Discover, is `App/Browse/TrailerPreview.swift` (hero, mute, full screen) over `App/Browse/TrailerCenter.swift` (one per session: Core's finder, the Yattee settings, the run's mute choice); its settings page is `App/Settings/YouTubeTrailersView.swift`.
 
 M-Ray in the App is `App/Settings/MRayView.swift` (`MRayCenter` and the settings page) and `App/Player/MRay/` (the pause screen and the person card). `App/Player/PauseDim.swift` dims an untouched paused picture. Reveal as Spoken gets its word timing from SpeechDock through `App/Player/WordTiming.swift`. Remote server content in the App is `App/Browse/Remote.swift`.
 
