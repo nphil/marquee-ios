@@ -339,6 +339,12 @@ struct SeerrTests {
             json([
                 "id": 1399, "name": "Game of Thrones", "firstAirDate": "2011-04-17", "tagline": "", "genres": [["name": "Drama"]],
                 "externalIds": ["tvdbId": 121_361],
+                "relatedVideos": [
+                    ["site": "YouTube", "key": "clip0000", "name": "A Clip", "type": "Clip"],
+                    ["site": "Vimeo", "key": "12345", "name": "Trailer", "type": "Trailer"],
+                    ["site": "YouTube", "key": "tease000", "name": "Teaser", "type": "Teaser"],
+                    ["site": "YouTube", "key": "trail000", "name": "Official Trailer", "type": "Trailer"],
+                ],
                 "seasons": [["seasonNumber": 1, "name": "Season 1", "episodeCount": 10], ["seasonNumber": 0, "name": "Specials"]],
                 "mediaInfo": [
                     "status": 4, "ratingKey": "5512",
@@ -351,6 +357,9 @@ struct SeerrTests {
         let details = try await client.details(.tv, tmdbID: 1399)
         #expect(details.title.kind == .tv && details.tagline == nil && details.genres == ["Drama"] && details.tvdbID == 121_361)
         #expect(details.seasons.map(\.number) == [0, 1])
+        #expect(details.trailers == [
+            TrailerVideo(youTubeID: "tease000", name: "Teaser", isTeaser: true), TrailerVideo(youTubeID: "trail000", name: "Official Trailer"),
+        ])
         let media = try #require(details.title.media)
         #expect(media.status == .partiallyAvailable && media.seasons == [SeerrMedia.Season(number: 1, status: .available)])
         #expect(media.requests.map(\.seasons) == [[2]])

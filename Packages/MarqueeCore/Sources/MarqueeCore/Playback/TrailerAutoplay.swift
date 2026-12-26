@@ -44,11 +44,13 @@ public enum TrailerAutoplay {
         case hold
     }
 
-    public static func decide(_ conditions: Conditions) -> Verdict {
+    /// `muteChoice` is what the viewer last chose with a trailer's mute button; it holds for every trailer until the
+    /// app is closed. Without one, only other audio mutes.
+    public static func decide(_ conditions: Conditions, muteChoice: Bool? = nil) -> Verdict {
         let c = conditions
         guard c.enabled, !c.lowPowerMode, !c.reduceMotion, !c.metered, c.appActive, c.heroVisible, !c.playerOpen
         else { return .hold }
-        return .play(muted: c.otherAudioPlaying)
+        return .play(muted: muteChoice ?? c.otherAudioPlaying)
     }
 
     /// The file to preview: the first of the trailer's versions the phone plays untouched. A preview never

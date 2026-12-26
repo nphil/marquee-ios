@@ -1,0 +1,28 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "Metadata": [
+      {
+        "ratingKey": "62a1b2c3d4e5f60718000902",
+        "type": "clip",
+        "subtype": "trailer",
+        "extraType": 1,
+        "title": "Wing It!",
+        "duration": 92000,
+        "Media": [
+          {
+            "id": 1,
+            "videoResolution": "1080",
+            "container": "mp4",
+            "Part": [
+              {
+                "id": 1,
+                "key": "https://trailers.example/wing-it.mp4"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

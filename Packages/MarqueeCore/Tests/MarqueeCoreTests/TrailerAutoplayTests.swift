@@ -21,6 +21,12 @@ struct TrailerAutoplayTests {
         #expect(TrailerAutoplay.decide(.init(otherAudioPlaying: true)) == .play(muted: true))
     }
 
+    @Test func theMuteButtonsChoiceWinsOverOtherAudioButNotOverAHold() {
+        #expect(TrailerAutoplay.decide(.init(), muteChoice: true) == .play(muted: true))
+        #expect(TrailerAutoplay.decide(.init(otherAudioPlaying: true), muteChoice: false) == .play(muted: false))
+        #expect(TrailerAutoplay.decide(.init(enabled: false), muteChoice: false) == .hold)
+    }
+
     @Test func onlyAFilePlayedUntouchedIsPreviewed() throws {
         func trailer(_ container: String, video: String, audio: String = "aac") throws -> PlexMedia {
             try decode(PlexMedia.self, [

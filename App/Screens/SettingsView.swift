@@ -173,6 +173,15 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("settings.mray")
                 NavigationLink {
+                    YouTubeTrailersView()
+                } label: {
+                    LabeledContent(YatteeWording.name) {
+                        Text(session.trailers.isOn ? "On" : "Off")
+                            .foregroundStyle(theme.ink2)
+                    }
+                }
+                .accessibilityIdentifier("settings.yattee")
+                NavigationLink {
                     SeerrView()
                 } label: {
                     LabeledContent("Seerr") {
