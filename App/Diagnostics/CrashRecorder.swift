@@ -84,7 +84,10 @@ enum CrashRecorder {
 
     @MainActor
     private static func report(_ path: String) {
-        guard let data = FileManager.default.contents(atPath: path), data.count >= headerWords * 8 else { return }
+        guard let data = FileManager.default.contents(atPath: path) else { return }
+        // Gone before it is read: a record that cannot be read must not end every launch.
+        try? FileManager.default.removeItem(atPath: path)
+        guard data.count >= headerWords * 8 else { return }
         let words = data.withUnsafeBytes { Array($0.bindMemory(to: UInt.self)) }
         let frames = stride(from: headerWords, to: words.count - 1, by: 2).map { (at: words[$0], from: words[$0 + 1]) }
         let name = { (address: UInt) in Self.name(address, image: words[3], anchor: words[4]) }
