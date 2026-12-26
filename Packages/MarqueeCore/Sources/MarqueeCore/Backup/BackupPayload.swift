@@ -124,15 +124,21 @@ public struct BackupPayload: Codable, Equatable, Sendable {
     public var entries: [BackupEntry]
     /// The integrations in a form either platform can apply; how a backup moves between them.
     public var integrations: BackupIntegrations
+    /// Each profile's own subtitle presets by its Plex uuid, which either platform can apply too.
+    public var subtitlePresets: [String: SubtitlePresets]
 
-    public init(platform: String, appVersion: String, entries: [BackupEntry], integrations: BackupIntegrations = [:]) {
+    public init(
+        platform: String, appVersion: String, entries: [BackupEntry], integrations: BackupIntegrations = [:],
+        subtitlePresets: [String: SubtitlePresets] = [:]
+    ) {
         self.platform = platform
         self.appVersion = appVersion
         self.entries = entries
         self.integrations = integrations
+        self.subtitlePresets = subtitlePresets
     }
 
-    private enum CodingKeys: String, CodingKey { case platform, appVersion, entries, integrations }
+    private enum CodingKeys: String, CodingKey { case platform, appVersion, entries, integrations, subtitlePresets }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -140,6 +146,8 @@ public struct BackupPayload: Codable, Equatable, Sendable {
         appVersion = try c.decodeIfPresent(String.self, forKey: .appVersion) ?? ""
         entries = (try c.decodeIfPresent([Lossy<BackupEntry>].self, forKey: .entries) ?? []).compactMap(\.value)
         integrations = (try? c.decodeIfPresent([String: Lossy<BackupIntegration>].self, forKey: .integrations))?
+            .compactMapValues(\.value) ?? [:]
+        subtitlePresets = (try? c.decodeIfPresent([String: Lossy<SubtitlePresets>].self, forKey: .subtitlePresets))?
             .compactMapValues(\.value) ?? [:]
     }
 }
@@ -205,7 +213,7 @@ public struct BackupContents: Equatable, Sendable {
     public var lines: [Line]
 
     /// The lines for what `payload` would change on a device of `platform`: all its entries on the same
-    /// platform, only its integrations on the other.
+    /// platform, only its integrations and subtitle presets on the other.
     public init(_ payload: BackupPayload, restoringOn platform: String) {
         if payload.platform == platform {
             var lines: [Line] = []
@@ -218,17 +226,24 @@ public struct BackupContents: Equatable, Sendable {
         } else {
             let names = payload.integrations.keys.sorted().map(Self.integrationTitle)
             lines = names.isEmpty ? [] : [Line(title: BackupGroup.integrations.title, detail: names.joined(separator: ", "))]
+            let presets = payload.subtitlePresets.values.reduce(0) { $0 + $1.all.count }
+            if presets > 0 { lines.append(Line(title: "Subtitle presets", detail: presets == 1 ? "1 preset" : "\(presets) presets")) }
         }
     }
 
     private static func detail(_ group: BackupGroup, _ entries: [BackupEntry]) -> String? {
         switch group {
-        case .profiles: entries.count == 1 ? "1 profile" : "\(entries.count) profiles"
+        case .profiles: profiles(entries) == 1 ? "1 profile" : "\(profiles(entries)) profiles"
         case .tracks: entries.count == 1 ? "1 title" : "\(entries.count) titles"
         case .integrations, .tvs:
             Set(entries.compactMap(\.item)).sorted().joined(separator: ", ").nonEmpty
         default: nil
         }
+    }
+
+    /// A profile keeps more than one entry, each ending in its uuid.
+    private static func profiles(_ entries: [BackupEntry]) -> Int {
+        Set(entries.map { $0.key.split(separator: ".", omittingEmptySubsequences: false).last }).count
     }
 
     static func integrationTitle(_ name: String) -> String {

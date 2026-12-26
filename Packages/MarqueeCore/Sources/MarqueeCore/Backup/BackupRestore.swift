@@ -19,7 +19,7 @@ public enum BackupRestore {
     public struct Plan: Equatable, Sendable {
         public var entries: [BackupEntry]
         /// A backup from this platform replaces everything in scope, so what it lacks is removed too. One from
-        /// the other platform only sets the integrations it has.
+        /// the other platform only sets the integrations and subtitle presets it has.
         public var replacesAll: Bool
     }
 
@@ -28,7 +28,8 @@ public enum BackupRestore {
         if payload.platform == BackupPlatform.ios {
             return Plan(entries: payload.entries.filter(scope.covers), replacesAll: true)
         }
-        return Plan(entries: BackupScope.phoneEntries(from: payload.integrations).filter(scope.covers), replacesAll: false)
+        let entries = BackupScope.phoneEntries(from: payload.integrations) + BackupScope.phoneEntries(from: payload.subtitlePresets)
+        return Plan(entries: entries.filter(scope.covers), replacesAll: false)
     }
 
     /// Applies `plan` all or nothing: every entry is checked first, then written (secrets before the rest, so a

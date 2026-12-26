@@ -136,6 +136,45 @@ extension XCTestCase {
         return target
     }
 
+    /// The subtitle preset tile with that identifier, scrolled to until it can be tapped.
+    @MainActor
+    func presetTile(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        bringIntoView(element(identifier, in: app), in: app)
+    }
+
+    @MainActor
+    func bringIntoView(_ tile: XCUIElement, in app: XCUIApplication) -> XCUIElement {
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "No preset \(tile)")
+        // With large text the second shelf starts below the screen.
+        for _ in 0..<4 where tile.frame.maxY > app.frame.maxY - 60 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(
+                forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        func isWhole() -> Bool { app.frame.contains(tile.frame) && tile.isHittable }
+        for _ in 0..<8 where !isWhole() {
+            let isAhead = tile.frame.midX > app.frame.midX
+            let row = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: tile.frame.midY / app.frame.height))
+            let from = row.withOffset(CGVector(dx: app.frame.width * (isAhead ? 0.85 : 0.15), dy: 0))
+            let to = row.withOffset(CGVector(dx: app.frame.width * (isAhead ? 0.35 : 0.65), dy: 0))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(isWhole(), "\(tile) did not come into view")
+        return tile
+    }
+
+    /// Puts `name` in the preset name field in place of what it has.
+    @MainActor
+    func typePresetName(_ name: String, in app: XCUIApplication) {
+        let field = element("style.name", in: app)
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "No name field")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30) + name)
+        // Typing returns before a busy simulator has put the last letters in.
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", name), object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [typed], timeout: 10), .completed, "\(name) was not typed")
+    }
+
     /// The back button leads the bar of the page being left.
     @MainActor
     func goBack(from title: String, in app: XCUIApplication) {

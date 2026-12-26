@@ -130,6 +130,11 @@ final class SessionStorage {
         ProfileSettingsStore(prefix: Key.settingsPrefix, blobs: DefaultsBlobs(defaults: defaults), defaults: { ProfileSettings() })
     }
 
+    /// Each profile's own subtitle presets.
+    var subtitlePresets: ProfileSettingsStore<SubtitlePresets> {
+        SubtitlePresets.store(DefaultsBlobs(defaults: defaults))
+    }
+
     /// Each profile's "Mark Watched" and "Not Interested" marks in Discover.
     var discoverFeedback: ProfileSettingsStore<DiscoverFeedback> {
         DiscoverFeedback.store(DefaultsBlobs(defaults: defaults))

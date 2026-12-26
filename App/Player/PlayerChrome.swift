@@ -869,38 +869,24 @@ struct TracksMenu: View {
         return rows
     }
 
-    /// The look's main settings, each a submenu whose choices apply at once and keep the menu up, so the
-    /// subtitles behind it show the change. The rest of the look is in Settings. Image subtitles take
-    /// only a tint.
+    /// Opens the style page beside the picture. Image subtitles take only a tint, so for them it is a short menu
+    /// whose choices apply at once and keep it up.
     private func style(drawnByServer: String?) -> UIMenuElement {
         guard drawnByServer == nil else {
             return UIAction.row("Subtitle Style", systemImage: "textformat", identifier: "player.tracks.style", isEnabled: false) {}
         }
-        let look = session.settings.subtitleStyle
-        guard !model.subtitleIsImage else {
-            return UIMenu.submenu("player.tracks.style", title: "Subtitle Style", systemImage: "textformat", value: look.colour.title, [
-                styleChoices("colour", "Colour", \.colour, SubtitleLook.TextColour.allCases, \.title),
-                keepingOpen(UIAction.choice("Soften Brightness", isOn: look.blendsWithVideo) { [session] in
-                    session.settings.subtitleStyle.blendsWithVideo.toggle()
-                }),
-                UIAction.note("These subtitles are pictures: their size and position are the file's."),
-            ])
-        }
-        let lookName = look.isCustom ? "Custom" : look.preset.title
-        let presets = UIMenu.submenu(
-            "player.tracks.style.look", title: "Look", value: lookName,
-            SubtitleLook.Preset.allCases.map { preset in
-                keepingOpen(UIAction.choice(preset.title, isOn: !look.isCustom && look.preset == preset) { [session] in
-                    session.settings.subtitleStyle.apply(preset)
-                })
+        guard model.subtitleIsImage else {
+            return UIAction.row("Subtitle Style", systemImage: "textformat", value: session.subtitles.title, identifier: "player.tracks.style") { [model] in
+                model.showsStyle = true
             }
-        )
-        return UIMenu.submenu("player.tracks.style", title: "Subtitle Style", systemImage: "textformat", value: lookName, [
-            presets,
-            styleChoices("size", "Size", \.size, SubtitleLook.sizes) { "\($0)%" },
+        }
+        let look = session.settings.subtitleStyle
+        return UIMenu.submenu("player.tracks.style", title: "Subtitle Style", systemImage: "textformat", value: look.colour.title, [
             styleChoices("colour", "Colour", \.colour, SubtitleLook.TextColour.allCases, \.title),
-            styleChoices("position", "Position", \.anchor, SubtitleLook.Anchor.allCases, \.title),
-            styleChoices("reveal", "Reveal as Spoken", \.reveal, SubtitleLook.Reveal.allCases, \.title),
+            keepingOpen(UIAction.choice("Soften Brightness", isOn: look.blendsWithVideo) { [session] in
+                session.settings.subtitleStyle.blendsWithVideo.toggle()
+            }),
+            UIAction.note("These subtitles are pictures: their size and position are the file's."),
         ])
     }
 

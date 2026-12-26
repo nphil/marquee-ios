@@ -126,13 +126,13 @@ How to read this: plain-English behaviour only. Plex endpoint names and query te
 - "Track N" tells apart identical rows.
 - The audio menu uses plain-words labels in eleven languages.
 
-**Subtitles menu:** On, Off, Style (size, position, colour) and one Advanced row: every track of the file (image-format badges PGS, DVB and VOBSUB show only on image subtitles), Find Subtitles, Timing and the show's Anime setting. There are no per-language pages. Find Subtitles searches Plex's own agents always, and Bazarr when it is set up.
+**Subtitles menu:** On, Off, Style and one Advanced row: every track of the file (image-format badges PGS, DVB and VOBSUB show only on image subtitles), Find Subtitles, Timing and the show's Anime setting. There are no per-language pages. Find Subtitles searches Plex's own agents always, and Bazarr when it is set up.
 
 **Find Subtitles:** one action. Bazarr goes first, for at most 20 s; Plex's own agents step in when Bazarr is not set up, cannot be reached, runs out of time or has nothing in the language. The new file is put on screen once Plex lists it. A status over the picture names the source being asked, then the file's source or why nothing came. The TV's "Wrong subtitles?" flow (remove a file, pick from Bazarr's results by score, provider and hearing-impaired flag) is not carried over.
 - A file Plex had not listed when its search ended is looked for first by the next Find, which refreshes metadata only and never downloads twice.
 - Plex's agent search (`pms-api.md` §8) asks in one two-letter language, English; a result the item already lists is not added again, and an added file replaces an earlier copy with the same release name.
 
-**Subtitle look** (per profile): presets, font, size, colour, opacity, bold, edge, background box, position, line spacing, "Blend with video", "Reveal as spoken", and "My look" file styling.
+**Subtitle look** (per profile): presets, font, size, colour, opacity, bold, edge, background box, position, line spacing, "Blend with video", "Reveal as spoken", and "My look" file styling. The apps add named presets of the profile's own.
 
 **SpeechDock** (the owner's own service): optional address under Settings › Integrations, off when empty. Supplies English word timing for "Reveal as spoken". Not verified on a real TV.
 

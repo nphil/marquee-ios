@@ -110,8 +110,15 @@ extension XCTestCase {
         rounded.tap()
         try snap("subtitle-fonts-\(suffix)", turned: turned)
         goBack(from: "Font", in: app)
-        reveal("style.moreOptions", in: app).tap()
-        waitForBar("More options", in: app)
+        // The changed font offers to save the look, and `reveal` would drag from on top of that button.
+        let more = element("style.moreOptions", in: app)
+        for _ in 0..<8 where !(more.exists && more.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(
+                forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
+                withVelocity: .slow, thenHoldForDuration: 0)
+        }
+        more.tap()
+        waitForBar("More Options", in: app)
         XCTAssertTrue(element("style.reveal", in: app).exists)
         try snap("subtitle-more-options-\(suffix)", turned: turned)
     }
@@ -165,10 +172,7 @@ extension XCTestCase {
         reveal("subtitles.style", in: app).tap()
         waitForBar("Subtitle Style", in: app)
         try snap("acct-08-subtitle-style-\(suffix)", turned: turned)
-        tap("style.preset", in: app)
-        let highContrast = app.buttons["High Contrast"]
-        XCTAssertTrue(highContrast.waitForExistence(timeout: 5), "No High Contrast preset")
-        highContrast.tap()
+        presetTile("style.preset.highContrast", in: app).tap()
         try snap("acct-08b-subtitle-high-contrast-\(suffix)", turned: turned)
         goBack(from: "Subtitle Style", in: app)
         goBack(from: "Audio & Subtitles", in: app)
