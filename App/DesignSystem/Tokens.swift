@@ -69,6 +69,27 @@ enum PauseSize {
     static let trivia: CGFloat = 420
 }
 
+/// A person's page and their photos (DESIGN §8.11).
+enum PersonSize {
+    static let portraitMin: CGFloat = 300
+    /// At accessibility text sizes the portrait gives its height to the words.
+    static let portraitMinLarge: CGFloat = 220
+    static let portraitMax: CGFloat = 460
+    static let sideways = CGSize(width: 330, height: 262)
+    /// The least a poster takes.
+    static let poster: CGFloat = 96
+    static let barPhoto: CGFloat = 28
+    /// The column the biography's chevron stands in, kept clear of the text in both states.
+    static let chevron: CGFloat = 40
+    /// The strip under the photos: a thumbnail, and the height of the current one at its own shape.
+    static let thumb = CGSize(width: 32, height: 48)
+    static let thumbCurrent: CGFloat = 60
+    static let thumbSideways = CGSize(width: 22, height: 33)
+    static let thumbCurrentSideways: CGFloat = 44
+    /// The least the photo keeps when large words want the screen.
+    static let photoMin: CGFloat = 200
+}
+
 enum Radius {
     static let sheet: CGFloat = 28
     static let card: CGFloat = 24

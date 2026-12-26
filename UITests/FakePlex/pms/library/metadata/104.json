@@ -70,6 +70,36 @@
        }
       ]
      }
+    ],
+    "Guid": [
+     {
+      "id": "tmdb://9104"
+     }
+    ],
+    "Role": [
+     {
+      "id": 3021,
+      "tag": "Milo Vale",
+      "role": "The Salesman",
+      "thumb": "/art/tears-of-steel-poster.jpg"
+     },
+     {
+      "id": 3022,
+      "tag": "Ada Quill",
+      "role": "The Shepherd",
+      "thumb": "/art/sintel-poster.jpg"
+     },
+     {
+      "id": 3023,
+      "tag": "Jonas Pell",
+      "role": "The Ferryman",
+      "thumb": "/art/sprite-fright-poster.jpg"
+     },
+     {
+      "id": 3024,
+      "tag": "Nora Finch",
+      "role": "The Voice"
+     }
     ]
    }
   ]

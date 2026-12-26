@@ -86,7 +86,7 @@ Integrations (SpeechDock, Bazarr, Radarr, Sonarr, M-Ray, Chromecast, the direct 
 
 M-Ray's rules live in MarqueeCore (`MRayEngine`, `MRayTagLayout`), so the iPhone and Android apps behave alike: an app reports what its player does, measures its labels and draws the published state. On the iPhone `PlayerModel` reports each moment to `MRayCenter` (one per session, holding the settings and the engine), which hands the state back; `PlayerModel.showsMRay` decides whether `MRayLayer` stands in for `PlayerChrome`. VideoEngine does not report a stream's first keyframe, so none is sent for a remux.
 
-The performer page is the same split: `PersonPage` in MarqueeCore decides who the person is, what is listed and which photos show, and each app draws its `PersonPageState` and `PersonPhotosState`, running the page for as long as it is on screen.
+The performer page is the same split: `PersonPage` in MarqueeCore decides who the person is, what is listed and which photos show, and each app draws its `PersonPageState` and `PersonPhotosState`, running the page for as long as it is on screen. On the iPhone that is `App/Browse/Person/`: `PersonModel` runs the page, `PersonView` draws it in SwiftUI, and the photos are a view controller of their own (`PersonGalleryController`) that the page presents, because only UIKit's zoom transition can be told which part of a photo is the portrait it grows out of. The photos, their strip and zooming are UIKit scroll views that recycle their pictures; words and buttons over them are SwiftUI. `PersonGalleryModel` holds which photo is in place, and `PersonGalleryPresenter` the portrait on the page, which is another view after the phone is turned.
 
 ### Seerr requests
 

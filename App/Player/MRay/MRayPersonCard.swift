@@ -56,7 +56,7 @@ struct MRayPersonCard: View {
             header
                 .padding(.horizontal, inset)
             shelf
-            if inSheet, plexID != nil, titles?.isEmpty == false {
+            if inSheet, hasPage {
                 Button(action: seeAll) {
                     Text("See all titles")
                         .frame(maxWidth: .infinity)
@@ -137,14 +137,7 @@ struct MRayPersonCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     MRayHeading(text: "Also in your libraries")
                     Spacer(minLength: Space.s2)
-                    if !inSheet, plexID != nil, titles != nil {
-                        Button("See all", action: seeAll)
-                            .textRole(.footnoteStrong)
-                            .foregroundStyle(theme.accentText)
-                            .buttonStyle(.plain)
-                            .contentShape(Rectangle().inset(by: -Space.s4))
-                            .accessibilityIdentifier("mray.card.seeAll")
-                    }
+                    seeAllLink
                 }
                 .padding(.horizontal, inset)
                 posters(width: posterWidth(in: width))
@@ -152,12 +145,31 @@ struct MRayPersonCard: View {
         }
     }
 
+    /// The person's page has something to show: their titles here, or what TMDB knows of them.
+    private var hasPage: Bool { plexID != nil || person.tmdbID != nil }
+
+    @ViewBuilder
+    private var seeAllLink: some View {
+        if !inSheet, hasPage {
+            Button("See all", action: seeAll)
+                .textRole(.footnoteStrong)
+                .foregroundStyle(theme.accentText)
+                .buttonStyle(.plain)
+                .contentShape(Rectangle().inset(by: -Space.s4))
+                .accessibilityIdentifier("mray.card.seeAll")
+        }
+    }
+
     private func note(_ text: String) -> some View {
-        Text(text)
-            .textRole(.footnote)
-            .foregroundStyle(theme.ink2)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, inset)
+        HStack(alignment: .firstTextBaseline) {
+            Text(text)
+                .textRole(.footnote)
+                .foregroundStyle(theme.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: Space.s2)
+            seeAllLink
+        }
+        .padding(.horizontal, inset)
     }
 
     /// Whole posters and half of the next, so the row shows it goes on.
@@ -212,8 +224,9 @@ struct MRayPersonCard: View {
     }
 
     private func seeAll() {
-        guard let plexID else { return }
-        page = .person(id: plexID, name: person.name, thumb: person.photo)
+        var subject = PersonSubject(person, playing: model.item)
+        subject.plexPersonID = subject.plexPersonID ?? plexID
+        page = .person(subject)
     }
 
     private func load() async {
@@ -228,12 +241,12 @@ struct MRayPersonCard: View {
                 titles = []
                 return
             }
+            plexID = id
             let playing = [model.item.ratingKey, model.item.grandparentRatingKey].compactMap { $0 }
             let found = try await library.titles(ofPerson: id)
                 .filter { !playing.contains($0.ratingKey) }
                 .sorted { ($0.originallyAvailableAt ?? "\($0.year ?? 0)") > ($1.originallyAvailableAt ?? "\($1.year ?? 0)") }
             guard !Task.isCancelled else { return }
-            plexID = id
             titles = found
         } catch {
             guard !Task.isCancelled else { return }
@@ -245,12 +258,12 @@ struct MRayPersonCard: View {
 
 /// A page of the app opened from the person card.
 enum MRayPage: Identifiable {
-    case person(id: String, name: String, thumb: String?)
+    case person(PersonSubject)
     case title(PlexMetadata)
 
     var id: String {
         switch self {
-        case .person(let id, _, _): "person/\(id)"
+        case .person(let subject): subject.diagName
         case .title(let item): "title/\(item.ratingKey)"
         }
     }
@@ -271,7 +284,7 @@ private struct MRayBrowser: View {
         BrowseStack(tab: "player") {
             Group {
                 switch page {
-                case .person(let id, let name, let thumb): PersonView(id: id, name: name, thumb: thumb)
+                case .person(let subject): PersonView(subject: subject)
                 case .title(let item): DetailView(ratingKey: item.ratingKey)
                 }
             }

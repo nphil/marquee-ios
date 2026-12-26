@@ -72,8 +72,9 @@ final class ScrollMonitor: NSObject {
             // The page of another surface can report its idle late, after this one began.
             guard surface == self.surface else { return }
             isScrolling = false
-            self.surface = ""
+            // The report names the surface.
             if link != nil { stop(reason: "idle") }
+            self.surface = ""
             return
         }
         isScrolling = true

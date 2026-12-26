@@ -304,6 +304,11 @@ struct PersonPhotoRuleTests {
         #expect(photos[0].credit == "Wikimedia Commons · Public domain")
     }
 
+    @Test func smallTMDBHeadshotsAreAskedForAtPortraitSize() {
+        #expect(TMDBImage.portrait("https://image.tmdb.org/t/p/w185/face.jpg") == portraitURL)
+        #expect(TMDBImage.portrait("/library/people/1/thumb") == "/library/people/1/thumb")
+    }
+
     @Test func onlyTMDBAndResizedWikimediaPicturesAreLoaded() {
         #expect(PersonPhotos.isAllowed("https://image.tmdb.org/t/p/w780/a.jpg"))
         #expect(PersonPhotos.isAllowed("https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/x.jpg/960px-x.jpg"))

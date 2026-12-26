@@ -10,8 +10,8 @@ enum Route: Hashable {
     case hub(key: String, title: String)
     /// A watchlist title, which may or may not be on the server.
     case watchlist(PlexMetadata, zoomID: String? = nil)
-    /// A cast or crew member's titles in the libraries.
-    case person(id: String, name: String, thumb: String?)
+    /// Someone's own page: who they are, their photos and their titles.
+    case person(PersonSubject)
     /// A top-level place without a tab, opened from another page (DESIGN §7).
     case destination(Destination)
     /// A title on Seerr, to request or, once it is in Plex, to play.
@@ -32,7 +32,7 @@ enum Route: Hashable {
         case .item(let ratingKey, _): "item/\(ratingKey)"
         case .hub(let key, _): "hub/\(key)"
         case .watchlist(let item, _): "watchlist/\(item.ratingKey)"
-        case .person(let id, _, _): "person/\(id)"
+        case .person(let subject): subject.diagName
         case .destination(let destination): "destination/\(destination.rawValue)"
         case .seerrTitle(let title, _): "seerr/\(title.kind.rawValue)/\(title.tmdbID)"
         case .seerrBrowse: "seerr-browse"
@@ -42,6 +42,13 @@ enum Route: Hashable {
     /// Where tapping a title goes: a collection lists its titles, anything else opens its detail page.
     static func to(_ item: PlexMetadata, zoomID: String? = nil) -> Route {
         item.type == .collection ? .hub(key: item.key, title: item.title) : .item(ratingKey: item.ratingKey, zoomID: zoomID)
+    }
+}
+
+extension PersonSubject {
+    /// The person in the diagnostic log, by id rather than by name.
+    var diagName: String {
+        plexPersonID.map { "person/\($0)" } ?? tmdbID.map { "person/tmdb:\($0)" } ?? "person"
     }
 }
 

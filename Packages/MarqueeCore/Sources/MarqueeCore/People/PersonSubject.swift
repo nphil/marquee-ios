@@ -62,7 +62,7 @@ public struct PersonSubject: Sendable, Hashable, Codable {
     /// From M-Ray over `item`: a recognised person has a TMDB id, the title's own cast does not.
     public init(_ person: MRayPerson, playing item: PlexMetadata? = nil) {
         self.init(
-            name: person.name, portrait: person.photo, tmdbID: person.tmdbID, plexPersonID: person.plexPersonID,
+            name: person.name, portrait: TMDBImage.portrait(person.photo), tmdbID: person.tmdbID, plexPersonID: person.plexPersonID,
             character: person.character, plexTitle: item.flatMap(PlexTitle.init)
         )
     }
@@ -96,5 +96,12 @@ extension TMDBImage {
     static func profile(_ path: String?) -> String? {
         guard let path, path.hasPrefix("/") else { return nil }
         return "https://image.tmdb.org/t/p/w780\(path)"
+    }
+
+    /// The same TMDB picture at portrait size, for the small headshots M-Ray sends; any other address as it is.
+    static func portrait(_ address: String) -> String {
+        let base = "https://image.tmdb.org/t/p/"
+        guard address.hasPrefix(base), let slash = address.dropFirst(base.count).firstIndex(of: "/") else { return address }
+        return profile(String(address[slash...])) ?? address
     }
 }
