@@ -9,6 +9,7 @@
 #
 # LARGE_TEXT=1 does what CI's accessibility pass does (accessibility-large text and Increase Contrast).
 # RemoteScreenshotTests are left out: they need the LumaRemoteFakeTV package, which is not built here.
+# BackupPickerTests need a Mac (`ios.yml` with `tests`): the Files screens crash in this simulator.
 set -euo pipefail
 [ $# -gt 0 ] || { sed -n '2,12p' "$0"; exit 2; }
 

@@ -29,6 +29,9 @@ public enum BackupFormat {
     static let cipher = "chacha20poly1305"
     static let kdf = "pbkdf2-hmac-sha256"
 
+    /// The one file automatic backup keeps up to date: undated, since its contents change.
+    public static let automaticFileName = "Marquee Automatic Backup.\(fileExtension)"
+
     /// `Marquee Backup 2026-11-25.marqueebackup`
     public static func fileName(on date: Date) -> String {
         let formatter = DateFormatter()

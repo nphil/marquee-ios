@@ -32,4 +32,20 @@ final class BackupPickerTests: XCTestCase {
         tap("restore.cancel", in: app)
         waitForBar("Backup & Sync", in: app)
     }
+
+    /// Turning it on must lead to a screen with folders and Save, not to a list of files with no way on.
+    @MainActor
+    func testAutomaticBackupAsksWhereToSave() throws {
+        let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine")
+        openSettings(in: app)
+        reveal("settings.backup", in: app).tap()
+        XCTAssertTrue(reveal("backup.auto.existing", in: app).exists)
+        element("backup.auto", in: app).switches.firstMatch.tap()
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "Automatic backup must open the save screen")
+        try snap("backup-automatic-save")
+        save.tap()
+        XCTAssertTrue(element("backup.file", in: app).waitForExistence(timeout: 20), "The saved file must be kept up to date")
+        XCTAssertTrue(element("backup.fileChange", in: app).exists)
+    }
 }
