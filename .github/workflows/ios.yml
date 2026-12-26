@@ -43,9 +43,34 @@ jobs:
         # Optimised, as phones run it.
         run: swift test -c release -Xswiftc -enable-testing --package-path Packages/MarqueeCore
 
+  # Some of the Macs stall every test launch of the Live engine job, three attempts in a row (2026-12-26), and a
+  # release waits for that job. The package has no source outside its folder, so the last release's result holds
+  # until the folder changes.
+  changes:
+    name: Changes
+    if: ${{ !inputs.tests }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      live: ${{ steps.live.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Live engine since the last release
+        id: live
+        run: |
+          LATEST=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --merged HEAD --sort=-v:refname | head -1)
+          CHANGED=true
+          if [ -n "$LATEST" ] && git diff --quiet "$LATEST" HEAD -- Packages/MarqueeLive; then CHANGED=false; fi
+          echo "Packages/MarqueeLive changed since ${LATEST:-no release}: $CHANGED"
+          echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
+
   live:
     name: Live engine
-    if: ${{ !inputs.tests }}
+    needs: changes
+    if: ${{ needs.changes.outputs.live == 'true' }}
     runs-on: xcode-27
     # Room for a stalled attempt and its retry; each attempt has its own limit (tools/stall_guard.py).
     timeout-minutes: 60
@@ -479,7 +504,7 @@ jobs:
     name: UI tests on the smallest and largest iPhone
     # After the shards, passed or failed, so it never adds a fourth Mac to theirs.
     needs: [app, live, ui]
-    if: ${{ !cancelled() && needs.app.result == 'success' && needs.live.result == 'success' && !contains(github.event.head_commit.message, '[skip ui]') }}
+    if: ${{ !cancelled() && needs.app.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.live.result) && !contains(github.event.head_commit.message, '[skip ui]') }}
     runs-on: xcode-27
     # Measured 2026-11-10 with every test passing: about 33 min per size (the three subtitle flows take 5-7 min
     # each) after a 10 min build; 75 min cut the second size two tests short.
@@ -635,8 +660,11 @@ jobs:
   release:
     name: Release
     # UI acceptance continues after package checks and the device build publish the release.
-    needs: [core, live, app]
-    if: github.ref == 'refs/heads/main'
+    needs: [changes, core, live, app]
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.changes.result == 'success'
+      && needs.core.result == 'success' && needs.app.result == 'success'
+      && (needs.live.result == 'success' || (needs.live.result == 'skipped' && needs.changes.outputs.live == 'false')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
