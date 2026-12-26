@@ -613,7 +613,6 @@ struct TitlePage: View {
                     Button("Delete…", systemImage: "trash", role: .destructive) {
                         deleting = .title(item)
                     }
-                    .accessibilityIdentifier("detail.delete")
                 }
             }
         } label: {

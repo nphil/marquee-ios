@@ -59,7 +59,17 @@ extension XCTestCase {
     @MainActor
     func openFromProfile(_ place: String, in app: XCUIApplication) {
         tap("profile.button", in: app)
-        tap("profile.\(place)", in: app)
+        profileItem(place, in: app).tap()
+    }
+
+    /// A menu keeps no identifiers, so its rows are known by their words.
+    @MainActor
+    func profileItem(_ place: String, in app: XCUIApplication) -> XCUIElement {
+        let titles = ["watchlist": "Watchlist", "myRequests": "My Requests", "saved": "Saved", "settings": "Settings",
+                      "movies": "Movies", "shows": "TV Shows", "discover": "Discover"]
+        let item = app.buttons[titles[place] ?? place].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "No \(place) in the profile menu")
+        return item
     }
 
     /// Search opens from any page with its field ready to type.

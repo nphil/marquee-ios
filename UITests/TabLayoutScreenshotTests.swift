@@ -88,10 +88,10 @@ extension XCTestCase {
 
         tap("profile.button", in: app)
         for place in ["watchlist", "myRequests", "saved", "movies", "shows", "discover", "settings"] {
-            waitFor("profile.\(place)", in: app)
+            _ = profileItem(place, in: app)
         }
         try snap("places-05-profile-menu-\(suffix)")
-        tap("profile.movies", in: app)
+        profileItem("movies", in: app).tap()
         waitForBar("Movies", in: app)
         waitFor("finder.search", in: app)
         try snap("places-06-movies-pushed-\(suffix)")

@@ -16,7 +16,7 @@ struct FinderTools: ToolbarContent {
             Button {
                 openRoute(.search(finder.place))
             } label: {
-                Label("Search", systemImage: "magnifyingglass")
+                ToolGlyph(title: "Search", systemImage: "magnifyingglass")
             }
             .accessibilityIdentifier("finder.search")
             if canFind {
@@ -40,7 +40,7 @@ struct FinderTools: ToolbarContent {
 private struct ToolGlyph: View {
     let title: String
     let systemImage: String
-    let isOn: Bool
+    var isOn = false
     @Environment(\.theme) private var theme
 
     var body: some View {

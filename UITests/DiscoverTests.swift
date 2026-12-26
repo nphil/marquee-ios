@@ -112,7 +112,7 @@ final class DiscoverTests: XCTestCase {
     func testMyRequests() throws {
         let app = launchDiscover(mode: "dark", arguments: ["-marquee.uitest.seerrLeaves", "YES"])
         tap("profile.button", in: app)
-        waitFor("profile.myRequests", in: app)
+        _ = profileItem("myRequests", in: app)
         try snap("discover-30-profile-menu-rose-pine")
         app.buttons["My Requests"].firstMatch.tap()
         waitForBar("My Requests", in: app)
@@ -163,7 +163,7 @@ final class DiscoverTests: XCTestCase {
         let app = launchDiscover(mode: "light")
         open(tab: "Discover", title: "Discover", in: app)
         waitFor("seerr.poster.movie/9101", in: app)
-        reveal("seerr.genre.movie.35", in: app).tap()
+        reveal("seerr.genre.movie.16", in: app).tap()
         waitFor("finder.count", in: app)
         waitFor("finder.sort", in: app)
         try snap("discover-36-genre-dawn")

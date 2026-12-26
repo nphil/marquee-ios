@@ -93,7 +93,7 @@ private struct RequestShelf: View {
         VStack(alignment: .leading, spacing: 0) {
             if let entries = requests.entries, !entries.isEmpty {
                 VStack(alignment: .leading, spacing: Space.s3) {
-                    ShelfHeader(title: "My requests", seeAll: .destination(.requests))
+                    ShelfHeader(title: "My Requests", seeAll: .destination(.requests))
                     RequestsAway()
                         .padding(.horizontal, Space.inset)
                     ScrollView(.horizontal) {

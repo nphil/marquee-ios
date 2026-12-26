@@ -62,7 +62,7 @@ final class TitlePageTests: XCTestCase {
     func testSeasons() throws {
         let app = launchDiscover(mode: "dark")
         search("Northbound", in: app)
-        tap("seerr.poster.tv/9203", in: app)
+        tap("search.result.tv/9203", in: app)
         waitFor("title.season.all", in: app)
         XCTAssertTrue(element("title.season.all", in: app).isSelected)
         tap("title.season.1", in: app)
@@ -111,7 +111,7 @@ final class TitlePageTests: XCTestCase {
     func testThemeOpensItsTitles() throws {
         let app = launchDiscover(mode: "dark")
         search("Wing It", in: app)
-        tap("seerr.poster.movie/9101", in: app)
+        tap("search.result.movie/9101", in: app)
         waitFor("title.download", in: app)
         let theme = reveal("title.theme.9882", in: app)
         try snap("title-24-themes-rose-pine")
@@ -147,7 +147,7 @@ final class TitlePageAccessibilityScreenshots: XCTestCase {
     func testSeasons() throws {
         let app = launchDiscover(mode: "dark")
         search("Northbound", in: app)
-        reveal("seerr.poster.tv/9203", in: app).tap()
+        reveal("search.result.tv/9203", in: app).tap()
         _ = reveal("title.download", in: app)
         try snap("title-52-seasons-ax-rose-pine")
     }

@@ -23,14 +23,11 @@ struct ProfileButton: View {
             Section {
                 ForEach(places) { place in
                     Button(place.title, systemImage: place.systemImage) { openDestination(place) }
-                        .accessibilityIdentifier("profile.\(place.rawValue)")
                 }
             }
             Section {
                 Button("Switch Profile", systemImage: "person.2") { switchesProfile = true }
-                    .accessibilityIdentifier("profile.switch")
                 Button("Settings", systemImage: "gearshape") { session.showsSettings = true }
-                    .accessibilityIdentifier("profile.settings")
             }
         } label: {
             // The photo, a gap and a 2 pt ring fill exactly the bar item's height (`Size.barButton`); a taller

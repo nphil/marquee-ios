@@ -156,7 +156,21 @@ struct ScoreLine: View {
     }
 
     var body: some View {
-        HStack(spacing: Space.s2) {
+        // All three on a wide poster, closer together on a narrow one; the audience goes before a number is cut.
+        ViewThatFits(in: .horizontal) {
+            marks(spacing: Space.s2)
+            marks(spacing: Space.s1)
+            marks(spacing: Space.s2, withAudience: false)
+        }
+        .textRole(.caption)
+        .monospacedDigit()
+        .foregroundStyle(theme.ink2)
+        .lineLimit(1)
+        .accessibilityHidden(true)
+    }
+
+    private func marks(spacing: CGFloat, withAudience: Bool = true) -> some View {
+        HStack(spacing: spacing) {
             if let star {
                 mark("star.fill", theme.warning, star.formatted(.number.precision(.fractionLength(1))))
             }
@@ -166,14 +180,9 @@ struct ScoreLine: View {
                     Text("\(critics)")
                 }
             }
-            if let audience { mark("person.2.fill", theme.positive, "\(audience)") }
+            if withAudience, let audience { mark("person.2.fill", theme.positive, "\(audience)") }
             if star == nil, critics == nil, audience == nil { Text(" ") }
         }
-        .textRole(.caption)
-        .monospacedDigit()
-        .foregroundStyle(theme.ink2)
-        .lineLimit(1)
-        .accessibilityHidden(true)
     }
 
     private func mark(_ symbol: String, _ tint: Color, _ text: String) -> some View {
