@@ -51,7 +51,8 @@ final class WatchedShowTests: XCTestCase {
         try snap("watched-04-show-marked-dark")
 
         pop(to: "Search", in: app)
-        pop(to: "Home", in: app)
+        pop(to: "Discover", in: app)
+        open(tab: "Home", title: "Home", in: app)
         XCTAssertTrue(
             element("continue.212", in: app).waitForNonExistence(timeout: 10),
             "The show's episode is still in Continue Watching"

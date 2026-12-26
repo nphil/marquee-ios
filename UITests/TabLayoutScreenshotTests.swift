@@ -22,7 +22,7 @@ final class TabLayoutScreenshotTests: XCTestCase {
         _ = openSearch(in: app)
         // The field's own Close first: it stands where the page's back button does until then.
         app.buttons["Close"].firstMatch.tap()
-        pop(to: "Home", in: app)
+        pop(to: "Discover", in: app)
 
         // Movies: another library of films, the collections and what the server recommends.
         openTab("Movies", in: app)

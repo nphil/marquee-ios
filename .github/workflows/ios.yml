@@ -40,7 +40,8 @@ jobs:
         run: python3 -B tools/check_themes.py Resources/themes.json
 
       - name: MarqueeCore tests
-        run: swift test --package-path Packages/MarqueeCore
+        # Optimised, as phones run it.
+        run: swift test -c release -Xswiftc -enable-testing --package-path Packages/MarqueeCore
 
   live:
     name: Live engine

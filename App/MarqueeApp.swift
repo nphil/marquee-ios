@@ -14,6 +14,9 @@ struct MarqueeApp: App {
         Diag.start()
         // Live TV's timeshift buffers go with their stream; a run that crashed or that the system ended left its own.
         TimeshiftBuffer.removeLeftovers()
+        #if DEBUG
+        StackWatch.install()
+        #endif
         let session = AppSession()
         let alerts = RecordingAlerts(defaults: .standard)
         alerts.watch = { [weak session] in

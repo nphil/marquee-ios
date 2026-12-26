@@ -3,12 +3,16 @@ import XCTest
 /// Discover and what every page shares with it: Search, Refine and Moods, against the fake Seerr
 /// (`FakeSeerr`), which answers a filter with the titles that pass it.
 final class DiscoverTests: XCTestCase {
-    /// A heist tonight: from Home to one title that is not in the library, by a mood and two filters.
+    /// A heist tonight: from Movies to one title that is not in the library, by a mood and two filters.
     @MainActor
-    func testHeistFromHome() throws {
+    func testHeistFromMovies() throws {
         let app = launchDiscover(mode: "dark")
         waitFor("poster.102", in: app)
+        for tool in ["finder.search", "finder.refine", "finder.moods"] {
+            XCTAssertFalse(element(tool, in: app).exists, "\(tool) is on Home")
+        }
         try snap("discover-10-home-rose-pine")
+        open(tab: "Movies", title: "Movies", in: app)
         tap("finder.moods", in: app)
         let mood = app.buttons["Heists"].firstMatch
         XCTAssertTrue(mood.waitForExistence(timeout: 5), "No Heists among the moods")
@@ -47,11 +51,11 @@ final class DiscoverTests: XCTestCase {
         try snap("title-02-requested-rose-pine")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
-        // One chip goes, then all; Home's own rows are back.
+        // One chip goes, then all; the library is back.
         tap("finder.chip.Comedy", in: app)
         XCTAssertTrue(element("finder.chip.Comedy", in: app).waitForNonExistence(timeout: 5))
         tap("finder.clear", in: app)
-        waitFor("continue.212", in: app)
+        waitFor("poster.101", in: app)
     }
 
     /// Something cosy from what is there: the owned titles come first and open their own page.
@@ -249,7 +253,7 @@ final class DiscoverAccessibilityScreenshots: XCTestCase {
 extension XCTestCase {
     /// Signed in with Seerr, Radarr, Sonarr, NZBGet and MDBList set up.
     @MainActor
-    func launchDiscover(mode: String, arguments: [String] = []) -> XCUIApplication {
+    func launchDiscover(mode: String, arguments: [String] = [], waitingFor bar: String? = "Home") -> XCUIApplication {
         launch(matchSystem: false, fixedMode: mode, dark: "rose-pine", arguments: [
             "-marquee.fakeSignedIn", "YES",
             "-marquee.uitest.seerr", "http://seerr.local:5055",
@@ -257,7 +261,7 @@ extension XCTestCase {
             "-marquee.uitest.sonarr", "http://sonarr.local:8989",
             "-marquee.uitest.nzbget", "http://nzbget.local:6789",
             "-marquee.uitest.mdblist", "YES",
-        ] + arguments)
+        ] + arguments, waitingFor: bar)
     }
 
     /// Discover scrolled to a shelf's poster that can be pressed.
