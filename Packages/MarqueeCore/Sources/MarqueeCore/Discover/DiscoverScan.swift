@@ -153,7 +153,7 @@ public final class DiscoverScan {
             return pages.compactMap { found[$0] }
         }
         var next = results
-        let fresh = found.flatMap(\.titles).filter { next.seen.insert($0.tmdbID).inserted }
+        let fresh = found.flatMap(\.titles).filter { next.seen.insert($0.tmdbID).inserted && filter.allowsGenres(of: $0) }
         let titles = try await filter.aboveFloor(fresh, scores: scores)
         next.more += titles.filter {
             !$0.isPartlyInPlex && $0.showsInDiscover(realFilmsOnly: filter.realFilmsOnly, today: today)

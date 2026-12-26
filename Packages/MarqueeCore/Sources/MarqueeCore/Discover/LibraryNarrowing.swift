@@ -55,6 +55,11 @@ extension DiscoverFilter {
             let keys = sectionGenres.filter { wanted.contains(Self.folded($0.title)) }.map(\.key)
             if keys.isEmpty { matchesNothing = true } else { add("genre", keys.joined(separator: ",")) }
         }
+        if !droppedGenres.isEmpty {
+            let unwanted = Set(droppedGenres.flatMap(Self.plexGenreNames(tmdbID:)))
+            let keys = sectionGenres.filter { unwanted.contains(Self.folded($0.title)) }.map(\.key)
+            if !keys.isEmpty { add("genre!", keys.joined(separator: ",")) }
+        }
         // Plex's `>>=` and `<<=` are strictly greater and less.
         if let from = years?.from { add("year>>", String(from - 1)) }
         if let to = years?.to { add("year<<", String(to + 1)) }
@@ -129,7 +134,7 @@ extension DiscoverFilter {
 extension PlexLibrary {
     /// `base` narrowed by `filter`, reading the library's genres and languages only when it asks for them.
     public func narrowing(in sectionKey: String, base: SectionQuery, by filter: DiscoverFilter) async throws -> LibraryNarrowing {
-        async let genres = filter.genres.isEmpty ? [] : self.genres(in: sectionKey)
+        async let genres = filter.genres.isEmpty && filter.droppedGenres.isEmpty ? [] : self.genres(in: sectionKey)
         let needsLanguages = filter.language != nil && filter.language != DiscoverFilter.anyLanguage
         async let languages = needsLanguages
             ? audioLanguages(in: sectionKey, type: filter.kind == .movie ? .movie : .episode) : []
