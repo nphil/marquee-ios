@@ -74,7 +74,7 @@ Other: `UITests/` (UI tests; `UITests/FakePlex/` fixtures and rules in its `READ
 
 - Theme gate (Python 3): `python3 -B tools/check_themes.py Resources/themes.json` must print `RESULT: PASS`.
 - MarqueeCore on Linux, about 30 seconds, needs a Swift 6.2+ toolchain (swift.org tarball; Xcode is not needed): `swift test --build-system native --package-path Packages/MarqueeCore --scratch-path <dir>`. This is the check to run before pushing Core changes. Use `--filter` for one suite.
-- MarqueeLive and the App cannot build on Linux (FFmpeg is iOS only). They build and test only in CI: push to `main`, then watch the run (`gh run list`, `gh run watch`).
+- MarqueeLive and the App cannot build on Linux (FFmpeg is iOS only). They build and test in CI: push to `main`, then watch the run (`gh run list`, `gh run watch`). Chosen UI tests also run without a Mac, see "FakePlex and UI tests".
 - CI (`.github/workflows/ios.yml`, runner image `xcode-27`, Xcode 27.1, iPhone 18 Pro simulator on iOS 27.0), about 30 minutes end to end (it was about 80 when one runner did everything):
   - `core`: theme check and Core tests. Every simulator job builds first and boots its simulator afterwards, with two minutes to settle before the tests: builds beside a booting simulator froze the whole Mac. The UI jobs' builds have a time limit too (`tools/stall_guard.py`). `live`: Live engine tests on the simulator; resolution, the test build and each test attempt have time limits (`tools/stall_guard.py`), and a stalled test attempt runs again on an erased simulator (three at most, a test failure never). `app`: XcodeGen and the unsigned Release IPA (an IPA under 6 MB fails the build).
   - `plan` then `ui` (matrix): `tools/ui-shards.py` lists every UI test in `UITests/*.swift` and splits them over 4 runners, one simulator each, balanced by measured seconds per test. A new test needs no listing; one that is not in the table in `tools/ui-shards.py` is counted as 120 s, so add its measured time after its first run. Each shard runs its tests with the standard screenshots, then (when the accessibility pass is on) the Increase Contrast and accessibility-text-size variants, and retries a failed test once. Two simulators on one runner was tried and is slower (tests about 2x slower, launch timeouts), so do not raise the per-runner count. The runner pool holds 4 concurrent xcode-27 jobs and `core`, `app` and `live` take slots early, so more than 4 shards just queue.
@@ -89,6 +89,12 @@ Other: `UITests/` (UI tests; `UITests/FakePlex/` fixtures and rules in its `READ
 ## FakePlex and UI tests
 
 Debug builds only (`#if DEBUG`). The UI tests set `MARQUEE_FAKE_PLEX` to `UITests/FakePlex/` and a request reads the matching JSON fixture (rules in `UITests/FakePlex/README.md`). Launch arguments such as `-marquee.fakeSignedIn YES`, `-marquee.fakeServerList`, `-marquee.uitest.play`, `-marquee.uitest.fakeTuner` set up a screen directly; `StillFrameBackend` stands in for AVPlayer because the simulator decodes no video. A new behaviour needs a fixture and a screenshot or assertion there, and an Increase Contrast / accessibility-size variant when it adds a screen.
+
+**One class or test without a Mac, before pushing:** `tools/ui-tests-linux/run.sh PersonScreenshotTests MRayScreenshotTests/testNamesOnFacesDawn` builds the checkout it stands in, compiles the UI tests on Linux and runs the named ones in the iPhone simulator of a Linux PC, at 40 to 100 s per test. `LARGE_TEXT=1` in front does CI's accessibility pass; use it for the `…AccessibilityScreenshots` classes. Pictures, the log and a recording of each failed test land in `build/ui-tests/`.
+
+- There is one simulator. The script queues behind another checkout's run; `ios-sim open` by hand does not, and replaces the app under a running test. Exit code 3 means the PC is in use: try later or use CI.
+- `RemoteScreenshotTests` and `RemoteAccessibilityScreenshots` do not run there (no `LumaRemoteFakeTV`). Video, symbols the app draws itself and frame rates are judged in CI or on a phone.
+- A test here finds elements that are only invisible (opacity 0); ask for `hittable`, and tap the coordinate of a control that is still fading in.
 
 ## Reading a phone's log
 

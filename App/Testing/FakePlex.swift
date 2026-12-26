@@ -183,10 +183,7 @@ struct FakePlexRouter {
         let path = url.path(percentEncoded: false)
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let method = request.httpMethod ?? "GET"
-        if prefix(for: host) == "mray" {
-            Self.mrayRequests.withLock { $0 += 1 }
-            if path == "/v1/photos" { Self.photoRequests.withLock { $0 += 1 } }
-        }
+        if prefix(for: host) == "mray" { Self.mrayRequests.withLock { $0 += 1 } }
         // Wikimedia's resized pictures: the part after `/thumb` names the file.
         if host == "upload.wikimedia.org", let thumb = path.range(of: "/thumb/") {
             return .success(image(at: String(path[thumb.upperBound...])))
@@ -277,9 +274,6 @@ struct FakePlexRouter {
 
     /// Requests an M-Ray server has had, for the test that it gets none while off.
     static let mrayRequests = Mutex(0)
-
-    /// Those for a person's photos, for the same reason.
-    static let photoRequests = Mutex(0)
 
     /// The paths written to so far as `a_b` for `/a/b`, latest last, each once.
     private static let writes = Mutex<[String]>([])

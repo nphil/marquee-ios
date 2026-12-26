@@ -103,8 +103,7 @@ final class PlaybackProbe {
         fields["quality"] = "\(session.settings.quality)"
         fields["background"] = inBackground ? "1" : "0"
         fields["mray"] = String(FakePlexRouter.mrayRequests.withLock { $0 })
-        fields["photos"] = String(FakePlexRouter.photoRequests.withLock { $0 })
-        let value = ["key", "time", "playing", "mode", "offer", "quality", "background", "mray", "photos", "events"]
+        let value = ["key", "time", "playing", "mode", "offer", "quality", "background", "mray", "events"]
             .compactMap { name in fields[name].map { "\(name)=\($0)" } }.joined(separator: ";")
         if label.accessibilityValue != value { label.accessibilityValue = value }
     }
