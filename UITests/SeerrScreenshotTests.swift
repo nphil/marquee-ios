@@ -20,9 +20,9 @@ final class SeerrScreenshotTests: XCTestCase {
         field.tap()
         field.typeText("Wing")
         waitFor("seerr.poster.movie/9101", in: app)
-        // Plex already has one result and another has too few votes for a real film.
+        // Plex already has one result. The barely rated one was asked for by name, so it is listed.
         XCTAssertFalse(element("seerr.poster.movie/9102", in: app).exists)
-        XCTAssertFalse(element("seerr.poster.movie/9106", in: app).exists)
+        XCTAssertTrue(element("seerr.poster.movie/9106", in: app).exists)
         tap("seerr.poster.movie/9101", in: app)
         XCTAssertTrue(app.buttons["Request"].firstMatch.waitForExistence(timeout: 10))
     }

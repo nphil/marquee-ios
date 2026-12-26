@@ -22,7 +22,6 @@ struct RequestsView: View {
         var client: ObjectIdentifier?
         var attempt: Int
         var extra: String = ""
-        var realFilmsOnly = true
     }
     private var query: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -81,16 +80,15 @@ struct RequestsView: View {
             guard let client else { return }
             await loadRequests(client)
         }
-        .task(id: LoadID(client: clientID, attempt: searchAttempt, extra: query, realFilmsOnly: session.seerr.realFilmsOnly)) {
+        .task(id: LoadID(client: clientID, attempt: searchAttempt, extra: query)) {
             guard let client, !query.isEmpty else { return }
             let words = query
-            let realFilmsOnly = session.seerr.realFilmsOnly
             searchResults = nil
             searchError = nil
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             do {
-                let titles = try await client.search(words, realFilmsOnly: realFilmsOnly)
+                let titles = try await client.search(words)
                 guard !Task.isCancelled else { return }
                 searchQuery = words
                 searchResults = titles

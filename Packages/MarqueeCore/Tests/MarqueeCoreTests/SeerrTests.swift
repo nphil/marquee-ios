@@ -248,7 +248,10 @@ struct SeerrTests {
                     Self.film(1, ["mediaInfo": ["status": 5]]), Self.film(2, ["mediaInfo": ["status": 1, "status4k": 5]]),
                     ["id": 3, "mediaType": "tv", "name": "Some seasons", "posterPath": "/s.jpg", "mediaInfo": ["status": 4]],
                 ]])
-                : json(["page": 2, "totalPages": 2, "results": [Self.film(4)]])
+                // Searched for by name, a barely rated TV movie is found; a title without a poster is not.
+                : json(["page": 2, "totalPages": 2, "results": [
+                    Self.film(4, ["voteCount": 3, "genreIds": [10770]]), ["id": 5, "mediaType": "movie", "title": "No poster"],
+                ]])
         }
         #expect(try await client.search("film").map(\.tmdbID) == [3, 4])
         #expect(await transport.requests(to: "/api/v1/search").count == 2)

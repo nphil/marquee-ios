@@ -122,16 +122,16 @@ public actor SeerrClient {
         }
     }
 
-    /// Discover's search: what Plex does not have yet. Reads further pages of Seerr's results while
-    /// too few are left.
-    public func search(_ text: String, realFilmsOnly: Bool = true) async throws -> [SeerrTitle] {
+    /// Discover's search: what Plex does not have yet. A title searched for by name is never filtered
+    /// as a real film or not. Reads further pages of Seerr's results while too few are left.
+    public func search(_ text: String) async throws -> [SeerrTitle] {
         var found: [SeerrTitle] = []
         var seen = Set<SeerrTitle.ID>()
         for number in 1...3 {
             let query = [URLQueryItem(name: "query", value: text), URLQueryItem(name: "page", value: String(number))]
             let page = try await titlePage("/api/v1/search", query, requested: number)
             found += page.titles.filter {
-                $0.showsInDiscover(realFilmsOnly: realFilmsOnly) && !$0.isInPlex && seen.insert($0.id).inserted
+                $0.showsInDiscover(realFilmsOnly: false) && !$0.isInPlex && seen.insert($0.id).inserted
             }
             if found.count >= 20 || !page.hasMore { break }
         }

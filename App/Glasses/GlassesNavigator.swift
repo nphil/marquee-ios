@@ -857,7 +857,7 @@ final class GlassesNavigator {
         searchTask = Task { [weak self, weak page] in
             try? await Task.sleep(for: Self.searchDelay)
             guard !Task.isCancelled, let self, let page else { return }
-            async let requests = Self.seerrSearch(client, text, realFilmsOnly: session.seerr.realFilmsOnly)
+            async let requests = Self.seerrSearch(client, text)
             let hubs = (try? await library.search(text, limit: 20)) ?? []
             var rows = keys
             for hub in hubs {
@@ -874,9 +874,9 @@ final class GlassesNavigator {
         }
     }
 
-    private static func seerrSearch(_ client: SeerrClient?, _ text: String, realFilmsOnly: Bool) async -> [SeerrTitle]? {
+    private static func seerrSearch(_ client: SeerrClient?, _ text: String) async -> [SeerrTitle]? {
         guard let client else { return nil }
-        return try? await client.search(text, realFilmsOnly: realFilmsOnly)
+        return try? await client.search(text)
     }
 
     private func requestTile(_ title: SeerrTitle) -> GlassesTile {

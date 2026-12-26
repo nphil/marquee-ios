@@ -121,7 +121,7 @@ extension SeerrTitle {
     /// Plex has a whole copy. A series with only some seasons stays requestable.
     var isInPlex: Bool { media?.status == .available || media?.status4K == .available }
 
-    /// Whether Discover lists the title on a shelf or in results. A title without a poster never is.
+    /// Whether Discover lists the title. Search passes false: see `SeerrClient.search`. A title without a poster never is.
     /// Runtime is Seerr's to filter (see `SeerrBrowseQuery`); lists it cannot filter keep short films.
     func showsInDiscover(realFilmsOnly: Bool, today: Date = Date()) -> Bool {
         guard let posterPath, !posterPath.isEmpty else { return false }
