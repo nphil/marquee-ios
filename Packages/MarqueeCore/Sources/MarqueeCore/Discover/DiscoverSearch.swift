@@ -21,6 +21,7 @@ public struct TitleScores: Sendable, Hashable, Codable {
         case .tmdb: tmdb
         case .imdb: imdb
         case .rottenTomatoes: rottenTomatoes.map(Double.init)
+        case .rottenAudience: rottenAudience.map(Double.init)
         case .metacritic: metacritic.map(Double.init)
         }
     }
@@ -68,25 +69,42 @@ extension DiscoverFilter {
         add("genre", genres.isEmpty ? nil : genres.map(String.init).joined(separator: "|"))
         add("keywords", keywordParameter)
         add("language", language)
+        let now = Self.isoDate(today)
+        var from = years?.from.map { "\($0)-01-01" }
+        // TMDB wants both ends of a date range or none; Seerr fills in the missing one.
         var to = years?.to.map { "\($0)-12-31" }
-        // "Newest" is the newest out, not the furthest announced.
-        if sort == .newest {
-            let now = SeerrBrowseQuery.isoDate(today)
+        if upcoming {
+            from = max(from ?? now, now)
+        } else if sort == .newest {
+            // "Newest" is the newest out, not the furthest announced.
             to = min(to ?? now, now)
         }
         let dates = kind == .movie ? ("primaryReleaseDateGte", "primaryReleaseDateLte") : ("firstAirDateGte", "firstAirDateLte")
-        add(dates.0, years?.from.map { "\($0)-01-01" })
+        add(dates.0, from)
         add(dates.1, to)
-        let floor = rating?.source == .tmdb ? rating?.minimum : nil
+        // A film not out yet has few votes and often no running time.
+        let realFilms = realFilmsOnly && kind == .movie && !upcoming
+        let floor = minimum(.tmdb)
         add("voteAverageGte", floor)
-        let votes = sort == .topRated || floor != nil ? SeerrBrowseQuery.voteFloor : nil
-        add("voteCountGte", realFilmsOnly && kind == .movie ? SeerrTitle.realFilmVotes : votes)
+        let votes = sort == .topRated || floor != nil ? Self.voteFloor : nil
+        add("voteCountGte", realFilms ? SeerrTitle.realFilmVotes : votes)
         if kind == .movie {
             let minutes = length?.minutes
-            add("withRuntimeGte", realFilmsOnly ? max(minutes?.min ?? 0, SeerrTitle.realFilmMinutes) : minutes?.min)
+            add("withRuntimeGte", realFilms ? max(minutes?.min ?? 0, SeerrTitle.realFilmMinutes) : minutes?.min)
             add("withRuntimeLte", minutes?.max)
         }
+        add("watchRegion", streaming?.region)
+        add("watchProviders", streaming?.provider)
         return items
+    }
+
+    /// A score from a few votes says little, so rating sorts and rating floors ignore titles with fewer.
+    static let voteFloor = 100
+
+    /// `YYYY-MM-DD` in the device's calendar, which is where "today" is meant.
+    static func isoDate(_ date: Date) -> String {
+        let parts = Calendar(identifier: .gregorian).dateComponents(in: .current, from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 1970, parts.month ?? 1, parts.day ?? 1)
     }
 }
 
@@ -151,15 +169,18 @@ extension SeerrClient {
 extension DiscoverFilter {
     /// Throws before anything is read when the floor's source is off: a floor silently dropped would mislead.
     func requireScores(_ scores: (any ScoreProvider)?) throws {
-        if rating?.source.needsMDBList == true, scores == nil { throw DiscoverError.ratingSourceOff }
+        if !listFloors.isEmpty, scores == nil { throw DiscoverError.ratingSourceOff }
     }
 
-    /// The titles that pass a score floor from an MDBList source; Seerr has applied TMDB's.
+    /// The titles that pass every floor from an MDBList source; Seerr has applied TMDB's.
     func aboveFloor(_ titles: [SeerrTitle], scores: (any ScoreProvider)?) async throws -> [SeerrTitle] {
-        guard let floor = rating, floor.source.needsMDBList else { return titles }
+        let floors = listFloors
+        guard !floors.isEmpty else { return titles }
         guard let scores else { throw DiscoverError.ratingSourceOff }
         guard !titles.isEmpty else { return [] }
         let found = try await scores.scores(kind, tmdbIDs: titles.map(\.tmdbID))
-        return titles.filter { (found[$0.tmdbID]?.value(floor.source) ?? -1) >= floor.minimum }
+        return titles.filter { title in
+            floors.allSatisfy { (found[title.tmdbID]?.value($0.source) ?? -1) >= $0.minimum }
+        }
     }
 }

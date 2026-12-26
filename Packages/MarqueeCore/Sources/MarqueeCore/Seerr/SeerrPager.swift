@@ -15,7 +15,7 @@ public enum DiscoverCount: Sendable, Hashable {
     }
 }
 
-/// Pages through one Seerr Discover list by page number, for the browse grid.
+/// Pages through one Seerr Discover list by page number, for a grid.
 ///
 /// - Every `reload` starts a new generation; a page that arrives for an older one is dropped, so quick
 ///   filter changes cannot mix two lists.
@@ -36,6 +36,8 @@ public final class SeerrPager {
     /// The first page arrived, even when it held nothing.
     public private(set) var hasLoaded = false
     public private(set) var hasMore = false
+    /// How many pages Seerr said the list has.
+    public private(set) var totalPages = 0
 
     /// Nil until the first page has arrived.
     public var count: DiscoverCount? {
@@ -50,12 +52,14 @@ public final class SeerrPager {
 
     public init() {}
 
-    /// Starts over with a new list and loads its first page. The old titles go at once, so the screen
-    /// shows its skeleton rather than titles that no longer match.
-    public func reload(using fetch: @escaping Fetch) async {
+    /// Starts over with a new list and loads its first page. The old titles go at once, so the screen shows
+    /// its skeleton rather than titles that no longer match; `keepingItems` leaves them until the first page
+    /// arrives, for a list that changes behind an open sheet.
+    public func reload(keepingItems: Bool = false, using fetch: @escaping Fetch) async {
         self.fetch = fetch
-        items = []
         hasLoaded = false
+        hasMore = false
+        if !keepingItems { items = [] }
         await load(pages: 1)
     }
 
@@ -96,13 +100,18 @@ public final class SeerrPager {
                 items = Self.unique(titles)
                 nextPage = last.page + 1
                 hasMore = last.hasMore
+                totalPages = last.totalPages
                 hasLoaded = true
             }
         } catch {
             guard current == generation else { return }
             // A load cancelled because its screen went away is not a failure; the screen loads again
             // when it returns.
-            if !Task.isCancelled { failure = error }
+            if !Task.isCancelled {
+                failure = error
+                // Titles kept from the list before do not match this one.
+                if !hasLoaded { items = [] }
+            }
         }
         isLoading = false
     }

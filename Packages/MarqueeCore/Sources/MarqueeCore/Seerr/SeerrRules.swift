@@ -122,13 +122,13 @@ extension SeerrTitle {
     var isInPlex: Bool { media?.status == .available || media?.status4K == .available }
 
     /// Whether Discover lists the title. Search passes false: see `SeerrClient.search`. A title without a poster never is.
-    /// Runtime is Seerr's to filter (see `SeerrBrowseQuery`); lists it cannot filter keep short films.
+    /// Runtime is Seerr's to filter (see `DiscoverFilter`); lists it cannot filter keep short films.
     func showsInDiscover(realFilmsOnly: Bool, today: Date = Date()) -> Bool {
         guard let posterPath, !posterPath.isEmpty else { return false }
         guard realFilmsOnly, kind == .movie else { return true }
         if genreIDs.contains(Self.tvMovieGenre) { return false }
         // A film not out yet has had no chance to collect votes.
-        if let releaseDate, releaseDate > SeerrBrowseQuery.isoDate(today) { return true }
+        if let releaseDate, releaseDate > DiscoverFilter.isoDate(today) { return true }
         return voteCount.map { $0 >= Self.realFilmVotes } ?? true
     }
 }

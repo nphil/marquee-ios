@@ -18,10 +18,10 @@ extension SeerrClient {
     public func titlePageDetails(_ kind: SeerrMediaKind, tmdbID: Int, scores: (any ScoreProvider)? = nil) async throws -> TitlePageDetails {
         let path = "/api/v1/\(kind.rawValue)/\(tmdbID)"
         async let page = get(TitlePageWire.self, path, query: [URLQueryItem(name: "language", value: "en")], kind: kind)
-        async let seerrScores = seerrScores(kind, path: path)
+        async let seerrScores = try? self.scores(kind, tmdbID: tmdbID)
         async let other = try? scores?.scores(kind, tmdbIDs: [tmdbID])[tmdbID]
         let title = try await page
-        var ratings = await seerrScores
+        var ratings = await seerrScores ?? TitleScores()
         ratings.tmdb = title.voteAverage
         if let found = await other { ratings = ratings.filling(from: found) }
         return TitlePageDetails(details: title.details, ratings: ratings, themes: title.themes, cast: title.cast)
@@ -36,8 +36,8 @@ extension SeerrClient {
         return result
     }
 
-    /// IMDb and Rotten Tomatoes. Seerr answers 404 when it has none; series have no IMDb score there.
-    private func seerrScores(_ kind: SeerrMediaKind, path: String) async -> TitleScores {
+    /// A title's IMDb and Rotten Tomatoes scores, empty when Seerr has none; series have no IMDb score there.
+    public func scores(_ kind: SeerrMediaKind, tmdbID: Int) async throws -> TitleScores {
         struct RottenTomatoes: Decodable {
             let criticsScore: Double?
             let audienceScore: Double?
@@ -47,14 +47,19 @@ extension SeerrClient {
             let rt: RottenTomatoes?
             let imdb: IMDb?
         }
+        let path = "/api/v1/\(kind.rawValue)/\(tmdbID)"
         var rottenTomatoes: RottenTomatoes?
         var scores = TitleScores()
-        if kind == .movie {
-            let combined = try? await get(Combined.self, "\(path)/ratingscombined")
-            rottenTomatoes = combined?.rt
-            scores.imdb = combined?.imdb?.criticsScore
-        } else {
-            rottenTomatoes = try? await get(RottenTomatoes.self, "\(path)/ratings")
+        do {
+            if kind == .movie {
+                let combined = try await get(Combined.self, "\(path)/ratingscombined")
+                rottenTomatoes = combined.rt
+                scores.imdb = combined.imdb?.criticsScore
+            } else {
+                rottenTomatoes = try await get(RottenTomatoes.self, "\(path)/ratings")
+            }
+        } catch SeerrError.notFound {
+            return scores
         }
         scores.rottenTomatoes = rottenTomatoes?.criticsScore.map { Int($0.rounded()) }
         scores.rottenAudience = rottenTomatoes?.audienceScore.map { Int($0.rounded()) }

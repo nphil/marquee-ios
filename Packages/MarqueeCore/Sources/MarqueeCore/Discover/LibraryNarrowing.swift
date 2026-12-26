@@ -6,7 +6,7 @@ public struct LibraryNarrowing: Sendable, Hashable {
     public var query: SectionQuery
     /// Choices Plex filtered by.
     public var applied: [DiscoverFilter.Field]
-    /// Chosen but not filtered by: themes and MDBList score sources are not in Plex.
+    /// Chosen but not filtered by: themes, streaming services and MDBList's scores are not in Plex.
     public var unapplied: [DiscoverFilter.Field]
     /// The library has no such genre or language, so nothing in it matches; do not read `query`.
     public var matchesNothing: Bool
@@ -15,7 +15,13 @@ public struct LibraryNarrowing: Sendable, Hashable {
 extension DiscoverFilter {
     /// Choices a Plex library cannot filter by.
     public var libraryUnapplied: [Field] {
-        fields.filter { $0 == .themes || $0 == .rating && rating?.source.needsMDBList == true }
+        fields.filter {
+            switch $0 {
+            case .themes, .streaming, .upcoming: true
+            case .rating: !listFloors.isEmpty
+            case .genres, .years, .language, .length: false
+            }
+        }
     }
 
     /// With Seerr, take both halves from `DiscoverScan`; without it, narrow and say what was left out.
@@ -63,8 +69,8 @@ extension DiscoverFilter {
         // Plex's `>>=` and `<<=` are strictly greater and less.
         if let from = years?.from { add("year>>", String(from - 1)) }
         if let to = years?.to { add("year<<", String(to + 1)) }
-        if let rating, rating.source == .tmdb {
-            add("audienceRating>>", String(format: "%.1f", rating.minimum - 0.1))
+        if let floor = minimum(.tmdb) {
+            add("audienceRating>>", String(format: "%.1f", floor - 0.1))
         }
         if let language, language != Self.anyLanguage {
             if let key = Self.languageKey(language, in: languages) {

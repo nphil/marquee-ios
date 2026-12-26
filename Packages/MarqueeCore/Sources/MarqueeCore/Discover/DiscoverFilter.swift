@@ -33,13 +33,15 @@ public struct YearRange: Sendable, Hashable {
 
 /// Where a score comes from. TMDB's is Seerr's own; the others need MDBList.
 public enum RatingSource: String, Sendable, Hashable, CaseIterable {
-    case tmdb, imdb, rottenTomatoes, metacritic
+    case tmdb, imdb, rottenTomatoes, rottenAudience, metacritic
 
+    /// Critics and Audience are Rotten Tomatoes' two scores.
     public var title: String {
         switch self {
         case .tmdb: "TMDB"
-        case .imdb: "IMDb score"
-        case .rottenTomatoes: "Rotten Tomatoes"
+        case .imdb: "IMDb"
+        case .rottenTomatoes: "Critics"
+        case .rottenAudience: "Audience"
         case .metacritic: "Metacritic"
         }
     }
@@ -47,10 +49,10 @@ public enum RatingSource: String, Sendable, Hashable, CaseIterable {
     public var needsMDBList: Bool { self != .tmdb }
 
     /// TMDB and IMDb score out of 10, the others out of 100.
-    public var isPercent: Bool { self == .rottenTomatoes || self == .metacritic }
+    public var isPercent: Bool { self != .tmdb && self != .imdb }
 
     /// The minimum scores offered.
-    public var choices: [Double] { isPercent ? [50, 60, 70, 80, 90] : [6, 6.5, 7, 7.5, 8] }
+    public var choices: [Double] { isPercent ? [60, 75, 90] : [6, 7, 8] }
 }
 
 /// At least `minimum` on `source`'s scale.
@@ -121,10 +123,15 @@ public struct DiscoverFilter: Sendable, Hashable {
     public var years: YearRange?
     /// One theme also matches its related keywords; several must all match.
     public var themes: [DiscoverTheme]
-    public var rating: RatingFloor?
+    /// At most one floor for each source; a title passes all of them.
+    public private(set) var ratings: [RatingFloor]
     /// An ISO 639-1 code of the original language, `anyLanguage`, or nil for the Seerr account's own.
     public var language: String?
     public var length: MovieLength?
+    /// A streaming service that has it.
+    public var streaming: SeerrStreaming?
+    /// Only titles not out yet.
+    public var upcoming: Bool
     public var hideWatched: Bool
     /// At least 200 votes, and films at least 70 minutes and not made for TV.
     public var realFilmsOnly: Bool
@@ -134,24 +141,26 @@ public struct DiscoverFilter: Sendable, Hashable {
 
     public init(
         kind: SeerrMediaKind, genres: [Int] = [], excludedGenres: [Int] = [], years: YearRange? = nil,
-        themes: [DiscoverTheme] = [], rating: RatingFloor? = nil, language: String? = nil, length: MovieLength? = nil,
-        hideWatched: Bool = true, realFilmsOnly: Bool = true
+        themes: [DiscoverTheme] = [], ratings: [RatingFloor] = [], language: String? = nil, length: MovieLength? = nil,
+        streaming: SeerrStreaming? = nil, upcoming: Bool = false, hideWatched: Bool = true, realFilmsOnly: Bool = true
     ) {
         self.kind = kind
         self.genres = genres
         self.excludedGenres = excludedGenres
         self.years = years
         self.themes = themes
-        self.rating = rating
+        self.ratings = ratings
         self.language = language
         self.length = length
+        self.streaming = streaming
+        self.upcoming = upcoming
         self.hideWatched = hideWatched
         self.realFilmsOnly = realFilmsOnly
     }
 
     /// A choice that can narrow a list.
     public enum Field: Sendable, Hashable, CaseIterable {
-        case genres, years, themes, rating, language, length
+        case genres, years, themes, rating, language, length, streaming, upcoming
     }
 
     /// The choices that are set; a filtered page shows "Filtered · Clear" while any is.
@@ -161,12 +170,27 @@ public struct DiscoverFilter: Sendable, Hashable {
             case .genres: !genres.isEmpty || !excludedGenres.isEmpty
             case .years: years != nil
             case .themes: !themes.isEmpty
-            case .rating: rating != nil
+            case .rating: !ratings.isEmpty
             case .language: language != nil
             case .length: length != nil && kind == .movie
+            case .streaming: streaming != nil
+            case .upcoming: upcoming
             }
         }
     }
+
+    public func minimum(_ source: RatingSource) -> Double? {
+        ratings.first { $0.source == source }?.minimum
+    }
+
+    /// Sets the least score on one source; nil takes any.
+    public mutating func setMinimum(_ minimum: Double?, _ source: RatingSource) {
+        ratings.removeAll { $0.source == source }
+        if let minimum { ratings.append(RatingFloor(source: source, minimum: minimum)) }
+    }
+
+    /// The floors only MDBList's scores can settle.
+    var listFloors: [RatingFloor] { ratings.filter(\.source.needsMDBList) }
 
     /// The excluded genres in force: asking for one again, in Refine, takes it back.
     var droppedGenres: Set<Int> { Set(excludedGenres).subtracting(genres) }

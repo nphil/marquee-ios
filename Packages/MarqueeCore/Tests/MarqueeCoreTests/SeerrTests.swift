@@ -145,70 +145,7 @@ struct SeerrTests {
         #expect(await transport.requests.first?.url.query == "query=the%20matrix&page=1")
     }
 
-    // MARK: Browse
-
-    static let noon = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 11, day: 10, hour: 12))!
-
-    static func pairs(_ items: [URLQueryItem]) -> [String] {
-        items.map { "\($0.name)=\($0.value ?? "")" }
-    }
-
-    @Test func browseSendsEveryFilterToTheMoviesEndpointAndReadsHowFarTheListGoes() async throws {
-        let query = SeerrBrowseQuery(
-            kind: .movie, genre: 28, sort: .rating, era: .y2010s, language: "ja", minRating: 7, runtime: .medium,
-            streaming: SeerrStreaming(provider: 8, region: "GB")
-        )
-        let (client, transport) = Self.client(session: "connect.sid=x") { _, _ in
-            // The entry names no media type; the list's kind stands in.
-            json(["page": 2, "totalPages": 5, "results": [["id": 603, "title": "The Matrix", "releaseDate": "1999-03-30", "posterPath": "/m.jpg"]]])
-        }
-        let page = try await client.browse(.discover(query), page: 2)
-        #expect(page.titles.map(\.id) == ["movie/603"] && page.page == 2 && page.totalPages == 5 && page.hasMore)
-        let sent = try #require(await transport.requests(to: "/api/v1/discover/movies").first)
-        #expect(sent.url.query == "page=2&sortBy=vote_average.desc&genre=28&language=ja&primaryReleaseDateGte=2010-01-01"
-            + "&primaryReleaseDateLte=2019-12-31&voteAverageGte=7&voteCountGte=200&withRuntimeGte=90&withRuntimeLte=120"
-            + "&watchRegion=GB&watchProviders=8")
-    }
-
-    @Test func seriesUseTheirOwnEndpointDateAndTitleFields() async throws {
-        let query = SeerrBrowseQuery(kind: .tv, sort: .release, reversed: true, era: .before1980, runtime: .short)
-        #expect(Self.pairs(query.queryItems(page: 1)) == [
-            "page=1", "sortBy=first_air_date.asc", "firstAirDateLte=1979-12-31", "withRuntimeLte=29",
-        ])
-        #expect(Self.pairs(SeerrBrowseQuery(kind: .tv, sort: .title).queryItems(page: 1)) == ["page=1", "sortBy=original_name.asc"])
-        let movieTitles = SeerrBrowseQuery(kind: .movie, sort: .title, reversed: true)
-        #expect(Self.pairs(movieTitles.queryItems(page: 1)) == ["page=1", "sortBy=original_title.desc"])
-
-        let (client, transport) = Self.client(session: "connect.sid=x") { _, _ in
-            json(["page": 1, "totalPages": 1, "results": [["id": 1399, "name": "Game of Thrones", "firstAirDate": "2011-04-17", "posterPath": "/g.jpg"]]])
-        }
-        let page = try await client.browse(.discover(query))
-        #expect(page.titles.map(\.id) == ["tv/1399"] && !page.hasMore)
-        #expect(await transport.requests(to: "/api/v1/discover/tv").count == 1)
-    }
-
-    @Test func upcomingMeansReleasedFromTodayOn() {
-        let movies = SeerrBrowseQuery(kind: .movie, upcoming: true)
-        #expect(Self.pairs(movies.queryItems(page: 1, today: Self.noon)) == [
-            "page=1", "sortBy=popularity.desc", "primaryReleaseDateGte=2026-11-10",
-        ])
-        let series = SeerrBrowseQuery(kind: .tv, upcoming: true, era: .y2020s)
-        #expect(Self.pairs(series.queryItems(page: 1, today: Self.noon)).suffix(2) == [
-            "firstAirDateGte=2026-11-10", "firstAirDateLte=2029-12-31",
-        ])
-    }
-
-    @Test func onlyTheViewMenusFiltersCountAsFilters() {
-        #expect(!SeerrBrowseQuery(kind: .movie, genre: 28, sort: .rating, reversed: true).hasMenuFilters)
-        #expect(SeerrBrowseQuery(kind: .movie, upcoming: true).hasMenuFilters)
-        #expect(SeerrBrowseQuery(kind: .tv, runtime: .long).hasMenuFilters)
-    }
-
-    @Test func shelvesOpenTheirListInBrowse() {
-        #expect(SeerrShelf.trending.feed == .trending)
-        #expect(SeerrShelf.popularSeries.feed == .discover(SeerrBrowseQuery(kind: .tv)))
-        #expect(SeerrShelf.upcomingMovies.feed == .discover(SeerrBrowseQuery(kind: .movie, upcoming: true)))
-    }
+    // MARK: Lists
 
     @Test func trendingPagesAndLeavesPeopleOut() async throws {
         let (client, transport) = Self.client(session: "connect.sid=x") { _, _ in
@@ -216,7 +153,7 @@ struct SeerrTests {
                 ["id": 603, "mediaType": "movie", "title": "The Matrix", "posterPath": "/m.jpg"], ["id": 287, "mediaType": "person", "name": "Brad Pitt"],
             ]])
         }
-        let page = try await client.browse(.trending, page: 3)
+        let page = try await client.trending(page: 3)
         #expect(page.titles.map(\.id) == ["movie/603"])
         // Without a page count the list ends where it is.
         #expect(page.page == 3 && !page.hasMore)
@@ -257,15 +194,7 @@ struct SeerrTests {
         #expect(await transport.requests(to: "/api/v1/search").count == 2)
     }
 
-    @Test func realFilmFloorsGoToSeerrWhereRuntimeCanBeFiltered() async throws {
-        let short = SeerrBrowseQuery(kind: .movie, runtime: .short)
-        #expect(Self.pairs(short.queryItems(page: 1, realFilmsOnly: true)).suffix(3) == [
-            "voteCountGte=200", "withRuntimeGte=70", "withRuntimeLte=89",
-        ])
-        for query in [SeerrBrowseQuery(kind: .tv), SeerrBrowseQuery(kind: .movie, upcoming: true)] {
-            let names = query.queryItems(page: 1, realFilmsOnly: true).map(\.name)
-            #expect(!names.contains("voteCountGte") && !names.contains("withRuntimeGte"))
-        }
+    @Test func theMovieShelfAsksForRealFilms() async throws {
         let (client, transport) = Self.client(session: "connect.sid=x") { _, _ in json(["results": []]) }
         _ = try await client.discover(.popularMovies)
         _ = try await client.discover(.popularMovies, realFilmsOnly: false)

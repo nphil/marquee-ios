@@ -40,7 +40,7 @@ Read first: `docs/HANDOFF.md` (unfinished work, how it lands, decisions already 
 <<<<<<< HEAD
 | `Trailers/` | Trailers a library lacks: `TrailerFinder` (Plex's own, then YouTube; what is remembered and dropped), `PlexTrailers`, `HLSVariants`, `YatteeConfig` and `YatteeClient` (the viewer's Yattee server) |
 =======
-| `Discover/` | Discover for both phones: `DiscoverFilter` (Refine over Seerr and the Plex libraries), `DiscoverTheme`, `DiscoverMood`, `DiscoverScan` (themes over the owned library and More to download), `DiscoverFeedback` (watched and not-interested marks), `RequestMonitor` and `RequestStatus` (what a request is doing, from Seerr, Radarr, Sonarr and NZBGet), `TitlePageDetails` and `MDBListClient` |
+| `Discover/` | Discover for both phones: `DiscoverFilter` (Refine over Seerr and the Plex libraries), `DiscoverChoice` and `DiscoverResults` (one screen's Refine and mood, and the titles behind them), `DiscoverTheme`, `DiscoverMood`, `DiscoverScan` (themes over the owned library and More to download), `DiscoverFeedback` (watched and not-interested marks), `RequestMonitor` and `RequestStatus` (what a request is doing, from Seerr, Radarr, Sonarr and NZBGet), `TitlePageDetails` and `MDBListClient` |
 >>>>>>> origin/discover-core
 | `People/` | The performer page shared with Android: `PersonPage` (identity, facts and biography from Seerr, library and other titles, photos from the M-Ray server) and its two `Codable` states |
 | `Navigation/` | `Destination` and `TabLayout`: the person's tabs and their rules |

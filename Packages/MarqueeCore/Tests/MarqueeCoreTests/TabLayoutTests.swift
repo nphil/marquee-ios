@@ -2,74 +2,56 @@ import Testing
 @testable import MarqueeCore
 
 struct TabLayoutTests {
-    private let all = Set(Destination.allCases)
-
-    @Test func standardBarIsTheFiveOriginalTabsWithSearchLast() {
-        let layout = TabLayout.standard
-
-        #expect(layout.tabs(available: all) == [.home, .library, .liveTV, .watchlist, .search])
-        #expect(layout.order.last == .search)
+    @Test func standardBar() {
+        #expect(TabLayout.standard.tabs == [.home, .movies, .shows, .discover, .liveTV])
     }
 
-    @Test func homeIsAlwaysATabAndUnavailableDestinationsAreNot() {
-        let layout = TabLayout(order: [.requests, .home, .library], shown: [.requests, .library])
-
-        #expect(layout.tabs(available: all.subtracting([.requests])) == [.home, .library])
-        #expect(layout.tabs(available: all) == [.requests, .home, .library])
-    }
-
-    @Test func aDestinationBecomingAvailablePastTheMaximumGivesWayBeforeSearch() {
-        let layout = TabLayout(
-            order: [.home, .library, .requests, .liveTV, .watchlist],
-            shown: [.library, .requests, .liveTV, .watchlist, .search]
-        )
-
-        #expect(layout.tabs(available: all.subtracting([.requests])) == [.home, .library, .liveTV, .watchlist, .search])
-        #expect(layout.tabs(available: all) == [.home, .library, .requests, .liveTV, .search])
+    @Test func homeIsAlwaysATabAndTheBarHoldsFive() {
+        #expect(TabLayout(order: [.discover, .home, .movies], shown: [.discover]).tabs == [.discover, .home])
+        #expect(TabLayout(order: [.saved, .watchlist], shown: Set(Destination.allCases)).tabs == [.saved, .watchlist, .home, .movies, .shows])
     }
 
     @Test func switchesFollowTheRules() {
         var layout = TabLayout.standard
-        let noRequests = all.subtracting([.requests])
+        #expect(!layout.canSwitch(.home))
+        #expect(!layout.canSwitch(.saved))
 
-        #expect(!layout.canSwitch(.home, available: all))
-        #expect(!layout.canSwitch(.requests, available: noRequests))
-        #expect(!layout.canSwitch(.downloads, available: all))
-        #expect(layout.canSwitch(.watchlist, available: all))
+        layout.setTab(.saved, true)
+        #expect(!layout.tabs.contains(.saved))
 
-        layout.setTab(.downloads, true, available: all)
-        #expect(layout.tabs(available: all).contains(.downloads) == false)
-
-        layout.setTab(.watchlist, false, available: all)
-        layout.setTab(.downloads, true, available: all)
-        #expect(layout.tabs(available: all) == [.home, .library, .liveTV, .downloads, .search])
-    }
-
-    @Test func anEditKeepsOnlyWhatTheBarShows() {
-        var layout = TabLayout(order: Destination.allCases, shown: [.library, .requests])
-
-        layout.setTab(.watchlist, true, available: all.subtracting([.requests]))
-
-        #expect(layout.tabs(available: all) == [.home, .library, .watchlist])
-    }
-
-    @Test func reorderingKeepsSearchLast() {
-        var layout = TabLayout.standard
-
-        layout.reorder([.search, .watchlist, .home, .library, .liveTV, .requests, .downloads])
-
-        #expect(layout.order == [.watchlist, .home, .library, .liveTV, .requests, .downloads, .search])
-        #expect(layout.tabs(available: all) == [.watchlist, .home, .library, .liveTV, .search])
+        layout.setTab(.liveTV, false)
+        layout.setTab(.saved, true)
+        #expect(layout.tabs == [.home, .movies, .shows, .discover, .saved])
     }
 
     @Test func savedLayoutReadsBackAndSkipsUnknownNames() {
         var layout = TabLayout.standard
-        layout.reorder([.downloads, .home])
+        layout.reorder([.requests, .shows, .home])
         #expect(TabLayout(savedOrder: layout.order.map(\.rawValue), savedShown: layout.savedShown) == layout)
 
-        let saved = TabLayout(savedOrder: ["teleport", "library", "home"], savedShown: ["library", "teleport"])
+        let saved = TabLayout(savedOrder: ["teleport", "movies", "home"], savedShown: ["movies", "teleport"])
+        #expect(saved.tabs == [.movies, .home])
+    }
 
-        #expect(saved.order == [.library, .home, .liveTV, .watchlist, .requests, .downloads, .search])
-        #expect(saved.tabs(available: all) == [.library, .home])
+    @Test func theEarlierStandardBecomesTheNewOne() {
+        let saved = TabLayout(
+            savedOrder: ["home", "library", "liveTV", "watchlist", "requests", "downloads", "search"],
+            savedShown: ["home", "library", "liveTV", "watchlist", "search"]
+        )
+        #expect(saved.tabs == TabLayout.standard.tabs)
+    }
+
+    @Test func anEarlierArrangementKeepsItsOrderAndGainsDiscover() {
+        let noLiveTV = TabLayout(
+            savedOrder: ["watchlist", "home", "downloads", "library", "liveTV", "requests", "search"],
+            savedShown: ["watchlist", "home", "downloads", "library", "search"]
+        )
+        #expect(noLiveTV.tabs == [.watchlist, .home, .movies, .shows, .discover])
+
+        let withDiscover = TabLayout(
+            savedOrder: ["home", "requests", "library", "downloads", "search"],
+            savedShown: ["home", "requests", "library"]
+        )
+        #expect(withDiscover.tabs == [.home, .discover, .movies, .shows])
     }
 }

@@ -335,14 +335,14 @@ public enum SeerrShelf: String, Sendable, Hashable, CaseIterable, Identifiable {
         }
     }
 
-    /// The list its "See all" opens: the same titles, with the browse screen's filters to narrow them.
-    public var feed: SeerrFeed {
+    /// The Refine choice whose results are this shelf's list; nil for Trending, which mixes the kinds.
+    public var filter: DiscoverFilter? {
         switch self {
-        case .trending: .trending
-        case .popularMovies: .discover(SeerrBrowseQuery(kind: .movie))
-        case .popularSeries: .discover(SeerrBrowseQuery(kind: .tv))
-        case .upcomingMovies: .discover(SeerrBrowseQuery(kind: .movie, upcoming: true))
-        case .upcomingSeries: .discover(SeerrBrowseQuery(kind: .tv, upcoming: true))
+        case .trending: nil
+        case .popularMovies: DiscoverFilter(kind: .movie)
+        case .popularSeries: DiscoverFilter(kind: .tv)
+        case .upcomingMovies: DiscoverFilter(kind: .movie, upcoming: true)
+        case .upcomingSeries: DiscoverFilter(kind: .tv, upcoming: true)
         }
     }
 }

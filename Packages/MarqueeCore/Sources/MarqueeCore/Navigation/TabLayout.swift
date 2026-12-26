@@ -1,82 +1,97 @@
-/// A top-level place in the app (DESIGN §7). Each can be a tab; one that is not keeps a way in from
-/// another page.
+/// A top-level place in the app (DESIGN §7). Each can be a tab; one that is not opens from the profile menu.
+/// Search is not one of them: it is a button on every page that can be searched.
 public enum Destination: String, CaseIterable, Hashable, Sendable, Identifiable {
-    case home, library, liveTV, watchlist, search, requests, downloads
+    case home, movies, shows, discover, liveTV, watchlist
+    /// Not `requests`, which earlier layouts used for Discover.
+    case requests = "myRequests"
+    case saved
 
     public var id: String { rawValue }
 }
 
 /// The tab bar as the person arranged it (DESIGN §7): every destination in their order, and which are
-/// tabs. Home is always a tab, since its profile button opens Settings. Search stays last, where iOS
-/// draws the search tab on its own.
+/// tabs. Home is always a tab, since its profile button opens the other places and Settings.
 public struct TabLayout: Hashable, Sendable {
     public static let maximumTabs = 5
 
-    /// Home, Library, Live TV, Watchlist and Search.
+    /// Home, Movies, TV Shows, Discover and Live TV.
     public static let standard = TabLayout(
         order: Destination.allCases,
-        shown: [.home, .library, .liveTV, .watchlist, .search]
+        shown: [.home, .movies, .shows, .discover, .liveTV]
     )
 
-    /// Every destination once, Search last.
+    /// Every destination once.
     public private(set) var order: [Destination]
-    /// The destinations switched on; always holds Home.
+    /// The destinations switched on, at most five; always holds Home.
     public private(set) var shown: Set<Destination>
 
-    /// Destinations missing from `order`, such as one a later version adds, follow it switched off.
+    /// Destinations missing from `order`, such as one a later version adds, follow it switched off. Past
+    /// the maximum the last ones are switched off.
     public init(order: [Destination], shown: Set<Destination>) {
         var seen: Set<Destination> = []
-        var order = (order + Destination.allCases).filter { seen.insert($0).inserted }
-        order.removeAll { $0 == .search }
-        order.append(.search)
-        self.order = order
-        self.shown = shown.union([.home])
-    }
-
-    /// A layout saved as destination names; names this version does not know, such as one saved by a
-    /// later version, are dropped.
-    public init(savedOrder: [String], savedShown: [String]) {
-        self.init(
-            order: savedOrder.compactMap(Destination.init(rawValue:)),
-            shown: Set(savedShown.compactMap(Destination.init(rawValue:)))
-        )
-    }
-
-    /// The tabs switched on, by name in this layout's order, as `init(savedOrder:savedShown:)` reads them.
-    public var savedShown: [String] {
-        order.filter(shown.contains).map(\.rawValue)
-    }
-
-    /// The tabs in order: Home, and each destination switched on that is `available`. Past the maximum,
-    /// which only a destination becoming available can reach, the last before Search give way and keep
-    /// their other way in.
-    public func tabs(available: Set<Destination>) -> [Destination] {
-        var tabs = order.filter { $0 == .home || (shown.contains($0) && available.contains($0)) }
-        while tabs.count > Self.maximumTabs,
-              let last = tabs.lastIndex(where: { $0 != .home && $0 != .search }) {
+        let order = (order + Destination.allCases).filter { seen.insert($0).inserted }
+        var tabs = order.filter { $0 == .home || shown.contains($0) }
+        while tabs.count > Self.maximumTabs, let last = tabs.lastIndex(where: { $0 != .home }) {
             tabs.remove(at: last)
         }
-        return tabs
+        self.order = order
+        self.shown = Set(tabs)
     }
 
-    /// Whether the switch for `destination` can change: never Home's or an unavailable one's, and an off
-    /// one only while the bar has room.
-    public func canSwitch(_ destination: Destination, available: Set<Destination>) -> Bool {
-        guard destination != .home, available.contains(destination) else { return false }
-        let tabs = tabs(available: available)
-        return tabs.contains(destination) || tabs.count < Self.maximumTabs
+    /// A layout saved as destination names. Names this version does not know, such as one saved by a later
+    /// version, are dropped. One saved while Library and Search were tabs (`isEarlier`) is carried over: Library becomes Movies and
+    /// TV Shows with Discover after them, Downloads becomes Saved, and Search leaves the bar. When that is
+    /// more than five, Saved and then the Watchlist make room; both open from the profile menu.
+    public init(savedOrder: [String], savedShown: [String]) {
+        guard Self.isEarlier(savedOrder + savedShown) else {
+            self.init(
+                order: savedOrder.compactMap(Destination.init(rawValue:)),
+                shown: Set(savedShown.compactMap(Destination.init(rawValue:)))
+            )
+            return
+        }
+        let discoverWasATab = savedShown.contains("requests")
+        func places(_ name: String) -> [Destination] {
+            switch name {
+            case "library": discoverWasATab ? [.movies, .shows] : [.movies, .shows, .discover]
+            case "requests": discoverWasATab ? [.discover] : []
+            case "downloads": [.saved]
+            default: Destination(rawValue: name).map { [$0] } ?? []
+            }
+        }
+        var shown = Set(savedShown.flatMap(places)).union([.home, .discover])
+        for place in [Destination.saved, .watchlist] where shown.count > Self.maximumTabs { shown.remove(place) }
+        self.init(order: savedOrder.flatMap(places), shown: shown)
     }
 
-    /// Switches `destination` on or off as a tab when `canSwitch` allows. The edit starts from the bar on
-    /// screen, so a destination switched on while unavailable or crowded out does not return unseen.
-    public mutating func setTab(_ destination: Destination, _ on: Bool, available: Set<Destination>) {
-        guard canSwitch(destination, available: available) else { return }
-        var shown = Set(tabs(available: available))
+    /// Whether any name is one only such a layout holds.
+    private static func isEarlier(_ names: [String]) -> Bool {
+        !Set(names).isDisjoint(with: ["library", "requests", "downloads", "search"])
+    }
+
+    /// The tabs in order.
+    public var tabs: [Destination] {
+        order.filter(shown.contains)
+    }
+
+    /// The tabs by name, as `init(savedOrder:savedShown:)` reads them.
+    public var savedShown: [String] {
+        tabs.map(\.rawValue)
+    }
+
+    /// Whether the switch for `destination` can change: never Home's, and an off one only while the bar has
+    /// room.
+    public func canSwitch(_ destination: Destination) -> Bool {
+        destination != .home && (shown.contains(destination) || shown.count < Self.maximumTabs)
+    }
+
+    /// Switches `destination` on or off as a tab when `canSwitch` allows.
+    public mutating func setTab(_ destination: Destination, _ on: Bool) {
+        guard canSwitch(destination) else { return }
         if on { shown.insert(destination) } else { shown.remove(destination) }
-        self.shown = shown.union([.home])
     }
 
-    /// Takes `order`, this layout's order rearranged, as the new order; Search stays last.
+    /// Takes `order`, this layout's order rearranged, as the new order.
     public mutating func reorder(_ order: [Destination]) {
         self = TabLayout(order: order, shown: shown)
     }

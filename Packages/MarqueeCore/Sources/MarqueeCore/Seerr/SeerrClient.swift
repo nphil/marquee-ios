@@ -66,22 +66,15 @@ public actor SeerrClient {
             .filter { $0.showsInDiscover(realFilmsOnly: realFilmsOnly) }
     }
 
-    /// One page of a browse list: Trending, or Discover with the query's filters. A page can come back
-    /// shorter than Seerr's, or empty, when Discover leaves titles out.
-    public func browse(_ feed: SeerrFeed, page: Int = 1, realFilmsOnly: Bool = true) async throws -> SeerrTitlePage {
-        var answer: SeerrTitlePage
-        switch feed {
-        case .trending:
-            answer = try await titlePage(SeerrShelf.trending.path, [URLQueryItem(name: "page", value: String(page))], requested: page)
-        case .discover(let query):
-            let items = query.queryItems(page: page, realFilmsOnly: realFilmsOnly)
-            answer = try await titlePage(query.path, items, kind: query.kind, requested: page)
-        }
+    /// One page of Trending with how far it goes. A page can come back shorter than Seerr's, or empty, when
+    /// Discover leaves titles out.
+    public func trending(page: Int = 1, realFilmsOnly: Bool = true) async throws -> SeerrTitlePage {
+        var answer = try await titlePage(SeerrShelf.trending.path, [URLQueryItem(name: "page", value: String(page))], requested: page)
         answer.titles.removeAll { !$0.showsInDiscover(realFilmsOnly: realFilmsOnly) }
         return answer
     }
 
-    /// The genres of movies or series, for the browse screen's chips.
+    /// The genres of movies or series, with Seerr's names.
     public func genres(_ kind: SeerrMediaKind) async throws -> [SeerrGenre] {
         try await cached("genres.\(kind.rawValue)") {
             try await get(List<GenreWire>.self, "/api/v1/genres/\(kind.rawValue)").values.compactMap(\.genre)
