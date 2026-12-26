@@ -17,7 +17,10 @@ final class ScreenshotTests: XCTestCase {
         waitForBar("Home", in: app)
         _ = openSearch(in: app)
         try snap("04-search-rose-pine")
-        pop(to: "Home", in: app)
+        // The field's own Close first: it stands where the back button does until then.
+        app.buttons["Close"].firstMatch.tap()
+        pop(to: "Discover", in: app)
+        open(tab: "Home", title: "Home", in: app)
         openSettings(in: app)
         try snap("05-settings-rose-pine")
 

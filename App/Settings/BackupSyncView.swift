@@ -102,8 +102,12 @@ struct BackupSyncView: View {
                         Text(center.lastAutomatic?.stamp ?? "Not yet").foregroundStyle(theme.ink2)
                     }
                     .accessibilityIdentifier("backup.auto.last")
-                    Button("Change…") { center.chooseBackupFile() }
+                    Button("Save Somewhere Else…") { center.saveNewFile() }
                         .accessibilityIdentifier("backup.fileChange")
+                } else {
+                    Button("Use an Existing Backup…") { center.useExistingFile() }
+                        .disabled(center.account == nil || center.activity != .idle)
+                        .accessibilityIdentifier("backup.auto.existing")
                 }
             } footer: {
                 if let problem = center.automaticProblem {
@@ -113,7 +117,7 @@ struct BackupSyncView: View {
                     Text("The backup file is replaced a short while after a setting changes.")
                         .foregroundStyle(theme.ink2)
                 } else {
-                    Text("Keeps one backup file up to date. Choose it in Files: with none made yet, the first backup is saved where you pick; otherwise pick an existing one. A file in iCloud Drive is ready to restore on a new iPhone.")
+                    Text("Keeps one backup file up to date. Turn it on, pick a folder such as iCloud Drive, and tap Save. To carry on with a backup already in Files, use an existing one and tap it.")
                         .foregroundStyle(theme.ink2)
                 }
             }
@@ -139,7 +143,7 @@ struct BackupSyncView: View {
 
     private func setAutomatic(_ on: Bool, _ center: BackupCenter) {
         if on {
-            center.chooseBackupFile()
+            center.saveNewFile()
         } else {
             center.stopAutomatic()
         }

@@ -1,8 +1,8 @@
 import MarqueeCore
 import SwiftUI
 
-/// What a title page was opened for.
-enum TitleSubject: Hashable {
+/// What a title page was opened for. Indirect: a title held by value is over a kilobyte in every view around it.
+indirect enum TitleSubject: Hashable {
     /// The server's item with this rating key.
     case library(String)
     /// A title of Plex's catalogue, from the Watchlist.
@@ -69,12 +69,12 @@ struct TitleView: View {
         }
     }
 
-    private func page(_ item: PlexMetadata?, _ facts: TitleFacts, width: CGFloat) -> some View {
-        TitlePage(item: item, facts: facts, discovery: discovery, isWaiting: isWaiting, width: width) { watched in
+    private func page(_ item: PlexMetadata?, _ facts: TitleFacts, width: CGFloat) -> TitlePage {
+        TitlePage(page: TitleContent(item: item, facts: facts, discovery: discovery, isWaiting: isWaiting) { watched in
             withAnimation(Motion.label) {
                 owned.update { $0 = $0?.markedWatched(watched) }
             }
-        }
+        }, width: width)
     }
 
     /// The server's copy. A page opened from the library keeps a title deleted here until it closes.

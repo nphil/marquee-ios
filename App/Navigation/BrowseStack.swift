@@ -35,6 +35,9 @@ struct BrowseStack<Root: View>: View {
                 // The page arriving after a push or a pop shows the tab bar, as a page at its top does.
                 .onChange(of: path.count) { tabBar.show(reduceMotion: reduceMotion) }
         }
+        #if DEBUG
+        .task { openForUITest() }
+        #endif
         .onChange(of: path) { old, new in
             let names = new.map(\.diagName)
             DiagScreen.stacks[tab] = names
@@ -45,6 +48,16 @@ struct BrowseStack<Root: View>: View {
             }
         }
     }
+
+    #if DEBUG
+    /// UI tests open Home straight on a season or episode, which no poster there leads to:
+    /// `-marquee.uitest.open 2101`.
+    private func openForUITest() {
+        guard tab == Destination.home.rawValue, FakePlex.isActive,
+              let key = UserDefaults.standard.string(forKey: "marquee.uitest.open") else { return }
+        path = [.item(ratingKey: key)]
+    }
+    #endif
 
     private var open: OpenRouteAction {
         OpenRouteAction { path.append($0) }

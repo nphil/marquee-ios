@@ -72,9 +72,12 @@ extension XCTestCase {
         return item
     }
 
-    /// Search opens from any page with its field ready to type.
+    /// Search opens with its field ready to type, from the page on screen or, as Home has no Search, from Discover.
     @MainActor
     func openSearch(in app: XCUIApplication) -> XCUIElement {
+        if !element("finder.search", in: app).waitForExistence(timeout: 2) {
+            open(tab: "Discover", title: "Discover", in: app)
+        }
         tap("finder.search", in: app)
         let field = app.searchFields.element(matching: NSPredicate(format: "hasKeyboardFocus == true"))
         XCTAssertTrue(field.waitForExistence(timeout: 10), "Search opened without its field ready to type")

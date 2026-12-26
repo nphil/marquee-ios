@@ -411,14 +411,16 @@ final class BackupCenter {
         return true
     }
 
-    /// "Choose Backup File": with no backup made yet the first one is saved where the person picks, otherwise
-    /// an existing backup is picked. Either way the file is then kept up to date in place.
-    func chooseBackupFile() {
+    /// An existing backup, tapped in Files, becomes the file that is kept up to date.
+    func useExistingFile() {
+        guard prepareAutomatic(), activity == .idle else { return }
+        FilePicker.open { [weak self] in self?.chooseFile($0) }
+    }
+
+    /// Saves a new backup file where the person picks a folder; it is then kept up to date in place. The save
+    /// screen shows folders and a Save button, which picking an existing file does not.
+    func saveNewFile() {
         guard prepareAutomatic(), activity == .idle, let account else { return }
-        guard lastBackup == nil else {
-            FilePicker.open { [weak self] in self?.chooseFile($0) }
-            return
-        }
         activity = .working("Preparing the backup")
         Task {
             defer { activity = .idle }
@@ -429,7 +431,7 @@ final class BackupCenter {
                 let data = try await seal(made.payload, account: account, keyring: keyring, now: now)
                 let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                let temp = folder.appending(path: BackupFormat.fileName(on: now))
+                let temp = folder.appending(path: BackupFormat.automaticFileName)
                 try data.write(to: temp)
                 FilePicker.save(temp) { [weak self] result in
                     try? FileManager.default.removeItem(at: folder)

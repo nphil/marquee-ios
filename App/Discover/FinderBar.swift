@@ -1,7 +1,7 @@
 import MarqueeCore
 import SwiftUI
 
-/// Search, Refine and Moods, one group at the top right of Home, Movies, TV Shows and Discover. A dot on
+/// Search, Refine and Moods, one group at the top right of Movies, TV Shows and Discover. A dot on
 /// Refine or Moods says something is picked there.
 struct FinderTools: ToolbarContent {
     @Bindable var finder: Finder

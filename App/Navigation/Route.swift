@@ -2,8 +2,9 @@ import MarqueeCore
 import SwiftUI
 
 /// A place a browse tab's stack can push. `zoomID` names the artwork the push started from, for the
-/// zoom transition; one title can sit in several shelves at once, so the id is per shelf.
-enum Route: Hashable {
+/// zoom transition; one title can sit in several shelves at once, so the id is per shelf. Indirect:
+/// a title held by value is over a kilobyte in every view the stack wraps around a page.
+indirect enum Route: Hashable {
     /// A movie, show, season or episode on the server.
     case item(ratingKey: String, zoomID: String? = nil)
     /// The titles behind a key the server handed out: a shelf's "see all", a collection, a person.

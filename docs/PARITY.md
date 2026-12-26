@@ -17,7 +17,7 @@ Plex/Bazarr API column: Plex endpoints marked `[code]` are already used by the i
 | Library segments: All / Collections / Recommended | Done | Switch between all titles, the library's collections, and the server's picks. | `/library/sections/{key}/collections`, `/hubs/sections/{key}` [code] |
 | Sort | Done | At the top right of the grid: Title, Recently Added, Release Date, Rating (score), Audience Rating, Recently Watched, Plays, Random, each with its direction. | `sort=` on section query [code] |
 | Unwatched-only filter | Done | Hide watched, in Refine. | `unwatched=1` [code] |
-| Refine and Moods | Done | On Home, Movies, TV Shows and Discover: genre, years, themes, rating, language, length, streaming, hide watched, not out yet, real films only; 16 moods. Owned titles first, then what can be downloaded (DESIGN §8.5). Themes and the second part need Seerr. | `/library/sections/{key}/all`, Seerr `/discover/*`, `/keyword` [code] |
+| Refine and Moods | Done | On Movies, TV Shows and Discover: genre, years, themes, rating, language, length, streaming, hide watched, not out yet, real films only; 16 moods. Owned titles first, then what can be downloaded (DESIGN §8.5). Themes and the second part need Seerr. | `/library/sections/{key}/all`, Seerr `/discover/*`, `/keyword` [code] |
 | A–Z jump rail | Done | Jump to a letter in the grid. | section alphabet index [code] |
 | Under-poster labels (Title on/off, Details: year, length, genre, video, age+score; Sort value shown) | Done | Settings › Under Posters, with a live preview; per profile. | none; local setting |
 | Watchlist | Done | A row on Home and a page in the profile's menu, or a tab; backed by plex.tv. | `discover.provider.plex.tv` watchlist; `/library/sections/watchlist/all` [code] |
