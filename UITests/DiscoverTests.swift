@@ -188,7 +188,7 @@ final class DiscoverTests: XCTestCase {
     /// No service is asked for anything until it is set up, whatever page is open.
     @MainActor
     func testServicesOffAskForNothing() {
-        let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine", arguments: ["-marquee.uitest.servicesOff", "YES"])
+        let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine", arguments: ["-marquee.fakeSignedIn", "YES", "-marquee.uitest.servicesOff", "YES"])
         open(tab: "Discover", title: "Discover", in: app)
         open(tab: "Movies", title: "Movies", in: app)
         tap("finder.moods", in: app)
@@ -196,8 +196,9 @@ final class DiscoverTests: XCTestCase {
         waitFor("poster.101", in: app)
         tap("poster.101", in: app)
         waitFor("detail.title", in: app)
-        // The fake stops the app at the first request to a service (`servicesOff`).
-        XCTAssertEqual(app.state, .runningForeground, "A service was asked while off")
+        // The fake stops the app at the first request to a service (`servicesOff`), so nothing would answer now.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        waitFor("poster.101", in: app)
     }
 
     /// NZBGet and MDBList have a page each with a connection check, and MDBList's switch is off at first.

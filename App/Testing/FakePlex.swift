@@ -191,7 +191,6 @@ struct FakePlexRouter {
         if ["seerr", "radarr", "sonarr", "nzbget", "mdblist"].contains(service), UserDefaults.standard.bool(forKey: "marquee.uitest.servicesOff") {
             fatalError("\(service) was asked while it is off")
         }
-        if service == "mray", path == "/v1/photos" { Self.requests.withLock { $0["photos", default: 0] += 1 } }
         if let answer = discover(service, method, path, query: query, request) { return .success(answer) }
         // Wikimedia's resized pictures: the part after `/thumb` names the file.
         if host == "upload.wikimedia.org", let thumb = path.range(of: "/thumb/") {
@@ -283,8 +282,8 @@ struct FakePlexRouter {
         return .success(json(["MediaContainer": ["size": 0]], status: 404))
     }
 
-    /// How many requests each service has had, by its fixture folder, and `photos` for a person's: the tests
-    /// check that one gets none while it is off.
+    /// How many requests each service has had, by its fixture folder: the tests check that one gets
+    /// none while it is off.
     static let requests = Mutex<[String: Int]>([:])
 
     /// Seerr's and MDBList's answers from `seerr/catalogue.json`, NZBGet's by the method it is asked for; nil

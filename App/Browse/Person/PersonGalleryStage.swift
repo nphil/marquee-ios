@@ -364,6 +364,16 @@ final class PersonGalleryStage: UIView, UIScrollViewDelegate, UIGestureRecognize
 
     // MARK: VoiceOver
 
+    /// The photo in place, not the whole area: Voice Control touches the middle, and with large text the photo stands
+    /// above that.
+    override var accessibilityFrame: CGRect {
+        get {
+            guard frames.indices.contains(index) else { return super.accessibilityFrame }
+            return UIAccessibility.convertToScreenCoordinates(frames[index], in: scroller)
+        }
+        set { super.accessibilityFrame = newValue }
+    }
+
     override func accessibilityIncrement() { step(1) }
     override func accessibilityDecrement() { step(-1) }
 

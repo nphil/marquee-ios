@@ -320,10 +320,12 @@ struct PersonGalleryView: View {
             )
             ZStack(alignment: .topLeading) {
                 PersonGalleryStageView(model: model, layout: layout, theme: theme)
-                among(layout)
-                    .opacity(model.isFull ? 0 : 1)
-                    .allowsHitTesting(!model.isFull)
-                    .accessibilityHidden(model.isFull)
+                if !model.isSingle {
+                    among(layout)
+                        .opacity(model.isFull ? 0 : 1)
+                        .allowsHitTesting(!model.isFull)
+                        .accessibilityHidden(model.isFull)
+                }
                 if model.isFull {
                     overPhoto(layout, insets: insets)
                         .opacity(model.showsWords ? 1 : 0)

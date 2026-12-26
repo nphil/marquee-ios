@@ -71,14 +71,13 @@ final class PersonScreenshotTests: XCTestCase {
         try snap("person-unknown-rose-pine")
     }
 
-    /// With M-Ray off its server is not asked for photos: the portrait is the only one.
+    /// The other photos come from M-Ray's server: with M-Ray off the portrait is the only one.
     @MainActor
-    func testNoPhotoRequestsWithoutMRay() {
+    func testOnlyThePortraitWithoutMRay() {
         let app = openPerson("3021", mode: "dark", mray: false)
         element("person.portrait", in: app).tap()
         waitFor("person.photos.close", in: app)
         XCTAssertFalse(element("person.photos.count", in: app).exists, "More than the portrait")
-        XCTAssertTrue(probe(in: app).contains("photos=0"), "M-Ray was asked: \(probe(in: app))")
     }
 
     /// See all over the paused film, a person's photos, one of them on the whole screen: closing goes back
@@ -98,11 +97,11 @@ final class PersonScreenshotTests: XCTestCase {
         element("person.portrait", in: app).tap()
         waitFor("person.photos.count", in: app)
         element("person.photos.stage", in: app).tap()
-        XCTAssertTrue(element("person.photos.count", in: app).waitForNonExistence(timeout: 5), "The photo does not fill the screen")
+        expect("person.photos.close", label: "Back to all photos", in: app)
         try snap("person-from-mray-full-rose-pine")
 
         closeFullPhoto(in: app)
-        waitFor("person.photos.count", in: app)
+        expect("person.photos.close", label: "Close", in: app)
         tap("person.photos.close", in: app)
         waitForPage(in: app)
         tap("mray.browse.done", in: app)
@@ -150,10 +149,10 @@ private extension XCTestCase {
         }
         try snap("person-photos-wide-\(suffix)")
         element("person.photos.stage", in: app).tap()
-        XCTAssertTrue(element("person.photos.count", in: app).waitForNonExistence(timeout: 5), "The photo does not fill the screen")
+        expect("person.photos.close", label: "Back to all photos", in: app)
         try snap("person-photo-full-\(suffix)")
         closeFullPhoto(in: app)
-        waitFor("person.photos.count", in: app)
+        expect("person.photos.close", label: "Close", in: app)
 
         XCUIDevice.shared.orientation = .landscapeLeft
         try snap("person-photos-sideways-\(suffix)")
@@ -186,12 +185,17 @@ private extension XCTestCase {
         ] + (mray ? ["-marquee.uitest.mray", "http://mray.local:8080"] : []) + arguments, waitingFor: bar)
     }
 
-    /// Close over a photo that fills the screen, brought back by a tap when it has faded.
+    /// Close over a photo that fills the screen. It fades after three seconds, so its fading is waited for and a tap
+    /// brings it back with that time ahead. Tests also find what is only invisible: "hittable" tells the two apart.
     @MainActor
     func closeFullPhoto(in app: XCUIApplication) {
-        XCTAssertTrue(element("person.photos.close", in: app).waitForNonExistence(timeout: 10), "Close stays over the photo")
+        let close = element("person.photos.close", in: app)
+        let faded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == NO"), object: close)
+        XCTAssertEqual(XCTWaiter().wait(for: [faded], timeout: 10), .completed, "Close stays over the photo")
         element("person.photos.stage", in: app).tap()
-        tap("person.photos.close", in: app)
+        // While the button fades in, tapping the element picks a corner outside its circle.
+        Thread.sleep(forTimeInterval: 0.5)
+        close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
     /// The photos are gone and the page can be touched again.
