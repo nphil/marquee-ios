@@ -107,17 +107,18 @@ extension RequestStatus {
         let awaiting = !open.isEmpty && open.allSatisfy { $0.status == .pending }
 
         if case .held(let holding, let queue) = facts {
-            if holding.complete { return .available }
+            // A series can have every aired episode and still wait for a new season's approval.
+            if holding.complete, !(awaiting && subject.kind == .tv) { return .available }
             if !queue.isEmpty { return progress(queue, app: subject.app, speeds: speeds) }
-            if let have = holding.have, have > 0 { return .partlyAvailable(have: have, total: holding.total) }
             if awaiting { return .awaitingApproval }
+            if let have = holding.have, have > 0 { return .partlyAvailable(have: have, total: holding.total) }
             if !holding.released { return .waitingForRelease(holding.releaseDate) }
             return holding.lastSearch.map { .searching(lastSearch: $0) } ?? .requested
         }
-        if media?.isAvailable == true { return .partlyAvailable(have: nil, total: nil) }
         if awaiting { return .awaitingApproval }
+        if !open.isEmpty, media?.isDownloading == true || media?.isDownloading4K == true { return .downloading(DownloadProgress()) }
+        if media?.isAvailable == true { return .partlyAvailable(have: nil, total: nil) }
         if !open.isEmpty {
-            if media?.isDownloading == true || media?.isDownloading4K == true { return .downloading(DownloadProgress()) }
             if let releaseDate, let date = try? Date(releaseDate, strategy: .iso8601.year().month().day()), date > today {
                 return .waitingForRelease(date)
             }
