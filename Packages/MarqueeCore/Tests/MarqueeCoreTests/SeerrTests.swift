@@ -338,6 +338,19 @@ struct SeerrTests {
         #expect(await transport.requests(to: "/api/v1/request").first?.url.query("requestedBy") == "7")
     }
 
+    @Test func eachRequestKeepsItsOwnTitle() async throws {
+        let ids = Array(601...612)
+        let (client, _) = Self.client(session: "connect.sid=x") { request, _ in
+            if request.url.path == "/api/v1/request" {
+                return json(["results": ids.map { ["id": $0, "status": 2, "type": "movie", "media": ["tmdbId": $0, "status": 5]] as [String: Any] }])
+            }
+            let id = Int(request.url.lastPathComponent) ?? 0
+            return id == 605 ? json([:], status: 503) : json(["id": id, "title": "Film \(id)"])
+        }
+        let items = try await client.requests(of: SeerrUser(id: 7, name: "Jordan", permissions: .request))
+        #expect(items.map(\.title?.name) == ids.map { $0 == 605 ? nil : "Film \($0)" })
+    }
+
     @Test func requestsWhoseTitlesAllFailAreNotAnEmptyList() async throws {
         let (client, _) = Self.client(session: "connect.sid=x") { request, _ in
             request.url.path == "/api/v1/request"

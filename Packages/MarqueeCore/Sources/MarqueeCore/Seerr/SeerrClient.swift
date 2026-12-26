@@ -194,9 +194,7 @@ public actor SeerrClient {
         let loaded = await withTaskGroup(of: (Int, Result<SeerrTitle, any Error>).self) { group in
             for (index, request) in requests.enumerated() {
                 guard let tmdbID = request.tmdbID else { continue }
-                group.addTask {
-                    do { return (index, .success(try await self.details(request.kind, tmdbID: tmdbID).title)) } catch { return (index, .failure(error)) }
-                }
+                group.addTask { (index, await self.title(request.kind, tmdbID: tmdbID)) }
             }
             var titles = [Result<SeerrTitle, any Error>?](repeating: nil, count: requests.count)
             for await (index, title) in group { titles[index] = title }
@@ -205,6 +203,11 @@ public actor SeerrClient {
         let titles = loaded.map { try? $0?.get() }
         if titles.allSatisfy({ $0 == nil }), case .failure(let error)?? = loaded.first(where: { $0 != nil }) { throw error }
         return zip(requests, titles).map { SeerrRequestItem(request: $0, title: $1) }
+    }
+
+    /// Not written inside the group's closure: there, an optimised Swift 6.4.1 build loses the index beside the result.
+    private func title(_ kind: SeerrMediaKind, tmdbID: Int) async -> Result<SeerrTitle, any Error> {
+        do { return .success(try await details(kind, tmdbID: tmdbID).title) } catch { return .failure(error) }
     }
 
     // MARK: Sign-in
