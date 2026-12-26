@@ -29,6 +29,7 @@ final class SystemMonitor {
         guard !started else { return }
         started = true
         logLaunch()
+        CrashRecorder.start()
         observeApp()
         observeSystem()
         observeAudio()
@@ -347,6 +348,11 @@ private final class MetricsReceiver: NSObject, MXMetricManagerSubscriber {
             let offset = frame["offsetIntoBinaryTextSegment"] as? Int ?? 0
             frames.append("\(binary)+0x\(String(offset, radix: 16))")
             level = frame["subFrames"] as? [[String: Any]]
+        }
+        // A thread that ran out of stack comes without frames; `CrashRecorder` has them then.
+        guard !frames.isEmpty else {
+            let sizes = stacks.map { ($0["callStackRootFrames"] as? [Any])?.count ?? 0 }
+            return "none, attributed=\(stack?["threadAttributed"] ?? "-"), roots=\(sizes)"
         }
         return frames.joined(separator: " ")
     }

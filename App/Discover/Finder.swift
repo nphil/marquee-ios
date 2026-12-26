@@ -29,21 +29,23 @@ struct FinderSeed: Hashable, Sendable {
     static func theme(_ theme: DiscoverTheme, kind: SeerrMediaKind) -> FinderSeed {
         var choice = DiscoverChoice(kind: kind, hidesWatched: false)
         choice.refine.themes = [theme]
-        return FinderSeed(title: theme.name, place: .home, choice: choice)
+        return FinderSeed(title: theme.name, place: .everything, choice: choice)
     }
 }
 
-/// One page's Refine and Moods: what is picked and what it finds. Home, Movies and TV Shows look in the
+/// One page's Refine and Moods: what is picked and what it finds. Movies, TV Shows and a theme's list look in the
 /// library first and add what Seerr can download; Discover looks only at what is not in the library.
 @MainActor @Observable
 final class Finder {
     enum Place: String, Hashable, Sendable {
-        case home, movies, shows, discover
+        case movies, shows, discover
+        /// A list of both kinds with the library's titles first, such as a theme's.
+        case everything
 
-        /// Movies and TV Shows hold one kind; Home and Discover switch between both.
+        /// Movies and TV Shows hold one kind; the others switch between both.
         var fixedKind: SeerrMediaKind? {
             switch self {
-            case .home, .discover: nil
+            case .everything, .discover: nil
             case .movies: .movie
             case .shows: .tv
             }
