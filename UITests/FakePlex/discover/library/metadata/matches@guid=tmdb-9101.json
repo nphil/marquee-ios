@@ -5,6 +5,7 @@
       {
         "ratingKey": "62a1b2c3d4e5f60718000901",
         "guid": "plex://movie/62a1b2c3d4e5f60718000901",
+        "Guid": [{ "id": "tmdb://9101" }],
         "type": "movie",
         "title": "Wing It!",
         "year": 2023

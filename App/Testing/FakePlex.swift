@@ -16,7 +16,7 @@ import Synchronization
 /// - A fixture whose object has `"__status": N` is answered with status N.
 /// - `hosts.json` maps a host to the machine identifier its `/identity` reports, or to null for a host
 ///   that cannot be reached. Unlisted hosts report `fake-server`.
-/// - Lists under `MediaContainer.Metadata` honour `type`, `guid`, `unwatched`, `unwatchedLeaves`, `sort`
+/// - Lists under `MediaContainer.Metadata` honour `type`, `guid` (Plex's or an external one), `unwatched`, `unwatchedLeaves`, `sort`
 ///   and `X-Plex-Container-Start`/`-Size`. `/hubs/search` keeps the entries whose title contains `query`.
 ///   Without a fixture, `firstCharacter` is counted from the `all` list beside it and `/library/all`
 ///   joins the `all` lists of the sections in `library/sections.json`.
@@ -571,7 +571,10 @@ struct FakePlexRouter {
             case "type":
                 if let type = typeCodes[value] { items = items.filter { ($0["type"] as? String) == type } }
             case "guid":
-                items = items.filter { ($0["guid"] as? String) == value }
+                items = items.filter { item in
+                    (item["guid"] as? String) == value
+                        || (item["Guid"] as? [[String: Any]] ?? []).contains { ($0["id"] as? String) == value }
+                }
             case "unwatched" where value == "1":
                 items = items.filter { ($0["viewCount"] as? Int ?? 0) == 0 }
             case "unwatchedLeaves" where value == "1":

@@ -131,7 +131,8 @@ private struct VideoWire: Decodable {
     func stream(relayedBy server: URL) -> TrailerStream? {
         guard !isLive else { return nil }
         let playable = files.filter { $0.type.contains("avc1") && (1...TrailerStream.most).contains($0.lines) }
-        let audio = files.filter { $0.type.hasPrefix("audio/mp4") && $0.type.contains("mp4a.40.2") }
+        // Yattee names the same AAC file `audio/m4a`, where Invidious says `audio/mp4`.
+        let audio = files.filter { ($0.type.hasPrefix("audio/m4a") || $0.type.hasPrefix("audio/mp4")) && $0.type.contains("mp4a.40.2") }
             .max { ($0.trackRank, $0.bitrate) < ($1.trackRank, $1.bitrate) }
             .flatMap { Self.address($0.url, server) }
         func best(_ files: [File]) -> File? { files.max { ($0.lines, $0.bitrate) < ($1.lines, $1.bitrate) } }

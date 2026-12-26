@@ -53,10 +53,12 @@ struct TrailerPreview<Veil: View>: View {
                     .contentShape(Rectangle())
                     .onTapGesture { model.enterFullScreen() }
                     .allowsHitTesting(model.isPlaying)
+                    .accessibilityElement()
                     .accessibilityLabel("Trailer playing")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint("Plays it full screen")
-                    .accessibilityIdentifier(model.isPlaying ? "detail.trailerPreview" : "detail.trailerLoading")
+                    .accessibilityIdentifier("detail.trailerPreview")
+                    .accessibilityHidden(!model.isPlaying)
             }
             veil
                 .allowsHitTesting(false)

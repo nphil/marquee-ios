@@ -68,7 +68,7 @@ private func video(_ lines: Int, id: String = "v") -> PlexHTTPResponse {
         ["type": "video/mp4; codecs=\"avc1.64\"", "width": 2560, "height": 1440, "bitrate": "9", "url": "https://tube.example/proxy/relay?url=1440"],
         ["type": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": "128", "url": "https://tube.example/proxy/relay?url=dub",
          "audioTrack": ["displayName": "French, medium", "isDefault": false]],
-        ["type": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": "96", "url": "https://tube.example/proxy/relay?url=own",
+        ["type": "audio/m4a; codecs=\"mp4a.40.2\"", "bitrate": "96", "url": "https://tube.example/proxy/relay?url=own",
          "audioTrack": ["displayName": "English original (default), medium", "isDefault": true]],
     ]])
 }
