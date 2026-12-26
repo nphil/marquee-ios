@@ -86,17 +86,6 @@ struct DiscoverRefineTests {
         #expect(filter.keywordParameter == "10051,207317")
     }
 
-    @Test func fallsBackToTheThemeAloneWhenSeerrRefusesTheAnyOfList() async throws {
-        let transport = FakeTransport { request, _ in
-            request.url.query("keywords")?.contains("|") == true
-                ? json(["message": "Unable to retrieve popular movies."], status: 500)
-                : json(["page": 1, "totalPages": 1, "results": [movie(1)]])
-        }
-        let page = try await SeerrClient(config: seerrConfig, transport: transport).discover(DiscoverFilter(kind: .movie, themes: [.heist]))
-        #expect(page.titles.map(\.tmdbID) == [1])
-        #expect(await transport.requests.last?.url.query("keywords") == "10051")
-    }
-
     @Test func dropsOwnedPosterlessTVMoviesAndHiddenTitles() async throws {
         let (_, client) = seerr([
             movie(1), movie(2, status: 5), movie(3, poster: nil), movie(4, genres: [10770]), movie(5, votes: 10), movie(6),

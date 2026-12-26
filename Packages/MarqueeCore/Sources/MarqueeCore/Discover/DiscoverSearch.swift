@@ -134,17 +134,7 @@ extension SeerrClient {
 
     /// One discover page as Seerr filtered it, owned titles and all.
     func unfilteredPage(_ filter: DiscoverFilter, sort: DiscoverSort, page: Int, today: Date) async throws -> SeerrTitlePage {
-        let query = filter.seerrQueryItems(sort: sort, page: page, today: today)
-        do {
-            return try await titlePage(filter.seerrPath, query, kind: filter.kind, requested: page)
-        } catch SeerrError.failed where filter.themes.count == 1 && !filter.themes[0].related.isEmpty {
-            // Seerr looks up each keyword's name before answering, and a release that cannot take the
-            // any-of list fails there; the theme alone still works.
-            var narrower = filter
-            narrower.themes[0].related = []
-            return try await titlePage(
-                filter.seerrPath, narrower.seerrQueryItems(sort: sort, page: page, today: today), kind: filter.kind, requested: page)
-        }
+        try await titlePage(filter.seerrPath, filter.seerrQueryItems(sort: sort, page: page, today: today), kind: filter.kind, requested: page)
     }
 }
 
