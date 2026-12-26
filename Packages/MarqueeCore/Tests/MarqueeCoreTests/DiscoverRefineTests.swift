@@ -52,6 +52,13 @@ struct DiscoverRefineTests {
         #expect(url.query("withRuntimeLte") == "90")
     }
 
+    @Test func realFilmsOnlySetsNoVoteFloorOnSeries() async throws {
+        let (transport, client) = seerr([])
+        _ = try await client.discover(DiscoverFilter(kind: .tv), today: today)
+        let url = try #require(await transport.requests.first?.url)
+        #expect(url.query("voteCountGte") == nil && url.query("withRuntimeGte") == nil)
+    }
+
     @Test func oneThemeTakesItsRelatedOnesAndSeveralMustAllMatch() throws {
         var filter = DiscoverFilter(kind: .movie, themes: [.heist])
         #expect(filter.keywordParameter == "10051|9728|10453|15363")

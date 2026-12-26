@@ -4,7 +4,7 @@ import Testing
 
 struct DiscoverMoodTests {
     private func mood(_ name: String) throws -> DiscoverMood {
-        try #require(DiscoverMood.all.first { $0.name == name })
+        try #require(DiscoverMood.moods(includingUnverified: true).first { $0.name == name })
     }
 
     @Test func aMoodIsARefineChoiceThatAlsoMatchesItsRelatedThemes() throws {
@@ -20,19 +20,24 @@ struct DiscoverMoodTests {
         #expect(try mood("Haunted houses").filter(for: .tv).genres.isEmpty)
     }
 
-    @Test func saysPlainlyWhereAMoodCannotNarrowTheLibrary() throws {
+    @Test func saysPlainlyWhereAMoodCannotNarrowTheLibraryWithoutSeerr() throws {
         let christmas = try mood("Christmas")
-        #expect(!christmas.narrowsLibrary(for: .movie))
-        #expect(christmas.libraryNote(for: .movie).hasPrefix("Cannot narrow your library"))
-        #expect(try mood("Heists").narrowsLibrary(for: .movie))
-        #expect(!(try mood("Heists").narrowsLibrary(for: .tv)))
-        let narrowing = christmas.filter(for: .movie).narrowing(SectionQuery(type: .movie))
-        #expect(narrowing.unapplied == [.themes])
-        #expect(narrowing.applied.isEmpty)
+        #expect(christmas.narrowsLibrary(for: .movie, seerr: true) && christmas.libraryNote(for: .movie, seerr: true) == nil)
+        #expect(!christmas.narrowsLibrary(for: .movie, seerr: false))
+        #expect(christmas.libraryNote(for: .movie, seerr: false) == "Cannot narrow your library without Seerr.")
+        #expect(try mood("Heists").narrowsLibrary(for: .movie, seerr: false))
+        #expect(!(try mood("Heists").narrowsLibrary(for: .tv, seerr: false)))
+        let filter = christmas.filter(for: .movie)
+        #expect(filter.libraryNeedsScan)
+        #expect(filter.narrowing(SectionQuery(type: .movie)).unapplied == [.themes])
     }
 
-    @Test func everyMoodIsInItsFamily() {
-        #expect(DiscoverMood.families.flatMap(\.moods).count == DiscoverMood.all.count)
-        #expect(DiscoverMood.all.count == 13)
+    @Test func feelGoodStaysHiddenUntilAskedFor() throws {
+        #expect(DiscoverMood.moods().count == 13)
+        #expect(!DiscoverMood.families().contains { $0.family == .feelGood })
+        let all = DiscoverMood.families(includingUnverified: true)
+        #expect(all.first { $0.family == .feelGood }?.moods.map(\.name) == ["Cosy", "Joyful", "Calm", "Relaxed"])
+        #expect(all.flatMap(\.moods).count == DiscoverMood.moods(includingUnverified: true).count)
+        #expect(try mood("Cosy").filter(for: .movie).keywordParameter == "326004|326774")
     }
 }

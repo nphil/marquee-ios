@@ -18,11 +18,13 @@ public struct DiscoverTheme: Sendable, Hashable, Identifiable {
     public var id: Int { keywordID }
 
     public enum Family: Sendable, Hashable, CaseIterable {
-        case capers, laughs, mindBenders, thrills, scares, realLife, places, times
+        /// `feelGood` holds moods only, so far: it has no catalogue themes to list.
+        case capers, feelGood, laughs, mindBenders, thrills, scares, realLife, places, times
 
         public var title: String {
             switch self {
             case .capers: "Capers and crime"
+            case .feelGood: "Feel good"
             case .laughs: "Laughs"
             case .mindBenders: "Mind-benders"
             case .thrills: "Thrills"
@@ -57,6 +59,10 @@ public struct DiscoverTheme: Sendable, Hashable, Identifiable {
     static let survival = theme(10349, "Survival", .thrills)
     static let hauntedHouse = theme(3358, "Haunted house", .scares)
     static let christmas = theme(207317, "Christmas", .times)
+    static let cosy = theme(326004, "Cosy", .feelGood, [326774]) // cozy
+    static let joyful = theme(325832, "Joyful", .feelGood, [303310]) // joyous
+    static let calm = theme(209673, "Calm", .feelGood)
+    static let relaxed = theme(267876, "Relaxed", .feelGood)
 
     public static let catalogue: [DiscoverTheme] = [
         heist, theme(9728, "Caper", .capers), theme(10453, "Con artist", .capers), theme(3149, "Gangster", .capers),

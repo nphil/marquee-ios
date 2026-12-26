@@ -18,6 +18,27 @@ extension DiscoverFilter {
         fields.filter { $0 == .themes || $0 == .rating && rating?.source.needsMDBList == true }
     }
 
+    /// With Seerr, take both halves from `DiscoverScan`; without it, narrow and say what was left out.
+    public var libraryNeedsScan: Bool { !libraryUnapplied.isEmpty }
+
+    /// Whether a film has an audio track in the chosen language. Series, and items listing no tracks, pass.
+    func hasAudio(for item: PlexMetadata) -> Bool {
+        guard kind == .movie, let language, language != Self.anyLanguage else { return true }
+        let tracks = item.media.flatMap(\.parts).flatMap(\.streams).filter { $0.kind == .audio }
+        let wanted = Self.languageCodes(language)
+        return tracks.isEmpty || tracks.contains { track in
+            [track.languageCode, track.languageTag?.split(separator: "-").first.map(String.init)]
+                .contains { $0.map { wanted.contains($0.lowercased()) } == true }
+        }
+    }
+
+    /// An ISO 639-1 code as Plex may write it.
+    private static func languageCodes(_ code: String) -> Set<String> {
+        var codes: Set<String> = [code.lowercased()]
+        if let alpha3 = Locale.LanguageCode(code).identifier(.alpha3) { codes.insert(alpha3) }
+        return codes
+    }
+
     /// `base` narrowed by this choice. `genres` and `languages` are the library's own, from
     /// `PlexLibrary.genres(in:)` and `audioLanguages(in:type:)`.
     ///
@@ -99,8 +120,7 @@ extension DiscoverFilter {
     /// The library's audio-language choice for an ISO 639-1 code: by either code or the English name.
     private static func languageKey(_ code: String, in languages: [PlexDirectory]) -> String? {
         let locale = Locale(identifier: "en")
-        var wanted: Set<String> = [code.lowercased()]
-        if let alpha3 = Locale.LanguageCode(code).identifier(.alpha3) { wanted.insert(alpha3) }
+        let wanted = languageCodes(code)
         let name = locale.localizedString(forLanguageCode: code)?.lowercased()
         return languages.first { wanted.contains($0.key.lowercased()) || $0.title.lowercased() == name }?.key
     }

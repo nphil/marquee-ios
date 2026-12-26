@@ -80,7 +80,7 @@ extension DiscoverFilter {
         let floor = rating?.source == .tmdb ? rating?.minimum : nil
         add("voteAverageGte", floor)
         let votes = sort == .topRated || floor != nil ? SeerrBrowseQuery.voteFloor : nil
-        add("voteCountGte", realFilmsOnly ? SeerrTitle.realFilmVotes : votes)
+        add("voteCountGte", realFilmsOnly && kind == .movie ? SeerrTitle.realFilmVotes : votes)
         if kind == .movie {
             let minutes = length?.minutes
             add("withRuntimeGte", realFilmsOnly ? max(minutes?.min ?? 0, SeerrTitle.realFilmMinutes) : minutes?.min)
@@ -124,27 +124,42 @@ extension SeerrClient {
         _ filter: DiscoverFilter, sort: DiscoverSort, page: Int, scores: (any ScoreProvider)?, today: Date,
         keeps: (SeerrTitle) -> Bool
     ) async throws -> SeerrTitlePage {
-        let floor = filter.rating.flatMap { $0.source.needsMDBList ? $0 : nil }
-        if floor != nil, scores == nil { throw DiscoverError.ratingSourceOff }
+        try filter.requireScores(scores)
+        var result = try await unfilteredPage(filter, sort: sort, page: page, today: today)
+        result.titles = try await filter.aboveFloor(result.titles.filter {
+            $0.showsInDiscover(realFilmsOnly: filter.realFilmsOnly, today: today) && keeps($0)
+        }, scores: scores)
+        return result
+    }
+
+    /// One discover page as Seerr filtered it, owned titles and all.
+    func unfilteredPage(_ filter: DiscoverFilter, sort: DiscoverSort, page: Int, today: Date) async throws -> SeerrTitlePage {
         let query = filter.seerrQueryItems(sort: sort, page: page, today: today)
-        var result: SeerrTitlePage
         do {
-            result = try await titlePage(filter.seerrPath, query, kind: filter.kind, requested: page)
+            return try await titlePage(filter.seerrPath, query, kind: filter.kind, requested: page)
         } catch SeerrError.failed where filter.themes.count == 1 && !filter.themes[0].related.isEmpty {
             // Seerr looks up each keyword's name before answering, and a release that cannot take the
             // any-of list fails there; the theme alone still works.
             var narrower = filter
             narrower.themes[0].related = []
-            result = try await titlePage(
+            return try await titlePage(
                 filter.seerrPath, narrower.seerrQueryItems(sort: sort, page: page, today: today), kind: filter.kind, requested: page)
         }
-        result.titles = result.titles.filter {
-            $0.showsInDiscover(realFilmsOnly: filter.realFilmsOnly, today: today) && keeps($0)
-        }
-        if let floor, let scores, !result.titles.isEmpty {
-            let found = try await scores.scores(filter.kind, tmdbIDs: result.titles.map(\.tmdbID))
-            result.titles = result.titles.filter { (found[$0.tmdbID]?.value(floor.source) ?? -1) >= floor.minimum }
-        }
-        return result
+    }
+}
+
+extension DiscoverFilter {
+    /// Throws before anything is read when the floor's source is off: a floor silently dropped would mislead.
+    func requireScores(_ scores: (any ScoreProvider)?) throws {
+        if rating?.source.needsMDBList == true, scores == nil { throw DiscoverError.ratingSourceOff }
+    }
+
+    /// The titles that pass a score floor from an MDBList source; Seerr has applied TMDB's.
+    func aboveFloor(_ titles: [SeerrTitle], scores: (any ScoreProvider)?) async throws -> [SeerrTitle] {
+        guard let floor = rating, floor.source.needsMDBList else { return titles }
+        guard let scores else { throw DiscoverError.ratingSourceOff }
+        guard !titles.isEmpty else { return [] }
+        let found = try await scores.scores(kind, tmdbIDs: titles.map(\.tmdbID))
+        return titles.filter { (found[$0.tmdbID]?.value(floor.source) ?? -1) >= floor.minimum }
     }
 }

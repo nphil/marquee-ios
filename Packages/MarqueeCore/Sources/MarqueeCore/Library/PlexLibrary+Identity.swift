@@ -12,6 +12,15 @@ extension PlexLibrary {
         try await identified(ratingKey)?.externalIDs ?? []
     }
 
+    /// Several items in one request; keys the server no longer has are missing from the answer.
+    func identified(ratingKeys: [String]) async throws -> [IdentifiedItem] {
+        do {
+            return try await identified("/library/metadata/\(ratingKeys.joined(separator: ","))", [], headers: [:])
+        } catch PlexError.server(status: 404, message: _) {
+            return []
+        }
+    }
+
     func identified(_ ratingKey: String) async throws -> IdentifiedItem? {
         try await identified("/library/metadata/\(ratingKey)", [], headers: [:]).first
     }
