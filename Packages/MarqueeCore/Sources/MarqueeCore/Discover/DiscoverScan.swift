@@ -1,6 +1,18 @@
 import Foundation
 import Observation
 
+/// What one read of a run of Seerr's discover pages found, both halves.
+public struct DiscoverScanPages: Sendable {
+    /// Owned titles, in the choice's order.
+    public var library: [PlexMetadata]
+    /// The TMDB id behind each of `library`, at the same index.
+    public var libraryTMDBIDs: [Int]
+    /// Titles Plex has no part of, marked ones included.
+    public var more: [SeerrTitle]
+    /// The choice's last page, as Seerr counts it.
+    public var totalPages: Int
+}
+
 /// Both halves of a Refine choice Plex cannot apply itself (themes, MDBList scores): the owned titles
 /// and More to download, from one scan of Seerr's discover pages. Seerr says which titles Plex has and
 /// under which key, so the library is asked for them a batch at a time and Seerr never title by title.
@@ -10,9 +22,9 @@ import Observation
 @MainActor
 public final class DiscoverScan {
     /// Seerr pages read at once.
-    public static let pagesAtOnce = 3
+    public nonisolated static let pagesAtOnce = 3
     /// The most pages one choice is read through: 1,000 titles. Counts stay "N+" past it.
-    public static let pageCap = 50
+    public nonisolated static let pageCap = 50
 
     private struct Key: Hashable {
         var filter: DiscoverFilter
@@ -142,7 +154,29 @@ public final class DiscoverScan {
     }
 
     private func reading(_ pages: ClosedRange<Int>, _ key: Key, into results: Results) async throws -> Results {
-        let (filter, sort, seerr, today) = (key.filter, key.sort, seerr, Date())
+        let found = try await Self.pages(
+            pages, of: key.filter, sort: key.sort, sectionKey: key.sectionKey, seerr: seerr, library: plex, scores: scores)
+        var next = results
+        // Seerr's pages move as it is read, so a title can come twice.
+        let seen = next.seen
+        next.more += found.more.filter { !seen.contains($0.tmdbID) }
+        next.library += zip(found.library, found.libraryTMDBIDs).filter { !seen.contains($0.1) }.map(\.0)
+        next.seen.formUnion(found.more.map(\.tmdbID))
+        next.seen.formUnion(found.libraryTMDBIDs)
+        next.nextPage = pages.upperBound + 1
+        next.totalPages = found.totalPages
+        return next
+    }
+}
+
+extension DiscoverScan {
+    /// Reads `pages` of a choice's discover list at once and splits them. It keeps nothing and runs off the
+    /// main actor: the caller bounds the pages (`pagesAtOnce`, `pageCap`), drops titles an earlier read
+    /// returned (`libraryTMDBIDs`, `SeerrTitle.tmdbID`) and hides marked ones.
+    public nonisolated static func pages(
+        _ pages: ClosedRange<Int>, of filter: DiscoverFilter, sort: DiscoverSort, sectionKey: String?,
+        seerr: SeerrClient, library: PlexLibrary, scores: (any ScoreProvider)?, today: Date = Date()
+    ) async throws -> DiscoverScanPages {
         try filter.requireScores(scores)
         let found = try await withThrowingTaskGroup(of: (Int, SeerrTitlePage).self) { group in
             for page in pages {
@@ -152,30 +186,32 @@ public final class DiscoverScan {
             for try await (number, page) in group { found[number] = page }
             return pages.compactMap { found[$0] }
         }
-        var next = results
-        let fresh = found.flatMap(\.titles).filter { next.seen.insert($0.tmdbID).inserted && filter.allowsGenres(of: $0) }
+        var seen: Set<Int> = []
+        let fresh = found.flatMap(\.titles).filter { seen.insert($0.tmdbID).inserted && filter.allowsGenres(of: $0) }
         let titles = try await filter.aboveFloor(fresh, scores: scores)
-        next.more += titles.filter {
-            !$0.isPartlyInPlex && $0.showsInDiscover(realFilmsOnly: filter.realFilmsOnly, today: today)
-        }
-        next.library += try await owned(titles.filter(\.isPartlyInPlex), filter: filter, sectionKey: key.sectionKey)
-        next.nextPage = pages.upperBound + 1
-        next.totalPages = found.last?.totalPages ?? pages.upperBound
-        return next
+        let owned = try await owned(titles.filter(\.isPartlyInPlex), filter: filter, sectionKey: sectionKey, in: library)
+        return DiscoverScanPages(
+            library: owned.map(\.item), libraryTMDBIDs: owned.map(\.tmdbID),
+            more: titles.filter {
+                !$0.isPartlyInPlex && $0.showsInDiscover(realFilmsOnly: filter.realFilmsOnly, today: today)
+            },
+            totalPages: found.last?.totalPages ?? pages.upperBound)
     }
 
     /// The library items behind titles Seerr links on the signed-in server, with what Plex alone knows of
     /// the choice applied: watched, and a film's audio language.
-    private func owned(_ titles: [SeerrTitle], filter: DiscoverFilter, sectionKey: String?) async throws -> [PlexMetadata] {
+    private nonisolated static func owned(
+        _ titles: [SeerrTitle], filter: DiscoverFilter, sectionKey: String?, in library: PlexLibrary
+    ) async throws -> [(item: PlexMetadata, tmdbID: Int)] {
         let links = titles.compactMap { title -> (key: String, tmdbID: Int, confirmed: Bool)? in
-            switch title.media?.plexLink(serverID: plex.server.clientIdentifier) {
+            switch title.media?.plexLink(serverID: library.server.clientIdentifier) {
             case .item(let key): (key, title.tmdbID, true)
             case .unconfirmed(let key): (key, title.tmdbID, false)
             case nil: nil
             }
         }
         guard !links.isEmpty else { return [] }
-        let items = try await plex.identified(ratingKeys: links.map(\.key))
+        let items = try await library.identified(ratingKeys: links.map(\.key))
         let byKey = Dictionary(items.map { ($0.item.ratingKey, $0) }, uniquingKeysWith: { first, _ in first })
         return links.compactMap { link in
             // A link naming no server counts only when the item's own TMDB id agrees.
@@ -184,7 +220,7 @@ public final class DiscoverScan {
             let item = found.item
             if let sectionKey, let section = item.librarySectionID, String(section) != sectionKey { return nil }
             if filter.hideWatched, item.isWatched { return nil }
-            return filter.hasAudio(for: item) ? item : nil
+            return filter.hasAudio(for: item) ? (item, link.tmdbID) : nil
         }
     }
 }
