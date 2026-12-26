@@ -47,7 +47,7 @@ struct YouTubeTrailersView: View {
                     status(trailers.check)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("yattee.status")
-                    Button("Check Connection") {
+                    Button("Test Connection") {
                         focus = nil
                         trailers.connect()
                     }
