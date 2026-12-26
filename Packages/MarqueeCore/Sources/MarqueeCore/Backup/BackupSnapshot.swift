@@ -2,13 +2,16 @@ import Foundation
 
 /// What a backup takes from a device, and how to tell whether anything changed since the last one.
 public enum BackupSnapshot {
-    /// Every entry the scope covers in a fixed order, with the integrations the other platform can apply.
+    /// Every entry the scope covers in a fixed order, with what the other platform can apply.
     public static func make(
         from store: some BackupStore, platform: String, appVersion: String, scope: BackupScope = .phone
     ) throws -> BackupPayload {
         let entries = try store.read().filter(scope.covers).sorted { $0.id < $1.id }
-        let integrations = platform == BackupPlatform.ios ? BackupScope.integrations(fromPhone: entries) : [:]
-        return BackupPayload(platform: platform, appVersion: appVersion, entries: entries, integrations: integrations)
+        guard platform == BackupPlatform.ios else { return BackupPayload(platform: platform, appVersion: appVersion, entries: entries) }
+        return BackupPayload(
+            platform: platform, appVersion: appVersion, entries: entries,
+            integrations: BackupScope.integrations(fromPhone: entries), subtitlePresets: BackupScope.subtitlePresets(fromPhone: entries)
+        )
     }
 
     /// A SHA-256 over what is backed up, not over when or by which version, so settings that did not change

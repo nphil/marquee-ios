@@ -3,9 +3,10 @@ import Foundation
 /// How text subtitles look over the video, saved per profile. Lengths are pixels of a 1080-line picture
 /// and scale with the picture's height; percentages are whole numbers.
 public struct SubtitleLook: Sendable, Equatable, Codable {
-    /// The preset the look was last set to. Changing any field it defines makes the look Custom, and
-    /// Reset to Preset returns to it.
+    /// The built-in preset the look was last set to. Changing any field it defines makes the look Custom.
     public var preset = Preset.blend
+    /// The profile's own preset (`SubtitlePreset.id`) the look was last set to; nil after a built-in one.
+    public var savedPreset: String?
     public var font = Font.standard
     public var isBold = true
     /// Text size against the standard line, 5.5 % of the picture's height.
@@ -133,55 +134,94 @@ public struct SubtitleLook: Sendable, Equatable, Codable {
         }
     }
 
-    /// Some field differs from the preset's own settings.
-    public var isCustom: Bool {
-        !SubtitleLook(preset: preset).matches(self)
-    }
-
-    /// The preset's own settings again.
-    public mutating func resetToPreset() {
-        apply(preset)
-    }
-
     /// Same appearance; reveal and file styling are not compared.
-    private func matches(_ other: SubtitleLook) -> Bool {
-        var a = self, b = other
-        (a.preset, b.preset) = (.blend, .blend)
-        (a.reveal, b.reveal) = (.off, .off)
-        (a.keepsFileStyling, b.keepsFileStyling) = (true, true)
-        return a == b
+    func matches(_ other: SubtitleLook) -> Bool {
+        var other = other
+        (other.reveal, other.keepsFileStyling) = (reveal, keepsFileStyling)
+        return isSame(as: other)
     }
 
+    /// The same settings throughout, whichever preset either was made from.
+    func isSame(as other: SubtitleLook) -> Bool {
+        var other = other
+        (other.preset, other.savedPreset) = (preset, savedPreset)
+        return self == other
+    }
+
+    /// A field this version does not know, or a value it cannot draw, falls back on its own; the rest stays.
     public init(from decoder: any Decoder) throws {
         self.init()
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        if (try? decoder.container(keyedBy: EarlierAndroid.CodingKeys.self))?.contains(.box) == true {
+            self = try EarlierAndroid(from: decoder).look
+            return
+        }
         func value<T: Decodable>(_ key: CodingKeys) -> T? { try? c.decodeIfPresent(T.self, forKey: key) }
+        func step(_ key: CodingKeys, _ steps: [Int]) -> Int? { value(key).map { Self.nearest($0, in: steps) } }
         // A look saved before presets existed has no preset key; it starts over from the default look.
         guard c.contains(.preset) else { return }
         preset = value(.preset) ?? preset
+        savedPreset = value(.savedPreset)
         font = value(.font) ?? font
         isBold = value(.isBold) ?? isBold
-        size = value(.size) ?? size
+        size = step(.size, Self.sizes) ?? size
         colour = value(.colour) ?? colour
-        opacity = value(.opacity) ?? opacity
+        opacity = step(.opacity, Self.opacities) ?? opacity
         edge = value(.edge) ?? edge
-        edgeWidth = value(.edgeWidth) ?? edgeWidth
+        edgeWidth = step(.edgeWidth, Self.edgeWidths) ?? edgeWidth
         background = value(.background) ?? background
         backgroundColour = value(.backgroundColour) ?? backgroundColour
-        backgroundOpacity = value(.backgroundOpacity) ?? backgroundOpacity
-        cornerRadius = value(.cornerRadius) ?? cornerRadius
-        padding = value(.padding) ?? padding
+        backgroundOpacity = step(.backgroundOpacity, Self.opacities) ?? backgroundOpacity
+        cornerRadius = step(.cornerRadius, Self.cornerRadii) ?? cornerRadius
+        padding = step(.padding, Self.paddings) ?? padding
         anchor = value(.anchor) ?? anchor
-        edgeDistance = value(.edgeDistance) ?? edgeDistance
-        lineSpacing = value(.lineSpacing) ?? lineSpacing
+        edgeDistance = step(.edgeDistance, Self.edgeDistances) ?? edgeDistance
+        lineSpacing = step(.lineSpacing, Self.lineSpacings) ?? lineSpacing
         blendsWithVideo = value(.blendsWithVideo) ?? blendsWithVideo
         reveal = value(.reveal) ?? reveal
         keepsFileStyling = value(.keepsFileStyling) ?? keepsFileStyling
     }
 
+    private static func nearest(_ value: Int, in steps: [Int]) -> Int {
+        steps.min { abs(Double($0) - Double(value)) < abs(Double($1) - Double(value)) } ?? value
+    }
+
+    /// What Marquee for Android stored until 0.20: fewer settings, and its own names for them. The settings it
+    /// lacked come from the preset it names, so an unchanged preset is still that preset.
+    private struct EarlierAndroid: Decodable {
+        enum CodingKeys: String, CodingKey {
+            case preset, font, bold, size, colour, opacity, edge, box, boxOpacity, softens, reveal, keepsFileStyling
+        }
+
+        let look: SubtitleLook
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            func value<T: Decodable>(_ key: CodingKeys) -> T? { try? c.decodeIfPresent(T.self, forKey: key) }
+            /// `AppleTV` there is `appleTV` here.
+            func named<T: RawRepresentable<String>>(_ key: CodingKeys) -> T? {
+                value(key).flatMap { (name: String) in T(rawValue: name.prefix(1).lowercased() + name.dropFirst()) }
+            }
+            var look = SubtitleLook(preset: named(.preset) ?? .blend)
+            look.font = named(.font) ?? look.font
+            look.isBold = value(.bold) ?? look.isBold
+            look.size = value(.size).map { SubtitleLook.nearest($0, in: SubtitleLook.sizes) } ?? look.size
+            look.colour = named(.colour) ?? look.colour
+            look.opacity = value(.opacity).map { SubtitleLook.nearest($0, in: SubtitleLook.opacities) } ?? look.opacity
+            look.edge = named(.edge) ?? look.edge
+            if let box: Bool = value(.box) { look.background = box ? .lineBox : .none }
+            look.backgroundOpacity = value(.boxOpacity).map { SubtitleLook.nearest($0, in: SubtitleLook.opacities) } ?? look.backgroundOpacity
+            look.blendsWithVideo = value(.softens) ?? look.blendsWithVideo
+            look.reveal = named(.reveal) ?? look.reveal
+            look.keepsFileStyling = value(.keepsFileStyling) ?? look.keepsFileStyling
+            self.look = look
+        }
+    }
+
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(preset, forKey: .preset)
+        try c.encodeIfPresent(savedPreset, forKey: .savedPreset)
         try c.encode(font, forKey: .font)
         try c.encode(isBold, forKey: .isBold)
         try c.encode(size, forKey: .size)
@@ -203,9 +243,100 @@ public struct SubtitleLook: Sendable, Equatable, Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case preset, font, isBold, size, colour, opacity, edge, edgeWidth, background, backgroundColour, backgroundOpacity
+        case preset, savedPreset, font, isBold, size, colour, opacity, edge, edgeWidth, background, backgroundColour, backgroundOpacity
         case cornerRadius, padding, anchor, edgeDistance, lineSpacing, blendsWithVideo, reveal
         // `keepsFileStyling` was written while keeping was the default, so what it holds is no one's choice.
         case keepsFileStyling = "fileStyling"
+    }
+}
+
+// MARK: - Words
+
+extension SubtitleLook.Preset {
+    public var title: String {
+        switch self {
+        case .blend: "Blend with Video"
+        case .appleTV: "Apple TV"
+        case .classic: "Classic"
+        case .netflix: "Netflix"
+        case .outline: "Outline"
+        case .largePrint: "Large Print"
+        case .highContrast: "High Contrast"
+        case .marquee: "Marquee"
+        }
+    }
+}
+
+extension SubtitleLook.Font {
+    public var title: String {
+        switch self {
+        case .standard: "System"
+        case .serif: "Serif"
+        case .mono: "Monospaced"
+        case .legible: "Atkinson Hyperlegible"
+        case .rounded: "Rounded"
+        case .avenirNext: "Avenir Next"
+        }
+    }
+}
+
+extension SubtitleLook.TextColour {
+    public var title: String {
+        switch self {
+        case .white: "White"
+        case .softWhite: "Soft White"
+        case .yellow: "Yellow"
+        case .cyan: "Cyan"
+        case .green: "Green"
+        case .pink: "Pink"
+        }
+    }
+}
+
+extension SubtitleLook.Edge {
+    public var title: String {
+        switch self {
+        case .none: "None"
+        case .outline: "Outline"
+        case .dropShadow: "Drop Shadow"
+        case .raised: "Raised"
+        case .depressed: "Depressed"
+        case .softShadow: "Soft Shadow"
+        }
+    }
+}
+
+extension SubtitleLook.Background {
+    public var title: String {
+        switch self {
+        case .none: "None"
+        case .lineBox: "Line Box"
+        case .window: "Window"
+        }
+    }
+}
+
+extension SubtitleLook.BoxColour {
+    public var title: String {
+        switch self {
+        case .black: "Black"
+        case .plum: "Plum"
+        case .slate: "Slate"
+        case .brown: "Brown"
+        }
+    }
+}
+
+extension SubtitleLook.Anchor {
+    public var title: String { self == .bottom ? "Bottom" : "Top" }
+}
+
+extension SubtitleLook.Reveal {
+    public var title: String {
+        switch self {
+        case .off: "Off"
+        case .word: "Word by Word"
+        case .line: "Line by Line"
+        }
     }
 }

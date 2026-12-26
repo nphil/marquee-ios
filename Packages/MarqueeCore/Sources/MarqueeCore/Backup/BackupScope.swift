@@ -100,7 +100,7 @@ extension BackupScope {
             out("marquee.fakeSignedIn"), out("marquee.fakeServerList"), out("marquee.downloads.backgroundBroken"),
             out("marquee.diag.name"), out("marquee.recordings.", prefix: true),
 
-            inn("marquee.settings.", .profiles, prefix: true),
+            inn("marquee.settings.", .profiles, prefix: true), inn(SubtitlePresets.storageKey, .profiles, prefix: true),
             inn("marquee.theme.", .appearance, prefix: true), inn("marquee.headerStyle", .appearance),
             inn("marquee.tabBar", .appearance), inn("marquee.scrollBars", .appearance),
             inn("marquee.tabOrder", .tabs), inn("marquee.tabs", .tabs),
@@ -201,5 +201,26 @@ extension BackupScope {
             }
         }
         return entries
+    }
+
+    /// The subtitle presets among a phone's `entries`, by profile. Profiles without any are left out, so a restore
+    /// on the other platform does not empty theirs.
+    static func subtitlePresets(fromPhone entries: [BackupEntry]) -> [String: SubtitlePresets] {
+        var result: [String: SubtitlePresets] = [:]
+        for entry in entries where entry.store == Phone.defaults && entry.key.hasPrefix(SubtitlePresets.storageKey) {
+            let profile = String(entry.key.dropFirst(SubtitlePresets.storageKey.count))
+            guard !profile.isEmpty, case .data(let data) = entry.value,
+                  let presets = try? JSONDecoder().decode(SubtitlePresets.self, from: data), !presets.all.isEmpty else { continue }
+            result[profile] = presets
+        }
+        return result
+    }
+
+    /// The phone's entries for another platform's `presets`.
+    static func phoneEntries(from presets: [String: SubtitlePresets]) -> [BackupEntry] {
+        presets.sorted { $0.key < $1.key }.compactMap { profile, presets in
+            guard !presets.all.isEmpty, let data = try? JSONEncoder().encode(presets) else { return nil }
+            return BackupEntry(store: Phone.defaults, key: SubtitlePresets.storageKey + profile, group: .profiles, value: .data(data))
+        }
     }
 }

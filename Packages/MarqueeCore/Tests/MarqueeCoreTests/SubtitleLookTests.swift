@@ -3,19 +3,14 @@ import Testing
 @testable import MarqueeCore
 
 struct SubtitleLookTests {
-    @Test func changingAFieldMakesTheLookCustomUntilResetToItsPreset() {
-        var look = SubtitleLook()
-        look.colour = .yellow
-        #expect(look.isCustom && look.preset == .blend)
-        look.colour = .white
-        #expect(!look.isCustom)
-        look.apply(.classic)
+    @Test func aBuiltInPresetPutsBackEverySettingButTheRevealAndFileStyling() {
+        var look = SubtitleLook(preset: .classic)
+        look.size = 200
         look.reveal = .word
         look.keepsFileStyling = true
-        #expect(!look.isCustom && look.background == .lineBox)
-        look.size = 200
-        look.resetToPreset()
-        #expect(look.preset == .classic && !look.isCustom && look.size == 100 && look.reveal == .word && look.keepsFileStyling)
+        look.apply(.classic)
+        #expect(look.preset == .classic && look.background == .lineBox && look.size == 100)
+        #expect(look.reveal == .word && look.keepsFileStyling)
     }
 
     @Test func fileStylingIsOffUnlessChosen() throws {
@@ -32,13 +27,26 @@ struct SubtitleLookTests {
         var custom = SubtitleLook(preset: .netflix)
         custom.edgeWidth = 6
         let decoded = try JSONDecoder().decode(SubtitleLook.self, from: JSONEncoder().encode(custom))
-        #expect(decoded == custom && decoded.isCustom)
+        #expect(decoded == custom)
 
-        let unknown = try JSONDecoder().decode(SubtitleLook.self, from: Data(#"{"preset":"neon","font":"comic","size":130}"#.utf8))
-        #expect(unknown.preset == .blend && unknown.font == .standard && unknown.size == 130)
+        let unknown = try JSONDecoder().decode(SubtitleLook.self, from: Data(#"{"preset":"neon","font":"comic","size":128,"opacity":7000}"#.utf8))
+        #expect(unknown.preset == .blend && unknown.font == .standard && unknown.size == 130 && unknown.opacity == 100)
 
         let old = Data(#"{"size":"large","colour":"yellow","edge":"shadow","isBold":false}"#.utf8)
         #expect(try JSONDecoder().decode(SubtitleLook.self, from: old) == SubtitleLook())
+    }
+
+    @Test func whatAndroidStoredUntil020IsTheSameLook() throws {
+        func read(_ json: String) throws -> SubtitleLook { try JSONDecoder().decode(SubtitleLook.self, from: Data(json.utf8)) }
+        let print = #"{"preset":"LargePrint","font":"Legible","bold":true,"size":150,"colour":"White","opacity":100,"edge":"Outline","box":false,"boxOpacity":75,"softens":false,"reveal":"Word","keepsFileStyling":true}"#
+        var expected = SubtitleLook(preset: .largePrint)
+        expected.reveal = .word
+        expected.keepsFileStyling = true
+        #expect(try read(print).isSame(as: expected))
+        let changed = #"{"preset":"HighContrast","font":"Legible","bold":true,"size":130,"colour":"SoftWhite","opacity":100,"edge":"DropShadow","box":true,"boxOpacity":90,"softens":false,"reveal":"Off","keepsFileStyling":false}"#
+        expected = SubtitleLook(preset: .highContrast)
+        (expected.size, expected.colour, expected.edge) = (130, .softWhite, .dropShadow)
+        #expect(try read(changed) == expected)
     }
 
     @Test func allFontChoicesRoundTripWithoutChangingExistingIdentifiers() throws {
