@@ -18,7 +18,7 @@ struct DownloadStatus<Accessory: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s3) {
-            HStack(spacing: Space.s2) {
+            ActionRow {
                 Button {
                     let motion: Animation = reduceMotion ? .linear(duration: 0.12) : .easeInOut(duration: isOpen ? 0.18 : 0.22)
                     withAnimation(motion) { isOpen.toggle() }
@@ -43,6 +43,7 @@ struct DownloadStatus<Accessory: View>: View {
                 .accessibilityValue(line)
                 .accessibilityHint(isOpen ? "Hides the details" : "Shows the details")
                 .accessibilityIdentifier("title.status")
+            } buttons: {
                 accessory
             }
             if isOpen {
@@ -373,10 +374,11 @@ private struct DownloadDetails: View {
         bytes.formatted(.byteCount(style: .file))
     }
 
-    /// "13:31" for today, with the day before it otherwise.
+    /// "Today 13:31" or "Jan 11, 13:31": short enough for its half of the card. Searches are days old at most.
     private static func moment(_ date: Date) -> String {
-        let time = date.formatted(date: .omitted, time: .shortened)
-        return Calendar.current.isDateInToday(date) ? "Today \(time)" : "\(ItemText.day(date)) \(time)"
+        Calendar.current.isDateInToday(date)
+            ? "Today \(date.formatted(date: .omitted, time: .shortened))"
+            : date.formatted(.dateTime.month(.abbreviated).day().hour().minute())
     }
 }
 
@@ -462,5 +464,27 @@ struct SeasonPicker: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// The page's main button with its round ones beside it, or under it at the accessibility text sizes, where its
+/// word needs the whole row.
+struct ActionRow<Main: View, Buttons: View>: View {
+    @ViewBuilder let main: Main
+    @ViewBuilder let buttons: Buttons
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Space.s4) {
+                main
+                HStack(spacing: Space.s4) { buttons }
+            }
+        } else {
+            HStack(spacing: Space.s2) {
+                main
+                buttons
+            }
+        }
     }
 }

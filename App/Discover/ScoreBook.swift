@@ -156,11 +156,14 @@ struct ScoreLine: View {
     }
 
     var body: some View {
-        // All three on a wide poster, closer together on a narrow one; the audience goes before a number is cut.
+        // All three on a wide poster, closer together on a narrow one; whole scores go, the
+        // last first, before a number is cut.
         ViewThatFits(in: .horizontal) {
             marks(spacing: Space.s2)
             marks(spacing: Space.s1)
-            marks(spacing: Space.s2, withAudience: false)
+            marks(spacing: Space.s2, count: 2)
+            marks(spacing: Space.s1, count: 2)
+            marks(spacing: 0, count: 1)
         }
         .textRole(.caption)
         .monospacedDigit()
@@ -169,25 +172,28 @@ struct ScoreLine: View {
         .accessibilityHidden(true)
     }
 
-    private func marks(spacing: CGFloat, withAudience: Bool = true) -> some View {
+    private func marks(spacing: CGFloat, count: Int = 3) -> some View {
         HStack(spacing: spacing) {
             if let star {
                 mark("star.fill", theme.warning, star.formatted(.number.precision(.fractionLength(1))))
             }
-            if let critics {
+            if let critics, count > (star == nil ? 0 : 1) {
                 HStack(spacing: Space.s1 / 2) {
                     TomatoMark()
                     Text("\(critics)")
                 }
             }
-            if withAudience, let audience { mark("person.2.fill", theme.positive, "\(audience)") }
+            if let audience, count > (star == nil ? 0 : 1) + (critics == nil ? 0 : 1) { mark("person.2.fill", theme.positive, "\(audience)") }
             if star == nil, critics == nil, audience == nil { Text(" ") }
         }
+        // Measured as drawn, so a number is never shortened to dots.
+        .fixedSize()
     }
 
     private func mark(_ symbol: String, _ tint: Color, _ text: String) -> some View {
         HStack(spacing: Space.s1 / 2) {
             Image(systemName: symbol)
+                .font(.caption2)
                 .imageScale(.small)
                 .foregroundStyle(tint)
             Text(text)
@@ -207,7 +213,7 @@ struct ScoreLine: View {
 /// The critics' score's mark: a tomato, as people know it from film pages. SF Symbols has none.
 struct TomatoMark: View {
     @Environment(\.theme) private var theme
-    @ScaledMetric(relativeTo: .caption) private var side = 10
+    @ScaledMetric(relativeTo: .caption) private var side = 9
 
     var body: some View {
         Circle()

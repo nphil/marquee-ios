@@ -191,6 +191,8 @@ private struct RefineChoices: View {
             case .streaming: StreamingChoices(finder: finder)
             }
         }
+        // The sheet's own glass, on every page of it.
+        .containerBackground(.clear, for: .navigation)
         .refineHeader(row.title, finder: finder)
     }
 }

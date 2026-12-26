@@ -64,7 +64,7 @@ struct CastShelf: View {
                 Text(character)
                     .textRole(.caption)
                     .foregroundStyle(theme.ink2)
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
         }
         .frame(width: Self.photo + Space.s5)

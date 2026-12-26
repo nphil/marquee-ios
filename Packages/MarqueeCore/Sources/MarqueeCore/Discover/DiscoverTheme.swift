@@ -10,7 +10,8 @@ public struct DiscoverTheme: Sendable, Hashable, Identifiable {
 
     public init(keywordID: Int, name: String, family: Family? = nil, related: [Int] = []) {
         self.keywordID = keywordID
-        self.name = name
+        // TMDB writes its keywords in lower case.
+        self.name = name.prefix(1).uppercased() + name.dropFirst()
         self.family = family
         self.related = related
     }

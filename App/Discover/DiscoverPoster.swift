@@ -25,12 +25,18 @@ struct DiscoverPosterLink: View {
 }
 
 struct DiscoverPoster: View {
+    /// Wider at the accessibility text sizes, where a name needs the room.
+    static func shelfWidth(_ typeSize: DynamicTypeSize) -> CGFloat {
+        typeSize.isAccessibilitySize ? Size.gridMin * 1.5 : Size.gridMin
+    }
+
     let title: SeerrTitle
     let width: CGFloat
     var zoomID: String?
 
     @Environment(AppSession.self) private var session
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let scores = ScoreLine(session.scores.entry(for: title).scores)
@@ -44,12 +50,12 @@ struct DiscoverPoster: View {
                 .textRole(.caption)
                 .fontWeight(.semibold)
                 .foregroundStyle(theme.ink)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             Text(line ?? " ")
                 .textRole(.caption)
                 .monospacedDigit()
                 .foregroundStyle(theme.ink2)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
         }
         .frame(width: width, alignment: .leading)
         .contentShape(Rectangle())
@@ -103,6 +109,7 @@ struct RequestPosterLink: View {
 
     @Environment(\.openRoute) private var openRoute
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let zoom = "request.\(entry.id)"
@@ -119,13 +126,13 @@ struct RequestPosterLink: View {
                     .textRole(.caption)
                     .fontWeight(.semibold)
                     .foregroundStyle(theme.ink)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 Text(line)
                     .textRole(.caption)
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(color)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             }
             .frame(width: width, alignment: .leading)
             .contentShape(Rectangle())

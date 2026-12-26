@@ -87,6 +87,7 @@ struct DiscoverView: View {
 /// The profile's requests at the top of Discover. Absent when there are none.
 private struct RequestShelf: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let requests = session.requests
@@ -98,7 +99,7 @@ private struct RequestShelf: View {
                         .padding(.horizontal, Space.inset)
                     ScrollView(.horizontal) {
                         LazyHStack(alignment: .top, spacing: Space.s3) {
-                            ForEach(entries.prefix(20)) { RequestPosterLink(entry: $0, width: Size.gridMin) }
+                            ForEach(entries.prefix(20)) { RequestPosterLink(entry: $0, width: DiscoverPoster.shelfWidth(typeSize)) }
                         }
                         .scrollTargetLayout()
                     }

@@ -6,6 +6,7 @@
     "ratingKey": "201",
     "key": "/library/metadata/201/children",
     "guid": "plex://show/62a1b2c3d4e5f60718000201",
+    "Guid": [{ "id": "tmdb://9201" }],
     "type": "show",
     "title": "Caminandes",
     "year": 2013,

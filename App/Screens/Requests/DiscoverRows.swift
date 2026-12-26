@@ -56,13 +56,15 @@ private struct TitleShelf: View {
     let shelf: SeerrShelf
     let titles: [SeerrTitle]
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s3) {
             ShelfHeader(title: shelf.title, seeAll: .results(.shelf(shelf)))
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: Space.s3) {
                     ForEach(titles) { title in
-                        DiscoverPosterLink(title: title, width: Size.gridMin, shelf: shelf.rawValue)
+                        DiscoverPosterLink(title: title, width: DiscoverPoster.shelfWidth(typeSize), shelf: shelf.rawValue)
                     }
                 }
                 .scrollTargetLayout()

@@ -388,7 +388,7 @@ struct TitlePage: View {
                 if discovery.choosesSeasons, !discovery.seasons.isEmpty {
                     SeasonPicker(seasons: discovery.seasons, picked: $pickedSeasons)
                 }
-                HStack(spacing: Space.s2) {
+                ActionRow {
                     Button {
                         discovery.download(seasons: pickedSeasons, is4K: !discovery.canDownload(is4K: false), session: appSession)
                     } label: {
@@ -398,6 +398,7 @@ struct TitlePage: View {
                     .buttonStyle(.pill)
                     .disabled(discovery.isSending)
                     .accessibilityIdentifier("title.download")
+                } buttons: {
                     missingButtons
                 }
                 if watchlisted != true, content.details.watchlistAddRequests(user: content.user, pulsarr: appSession.seerr.pulsarr) {
@@ -412,12 +413,13 @@ struct TitlePage: View {
             }
         } else if let error = discovery.error, !discovery.isLoading {
             ProblemLine(text: SeerrView.text(for: error))
-            HStack(spacing: Space.s2) {
+            ActionRow {
                 Button { discovery.retry() } label: {
                     Label("Try Again", systemImage: "arrow.clockwise")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.tonal)
+            } buttons: {
                 missingButtons
             }
         } else if discovery.isExpected(appSession) {
