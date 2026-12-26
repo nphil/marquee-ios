@@ -86,6 +86,8 @@ Integrations (SpeechDock, Bazarr, Radarr, Sonarr, M-Ray, Chromecast, the direct 
 
 M-Ray's rules live in MarqueeCore (`MRayEngine`, `MRayTagLayout`), so the iPhone and Android apps behave alike: an app reports what its player does, measures its labels and draws the published state. On the iPhone `PlayerModel` reports each moment to `MRayCenter` (one per session, holding the settings and the engine), which hands the state back; `PlayerModel.showsMRay` decides whether `MRayLayer` stands in for `PlayerChrome`. VideoEngine does not report a stream's first keyframe, so none is sent for a remux.
 
+The performer page is the same split: `PersonPage` in MarqueeCore decides who the person is, what is listed and which photos show, and each app draws its `PersonPageState` and `PersonPhotosState`, running the page for as long as it is on screen.
+
 ### Seerr requests
 
 `SeerrSettings` owns the optional connection and the client for the active profile. The address and Pulsarr preference are per phone; the API key and Plex-backed session cookie are kept with other secrets. A saved connection makes Requests available as a tab or a Library destination. The client is replaced when its connection or profile changes.
