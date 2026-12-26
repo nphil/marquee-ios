@@ -90,7 +90,7 @@ struct PlayerView: View {
                 .ignoresSafeArea()
                 .offset(y: pull)
                 .transition(.asymmetric(insertion: .identity, removal: .opacity))
-            } else if model.chromeVisible || model.phase != .playing {
+            } else if showsChrome {
                 PlayerChrome(
                     model: model, offer: model.offer, waitsForNetwork: model.waitsForNetwork, frames: frames, close: close,
                     minimise: minimise
@@ -137,6 +137,7 @@ struct PlayerView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.top, model.chromeVisible ? 76 : Space.s3)
             episodePanel
+            SubtitleStylePanel(model: model, screenWidth: screen.width, sideLayout: sideLayout, theme: outerTheme, scheme: outerScheme)
             PauseDim(rests: restsDimmable, dimmed: $dimmed)
         }
         .environment(\.theme, theme)
@@ -229,12 +230,13 @@ struct PlayerView: View {
 
     // MARK: M-Ray and the resting screen
 
+    private var showsChrome: Bool { (model.chromeVisible && !model.showsStyle) || model.phase != .playing }
     private var showsMRay: Bool { model.showsMRay && model.phase == .playing }
     private var showsPersonSheet: Bool { showsMRay && !sideLayout && mray.person != nil }
 
     private var restsDimmable: Bool {
         model.restsPaused && scenePhase == .active && !voiceOver && !switchControl && !mray.browsing
-            && !model.showsEpisodes && !model.showsInfo && !model.showsEnhance
+            && !model.showsEpisodes && !model.showsStyle && !model.showsInfo && !model.showsEnhance
     }
 
     private func mrayLayer(in size: CGSize) -> some View {
@@ -246,17 +248,19 @@ struct PlayerView: View {
         )
     }
 
-    /// Upright, M-Ray moves the picture up under a small header and lists the scene below it.
+    /// Upright, M-Ray moves the picture up under a small header and lists the scene below it, and the subtitle
+    /// style moves it above its sheet.
     private func pictureRect(in size: CGSize) -> CGRect {
-        guard showsMRay, !sideLayout else {
+        guard showsMRay || model.showsStyle, !sideLayout else {
             return VideoFrame.rect(aspect: model.aspect, video: model.presentationSize, in: size, displayScale: displayScale)
         }
-        return MRayGeometry.upright(video: model.presentationSize, screen: size, top: safe.top + Space.s1 + mrayHeader + Space.s1)
+        let header = model.showsStyle ? 0 : mrayHeader + Space.s1
+        return MRayGeometry.upright(video: model.presentationSize, screen: size, top: safe.top + Space.s1 + header)
     }
 
     private func subtitleLift(in size: CGSize) -> CGFloat {
         if showsMRay { return sideLayout ? max(0, size.height - mrayFloor) : 0 }
-        return model.chromeVisible ? max(0, size.height - bottomControls.minY) : 0
+        return showsChrome ? max(0, size.height - bottomControls.minY) : 0
     }
 
     /// Opposite the subtitles, clear of the chrome while it shows.
@@ -289,10 +293,13 @@ struct PlayerView: View {
                 .frame(width: rect.width, height: rect.height)
                 .offset(x: rect.minX, y: rect.minY)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.aspect)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.showsStyle)
                 SubtitleOverlay(
                     model: model, picture: rect, screen: size,
                     lift: subtitleLift(in: size),
-                    look: session.settings.subtitleStyle, moved: { captions = $0 }
+                    look: session.settings.subtitleStyle, showsSample: model.showsStyle,
+                    covered: model.showsStyle && sideLayout ? PlayerSidePanel<EmptyView>.width(screen.width) : 0,
+                    moved: { captions = $0 }
                 )
             }
         }
@@ -307,52 +314,14 @@ struct PlayerView: View {
 
     // MARK: Episodes
 
-    /// On a landscape screen the episodes are a compact panel on the trailing edge, about 40% of the
-    /// width, and the picture stays visible and playing beside it; a portrait screen gets the sheet.
+    /// On a landscape screen the episodes are a panel beside the picture; a portrait screen gets the sheet.
     private var episodePanel: some View {
-        let width = min(max(screen.width * 0.4, 340), screen.width * 0.5)
-        let shape = UnevenRoundedRectangle(topLeadingRadius: Radius.sheet, bottomLeadingRadius: Radius.sheet, style: .continuous)
-        return Group {
-            if model.showsEpisodes, sideLayout {
-                GeometryReader { proxy in
-                    // Both sides report the same inset, but only the one beside the Dynamic Island has
-                    // anything in it: the content keeps clear of that side and runs to the edge on the
-                    // other. The panel grows by the inset so the content keeps its width either way.
-                    let cutout = PlayerOrientation.cutoutIsTrailing ? proxy.safeAreaInsets.trailing : 0
-                    HStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        EpisodeSheet(model: model, side: true) { model.showsEpisodes = false }
-                            .ignoresSafeArea(.container, edges: .horizontal)
-                            .padding(.trailing, cutout)
-                            .frame(width: width + cutout)
-                            .simultaneousGesture(
-                                DragGesture(minimumDistance: 30).onEnded { value in
-                                    if value.translation.width > 80, value.translation.width > abs(value.translation.height) * 2 {
-                                        model.showsEpisodes = false
-                                    }
-                                }
-                            )
-                            .background {
-                                ZStack {
-                                    shape.fill(outerTheme.sheet)
-                                    shape.strokeBorder(outerTheme.edge, lineWidth: 1)
-                                }
-                                .ignoresSafeArea()
-                            }
-                    }
-                }
-                .ignoresSafeArea(.container, edges: .trailing)
-                .environment(\.theme, outerTheme)
-                .environment(\.colorScheme, outerScheme)
-                .tint(outerTheme.accent)
-                .onAppear { model.menuOpened() }
-                .onDisappear { model.menuClosed() }
-                .accessibilityAddTraits(.isModal)
-                .accessibilityAction(.escape) { model.showsEpisodes = false }
-                .transition(reduceMotion ? .opacity : .move(edge: .trailing))
-            }
+        PlayerSidePanel(
+            model: model, screenWidth: screen.width, theme: outerTheme, scheme: outerScheme,
+            isPresented: Binding(get: { model.showsEpisodes && sideLayout }, set: { if !$0 { model.showsEpisodes = false } })
+        ) {
+            EpisodeSheet(model: model, side: true) { model.showsEpisodes = false }
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.12) : .smooth(duration: 0.3), value: model.showsEpisodes)
     }
 
     // MARK: Format badge
@@ -414,6 +383,10 @@ struct PlayerView: View {
             } else {
                 model.leaveMRay()
             }
+            return
+        }
+        if model.showsStyle {
+            model.showsStyle = false
             return
         }
         // A tap on the picture beside the episodes panel closes it.
@@ -486,7 +459,7 @@ struct PlayerView: View {
     }
 }
 
-private extension View {
+extension View {
     /// A panel opened from the player: the app's own theme, and the controls stay up while it shows.
     func panel(
         _ model: PlayerModel, theme: Theme, scheme: ColorScheme,
@@ -538,12 +511,17 @@ struct SubtitleOverlay: View {
     let screen: CGSize
     let lift: CGFloat
     let look: SubtitleLook
+    /// While the style is being set, a line stands in when the film has none at this moment.
+    var showsSample = false
+    /// What a panel on the trailing edge hides of the screen: the text is centred in the rest.
+    var covered: CGFloat = 0
     /// Where the text on screen is, whenever that changes.
     var moved: @MainActor @Sendable (CGRect?) -> Void = { _ in }
 
     var body: some View {
-        let visible = picture.intersection(CGRect(origin: .zero, size: screen))
-        let area = visible.isNull ? CGRect(origin: .zero, size: screen) : visible
+        let free = CGRect(x: 0, y: 0, width: screen.width - covered, height: screen.height)
+        let visible = picture.intersection(free)
+        let area = visible.isNull ? free : visible
         let margin = area.height * 0.06
         ZStack(alignment: .topLeading) {
             if !model.bitmaps.isEmpty {
@@ -551,7 +529,7 @@ struct SubtitleOverlay: View {
                     // The look's colour tints the picture's white letters; their own outline stays dark.
                     .colorMultiply(PictureColours.subtitle(look))
             }
-            if model.cueText != nil || !model.placedCues.isEmpty {
+            if line != nil || !model.placedCues.isEmpty {
                 let distance = CGFloat(look.edgeDistance) * area.height / 1080
                 ZStack {
                     band(.top, pictureHeight: area.height)
@@ -574,6 +552,11 @@ struct SubtitleOverlay: View {
         }
     }
 
+    private var line: AttributedString? {
+        if let text = model.cueText { return text }
+        return showsSample && model.placedCues.isEmpty && model.bitmaps.isEmpty ? AttributedString("This is how subtitles will look.") : nil
+    }
+
     /// One band of the picture: the cues the file places there, and the viewer's line when the look's edge is this one.
     private func band(_ place: CueAlignment.Vertical, pictureHeight: CGFloat) -> some View {
         let looksEdge: CueAlignment.Vertical = look.anchor == .top ? .top : .bottom
@@ -583,7 +566,7 @@ struct SubtitleOverlay: View {
                     .reportsCaptionFrame()
                     .frame(maxWidth: .infinity, alignment: Self.side(cue.alignment.horizontal))
             }
-            if let text = model.cueText, place == looksEdge {
+            if let text = line, place == looksEdge {
                 SubtitleLine(text: text, look: look, pictureHeight: pictureHeight, words: model.cueWords)
                     .reportsCaptionFrame()
             }

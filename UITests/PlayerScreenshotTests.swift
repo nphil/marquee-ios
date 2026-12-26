@@ -292,17 +292,17 @@ final class PlayerRouteMenuScreenshots: XCTestCase {
     }
 }
 
-/// Subtitle Style open in the Tracks menu, on a phone on its side and upright. Besides the standard
+/// Subtitle Style over the player, on a phone on its side and upright. Besides the standard
 /// simulator, CI runs these on the smallest and largest iPhone simulators; the shots carry the screen's size.
-final class SubtitleStyleMenuScreenshots: XCTestCase {
+final class SubtitleStylePlayerScreenshots: XCTestCase {
     @MainActor
-    func testStyleMenuLandscape() throws {
-        try subtitleStyleMenuFlow(orientation: .landscapeLeft)
+    func testStyleLandscape() throws {
+        try subtitleStyleFlow(orientation: .landscapeLeft)
     }
 
     @MainActor
-    func testStyleMenuPortrait() throws {
-        try subtitleStyleMenuFlow(orientation: .portrait)
+    func testStylePortrait() throws {
+        try subtitleStyleFlow(orientation: .portrait)
     }
 }
 
@@ -340,21 +340,37 @@ final class PlayerAccessibilityScreenshots: XCTestCase {
 }
 
 private extension XCTestCase {
-    /// The Subtitle Style submenu over the picture: its rows inside the screen, and no sheet.
+    /// Subtitle Style beside the picture, or in a sheet under it upright: the picture is the sample. One of the
+    /// profile's presets is applied, changed and saved as a new one, with the controls out of the way.
     @MainActor
-    func subtitleStyleMenuFlow(orientation: UIDeviceOrientation) throws {
-        let app = launchPlayer(at: 61, paused: true, mode: "dark")
+    func subtitleStyleFlow(orientation: UIDeviceOrientation) throws {
+        let app = launchPlayer(at: 61, paused: true, mode: "dark", subtitlePresets: 3)
         XCUIDevice.shared.orientation = orientation
         defer { XCUIDevice.shared.orientation = .portrait }
         openSubtitleStyle(in: app)
-        // On the smallest phone on its side the system menu scrolls, so a row only has to be in the menu.
-        for row in ["Look", "Size", "Colour", "Position", "Reveal as Spoken"] {
-            XCTAssertNotNil(menuRow(row, in: app, hasValue: true), "No \(row) row in Subtitle Style")
-        }
+        XCTAssertFalse(element("player.tracks", in: app).exists, "The controls stay over the picture")
         let screen = app.windows.firstMatch.frame
         let width = Int(min(screen.width, screen.height)), height = Int(max(screen.width, screen.height))
-        let place = orientation.isLandscape ? "landscape" : "portrait"
-        try snap("player-33-subtitle-style-\(place)-\(width)x\(height)-rose-pine")
+        let size = "\(orientation.isLandscape ? "landscape" : "portrait")-\(width)x\(height)-rose-pine"
+        try snap("player-33-subtitle-style-\(size)")
+
+        let night = app.buttons["Night"]
+        night.tap()
+        XCTAssertTrue(night.isSelected, "Night is not the preset in use")
+        XCTAssertFalse(element("style.save", in: app).exists, "A preset as it was saved is offered for saving")
+        let list = element("style.list", in: app)
+        let bold = app.switches["style.bold"].firstMatch
+        flip(scrollList(list, to: bold).identifier, in: app)
+        XCTAssertTrue(element("style.update", in: app).waitForExistence(timeout: 5), "A changed preset cannot be updated")
+        try snap("player-34-subtitle-changed-\(size)")
+        tap("style.saveNew", in: app)
+        typePresetName("Late Night", in: app)
+        try snap("player-35-subtitle-name-\(size)")
+        tap("style.name.save", in: app)
+        XCTAssertTrue(app.navigationBars["Subtitle Style"].waitForExistence(timeout: 5), "Saving did not go back to the style")
+        XCTAssertFalse(element("style.update", in: app).exists, "The new preset is not the one in use")
+        tap("player.style.close", in: app)
+        XCTAssertTrue(element("player.style.close", in: app).waitForNonExistence(timeout: 5), "The style did not close")
     }
 
     /// Paused mid-episode: the controls on the phone's side and upright, the audio and subtitles menu
@@ -594,7 +610,7 @@ private extension XCTestCase {
 
     /// Find English Subtitles, under the tracks menu's Advanced row, with Bazarr set up: the file's other tracks
     /// stay out of the menu, Bazarr's best English file is downloaded, listed by Plex and put on screen with the
-    /// outcome in a banner, then Reveal as Spoken from Subtitle Style in the same menu, SpeechDock timing the
+    /// outcome in a banner, then Reveal as Spoken from Subtitle Style, SpeechDock timing the
     /// file's lines.
     @MainActor
     func findSubtitlesFlow(mode: String, suffix: String) throws {
@@ -618,27 +634,24 @@ private extension XCTestCase {
 
         openSubtitleStyle(in: app)
         try snap("player-14-subtitle-style-\(suffix)")
-        let reveal = menuRow("Reveal as Spoken", in: app, hasValue: true)
-        XCTAssertNotNil(reveal, "No Reveal as Spoken row")
-        reveal?.tap()
+        scrollList(element("style.list", in: app), to: element("style.moreOptions", in: app)).tap()
+        tap("style.reveal", in: app)
         let word = labelled("Word by Word", in: app)
         XCTAssertTrue(word.waitForExistence(timeout: 5), "No Word by Word reveal")
         word.tap()
-        XCTAssertTrue(word.waitForExistence(timeout: 2), "Choosing a reveal closed the menu")
-        dismissMenu(in: app)
+        pop(to: "Subtitle Style", in: app)
+        tap("player.style.close", in: app)
         try snap("player-21-reveal-as-spoken-\(suffix)")
     }
 
-    /// Opens Subtitle Style from the tracks menu: a submenu over the picture, never a sheet.
+    /// Opens Subtitle Style from the tracks menu.
     @MainActor
     func openSubtitleStyle(in app: XCUIApplication) {
         tap("player.tracks", in: app)
         let style = menuRow("Subtitle Style", in: app, hasValue: true)
         XCTAssertNotNil(style, "No Subtitle Style row in the tracks menu")
         style?.tap()
-        XCTAssertNotNil(menuRow("Reveal as Spoken", in: app, hasValue: true), "Subtitle Style did not open in the menu")
-        // The page under the player keeps its bar in the tree, so only a bar named for the style would be a sheet.
-        XCTAssertFalse(app.navigationBars["Subtitle Style"].exists, "Subtitle Style opened a sheet")
+        XCTAssertTrue(app.navigationBars["Subtitle Style"].waitForExistence(timeout: 5), "Subtitle Style did not open")
     }
 
     /// The Find Subtitles banner once its words begin with `title`.
@@ -738,7 +751,7 @@ private extension XCTestCase {
     func launchPlayer(
         at seconds: Double, paused: Bool, mode: String, introSkipDelay: Int? = nil, instantCredits: Bool = false, bazarr: String? = nil, speechDock: Bool = false,
         scrub: Double? = nil, cast: Bool = false, stall: Bool = false, quality: Int? = nil, item: String = "212",
-        badgeSeconds: Double? = nil, linkTest: Bool = false, pictureInPicture: Bool = false
+        badgeSeconds: Double? = nil, linkTest: Bool = false, pictureInPicture: Bool = false, subtitlePresets: Int? = nil
     ) -> XCUIApplication {
         XCUIDevice.shared.orientation = .landscapeLeft
         // A failed step ends the test early; the next test still has to start upright.
@@ -763,6 +776,7 @@ private extension XCTestCase {
         if let badgeSeconds { arguments += ["-marquee.uitest.badgeSeconds", String(badgeSeconds)] }
         if linkTest { arguments += ["-marquee.uitest.linkTest", "YES"] }
         if pictureInPicture { arguments += ["-marquee.uitest.pip", "YES"] }
+        if let subtitlePresets { arguments += ["-marquee.uitest.subtitlePresets", String(subtitlePresets)] }
         let app = launch(matchSystem: false, fixedMode: mode, dark: "rose-pine", light: "paper", arguments: arguments, waitingFor: nil)
         // Up Next hides the transport, so whichever control shows first means the player is up.
         // The scrub hold hides the transport, so the preview stands for it.

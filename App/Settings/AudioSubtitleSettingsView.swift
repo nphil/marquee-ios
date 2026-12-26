@@ -12,11 +12,10 @@ struct AudioSubtitleSettingsView: View {
         List {
             Section {
                 NavigationLink {
-                    SubtitleStyleView()
+                    SubtitleStyleView(place: .settings)
                 } label: {
-                    let look = session.settings.subtitleStyle
                     LabeledContent("Subtitle Style") {
-                        Text(look.isCustom ? "Custom" : look.preset.title)
+                        Text(session.subtitles.title)
                             .foregroundStyle(theme.ink2)
                     }
                 }

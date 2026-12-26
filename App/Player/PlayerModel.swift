@@ -209,6 +209,8 @@ final class PlayerModel: Identifiable {
     var enhanceDragging: Bool { enhanceDrag != nil }
     var showsStats = false
     var showsEpisodes = false
+    /// The subtitle style page beside the picture; the controls make way, so the subtitles rest where they will.
+    var showsStyle = false
     /// Find Subtitles for the playing item.
     let subtitleFinder = SubtitleFinder()
 

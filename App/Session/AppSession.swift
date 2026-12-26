@@ -67,10 +67,22 @@ final class AppSession {
             storage.profileSettings.save(newValue, profile: settingsProfile)
         }
     }
+    /// The active profile's subtitle look and the presets it saved, which the style page changes together.
+    var subtitles: SubtitleStyle {
+        get { SubtitleStyle(look: profileSettings.subtitleStyle, presets: subtitlePresets) }
+        set {
+            if newValue.look != profileSettings.subtitleStyle { settings.subtitleStyle = newValue.look }
+            guard newValue.presets != subtitlePresets else { return }
+            Diag.event(.app, "subtitle.presets", ["count": newValue.presets.all.count])
+            subtitlePresets = newValue.presets
+            storage.subtitlePresets.save(newValue.presets, profile: settingsProfile)
+        }
+    }
     /// SpeechDock (DESIGN §8.7 Integrations). A service address is not a viewing preference, so it is
     /// kept per iPhone rather than per profile, like Bazarr's.
     let speechDock: SpeechDockSettings
     private var profileSettings = ProfileSettings()
+    private var subtitlePresets = SubtitlePresets()
     /// The profile `profileSettings` was read for and is saved under, so a save and the next read use one key.
     private var settingsProfile = ""
     private var settingsLoaded = false
@@ -485,7 +497,8 @@ final class AppSession {
     /// `-marquee.uitest.yattee` YouTube trailers at one answered by the `yattee` fixtures, and
     /// `-marquee.uitest.remote YES` turns the LumaTV remote on, and `-marquee.uitest.remoteAccess` chooses its
     /// access (`miniBar`; anything else is the Button by Profile). `-marquee.uitest.ntfy` with a server saves
-    /// Diagnostic Logs sending to its `marquee-test` topic, answered by the `ntfy` fixtures.
+    /// Diagnostic Logs sending to its `marquee-test` topic, answered by the `ntfy` fixtures, and
+    /// `-marquee.uitest.subtitlePresets` with a number starts the profile with that many saved presets.
     private func restoreUITest() {
         let arguments = UserDefaults.standard
         if let address = arguments.string(forKey: "marquee.uitest.bazarr").flatMap(URL.init(string:)) {
@@ -525,6 +538,18 @@ final class AppSession {
         }
         if let server = arguments.string(forKey: "marquee.uitest.ntfy").flatMap(URL.init(string:)) {
             diagnostics.save(NtfyConfig(server: server, topic: "marquee-test", token: "fake-token-fake"))
+        }
+        let presets = arguments.integer(forKey: "marquee.uitest.subtitlePresets")
+        if presets > 0 {
+            var style = SubtitleStyle(look: SubtitleLook(), presets: SubtitlePresets())
+            let names = ["Night", "Anime", "Loud Room", "Documentaries", "Cinema", "Foreign Films", "Bedroom", "Kids", "Sunday", "Travel"]
+            for (index, name) in names.prefix(presets).enumerated().reversed() {
+                style.apply(SubtitleLook.Preset.allCases[(index + 2) % SubtitleLook.Preset.allCases.count])
+                style.look.colour = index.isMultiple(of: 2) ? .yellow : .cyan
+                try? style.save(as: name)
+            }
+            // The profile signing in inherits what is kept without one.
+            storage.subtitlePresets.save(style.presets, profile: "")
         }
         if arguments.bool(forKey: "marquee.uitest.remote") {
             remote.setEnabled(true)
@@ -733,6 +758,7 @@ final class AppSession {
         settingsLoaded = true
         settingsProfile = key
         profileSettings = storage.profileSettings.load(profile: key, inheriting: sameAccount ? previous : nil)
+        subtitlePresets = storage.subtitlePresets.load(profile: key, inheriting: sameAccount ? previous : nil)
         discover.setProfile(key)
     }
 
