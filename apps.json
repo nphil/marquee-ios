@@ -27,6 +27,15 @@
       },
       "versions": [
         {
+          "version": "0.1.129",
+          "buildVersion": "0.1.129",
+          "date": "2026-12-26T06:10:51Z",
+          "localizedDescription": "Unsigned IPA, built from 3ba680c.",
+          "downloadURL": "https://github.com/nphil/marquee-ios/releases/download/v0.1.129/Marquee.ipa",
+          "size": 25944664,
+          "minOSVersion": "27.0"
+        },
+        {
           "version": "0.1.128",
           "buildVersion": "0.1.128",
           "date": "2026-12-26T02:08:42Z",
