@@ -338,6 +338,17 @@ struct SeerrTests {
         #expect(await transport.requests(to: "/api/v1/request").first?.url.query("requestedBy") == "7")
     }
 
+    @Test func requestsWhoseTitlesAllFailAreNotAnEmptyList() async throws {
+        let (client, _) = Self.client(session: "connect.sid=x") { request, _ in
+            request.url.path == "/api/v1/request"
+                ? json(["results": [["id": 2, "status": 2, "type": "movie", "media": ["tmdbId": 603, "status": 5]]]])
+                : json([:], status: 503)
+        }
+        await #expect(throws: SeerrError.self) {
+            try await client.requests(of: SeerrUser(id: 7, name: "Jordan", permissions: .request))
+        }
+    }
+
     // MARK: Rules
 
     @Test func mediaBadgeFollowsStatusThenTheLatestRequest() {

@@ -183,7 +183,7 @@ public actor SeerrClient {
     }
 
     /// The account's latest requests, newest first, each with its title. A title that does not load
-    /// leaves its request without one.
+    /// leaves its request without one; when none loads the call fails, so a list is not taken for an empty one.
     public func requests(of user: SeerrUser, take: Int = 20) async throws -> [SeerrRequestItem] {
         let query = [
             URLQueryItem(name: "take", value: String(take)), URLQueryItem(name: "skip", value: "0"),
@@ -191,15 +191,19 @@ public actor SeerrClient {
             URLQueryItem(name: "requestedBy", value: String(user.id)),
         ]
         let requests = try await get(RequestPage.self, "/api/v1/request", query: query).requests
-        let titles = await withTaskGroup(of: (Int, SeerrTitle?).self) { group in
+        let loaded = await withTaskGroup(of: (Int, Result<SeerrTitle, any Error>).self) { group in
             for (index, request) in requests.enumerated() {
                 guard let tmdbID = request.tmdbID else { continue }
-                group.addTask { (index, try? await self.details(request.kind, tmdbID: tmdbID).title) }
+                group.addTask {
+                    do { return (index, .success(try await self.details(request.kind, tmdbID: tmdbID).title)) } catch { return (index, .failure(error)) }
+                }
             }
-            var titles = [SeerrTitle?](repeating: nil, count: requests.count)
+            var titles = [Result<SeerrTitle, any Error>?](repeating: nil, count: requests.count)
             for await (index, title) in group { titles[index] = title }
             return titles
         }
+        let titles = loaded.map { try? $0?.get() }
+        if titles.allSatisfy({ $0 == nil }), case .failure(let error)?? = loaded.first(where: { $0 != nil }) { throw error }
         return zip(requests, titles).map { SeerrRequestItem(request: $0, title: $1) }
     }
 

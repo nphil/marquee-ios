@@ -118,7 +118,9 @@ final class DiscoverTests: XCTestCase {
         waitForBar("My Requests", in: app)
         waitFor("seerr.request.movie/9103", in: app)
         try snap("discover-31-my-requests-rose-pine")
-        app.swipeDown(velocity: .fast)
+        // A long pull, so the list is read again.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)), withVelocity: .fast, thenHoldForDuration: 0.3)
         XCTAssertTrue(app.buttons["Try again"].firstMatch.waitForExistence(timeout: 15), "Nothing says Seerr went away")
         XCTAssertTrue(element("seerr.request.movie/9103", in: app).exists, "The requests went with Seerr")
         try snap("discover-32-away-rose-pine")
@@ -186,7 +188,7 @@ final class DiscoverTests: XCTestCase {
     /// No service is asked for anything until it is set up, whatever page is open.
     @MainActor
     func testServicesOffAskForNothing() {
-        let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine")
+        let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine", arguments: ["-marquee.uitest.servicesOff", "YES"])
         open(tab: "Discover", title: "Discover", in: app)
         open(tab: "Movies", title: "Movies", in: app)
         tap("finder.moods", in: app)
@@ -194,12 +196,8 @@ final class DiscoverTests: XCTestCase {
         waitFor("poster.101", in: app)
         tap("poster.101", in: app)
         waitFor("detail.title", in: app)
-        let probe = element("uitest.playback", in: app)
-        XCTAssertTrue(probe.waitForExistence(timeout: 5))
-        let asked = probe.value as? String ?? ""
-        for service in ["seerr", "radarr", "sonarr", "nzbget", "mdblist"] {
-            XCTAssertTrue(asked.contains(";\(service)=0;"), "\(service) was asked while off: \(asked)")
-        }
+        // The fake stops the app at the first request to a service (`servicesOff`).
+        XCTAssertEqual(app.state, .runningForeground, "A service was asked while off")
     }
 
     /// NZBGet and MDBList have a page each with a connection check, and MDBList's switch is off at first.
@@ -215,6 +213,9 @@ final class DiscoverTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "24.5")).firstMatch.waitForExistence(timeout: 10), "NZBGet did not connect")
         try snap("discover-40-nzbget-rose-pine")
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        // iOS offers to keep the login.
+        let offer = app.buttons["Not Now"].firstMatch
+        if offer.waitForExistence(timeout: 3) { offer.tap() }
         reveal("settings.mdblist", in: app).tap()
         waitFor("mdblist.enabled", in: app)
         XCTAssertEqual(element("mdblist.enabled", in: app).switches.firstMatch.value as? String, "0")

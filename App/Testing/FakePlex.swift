@@ -188,6 +188,9 @@ struct FakePlexRouter {
         let method = request.httpMethod ?? "GET"
         let service = prefix(for: host)
         Self.requests.withLock { $0[service, default: 0] += 1 }
+        if ["seerr", "radarr", "sonarr", "nzbget", "mdblist"].contains(service), UserDefaults.standard.bool(forKey: "marquee.uitest.servicesOff") {
+            fatalError("\(service) was asked while it is off")
+        }
         if service == "mray", path == "/v1/photos" { Self.requests.withLock { $0["photos", default: 0] += 1 } }
         if let answer = discover(service, method, path, query: query, request) { return .success(answer) }
         // Wikimedia's resized pictures: the part after `/thumb` names the file.
@@ -286,7 +289,7 @@ struct FakePlexRouter {
 
     /// Seerr's and MDBList's answers from `seerr/catalogue.json`, NZBGet's by the method it is asked for; nil
     /// leaves the path to a fixture. `-marquee.uitest.seerrLeaves YES` has Seerr stop answering once it has
-    /// listed the requests.
+    /// been asked for something about the requests a second time.
     private func discover(_ service: String, _ method: String, _ path: String, query: [URLQueryItem], _ request: URLRequest) -> Reply? {
         guard ["seerr", "mdblist", "nzbget"].contains(service) else { return nil }
         let body = Self.body(of: request)
@@ -300,8 +303,12 @@ struct FakePlexRouter {
             return json(seerr.scores(kind: path.contains("/movie") ? "movie" : "tv", body: body))
         }
         if UserDefaults.standard.bool(forKey: "marquee.uitest.seerrLeaves") {
-            if Self.requests.withLock({ $0["listed"] != nil }) { return json([String: Any](), status: 503) }
-            if path == "/api/v1/request" { Self.requests.withLock { $0["listed"] = 1 } }
+            let isGone = Self.requests.withLock { seen in
+                if ["request", "movie", "tv"].contains(path.split(separator: "/").dropFirst(2).first.map(String.init) ?? "") { seen[path, default: 0] += 1 }
+                if (seen[path] ?? 0) > 1 { seen["gone"] = 1 }
+                return seen["gone"] != nil
+            }
+            if isGone { return json([String: Any](), status: 503) }
         }
         guard let answer = seerr.seerr(method, path, query: query, body: body) else { return nil }
         // A title's own fixture has more to say than the catalogue: another cast.

@@ -20,21 +20,26 @@ final class TabLayoutScreenshotTests: XCTestCase {
             waitForBar("Home", in: app)
         }
         _ = openSearch(in: app)
+        // The field's own Close first: it stands where the page's back button does until then.
+        app.buttons["Close"].firstMatch.tap()
         pop(to: "Home", in: app)
 
         // Movies: another library of films, the collections and what the server recommends.
-        open(tab: "Movies", title: "Movies", in: app)
+        openTab("Movies", in: app)
         waitFor("poster.101", in: app)
         tap("title.menu", in: app)
         let other = app.buttons["Family Films"].firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 5), "No second film library in the title's menu")
         try snap("places-01-libraries-rose-pine")
         other.tap()
-        waitForBar("Family Films", in: app)
+        waitForMenu("Family Films", in: app)
         XCTAssertTrue(element("poster.102", in: app).waitForNonExistence(timeout: 5), "The other library shows the first one's films")
         tap("title.menu", in: app)
-        app.buttons["Movies"].firstMatch.tap()
-        waitForBar("Movies", in: app)
+        // The menu's row, not the tab below it.
+        let row = app.buttons.matching(identifier: "Movies").allElementsBoundByIndex.first { $0.identifier != "title.menu" && $0.frame.midY < app.frame.midY }
+        XCTAssertNotNil(row)
+        row?.tap()
+        waitForMenu("Movies", in: app)
         app.segmentedControls.buttons["Collections"].tap()
         waitFor("poster.301", in: app)
         try snap("places-02-collections-rose-pine")
@@ -49,6 +54,19 @@ final class TabLayoutScreenshotTests: XCTestCase {
         try snap("places-03-shows-rose-pine")
         open(tab: "Live TV", title: "Live TV", in: app)
         waitFor("livetv.screen", in: app)
+    }
+
+    @MainActor
+    private func openTab(_ tab: String, in app: XCUIApplication) {
+        app.tabBars.buttons[tab].firstMatch.tap()
+        waitForMenu(tab, in: app)
+    }
+
+    /// The title of a page whose title is a menu; not every simulator names its bar.
+    @MainActor
+    private func waitForMenu(_ title: String, in app: XCUIApplication) {
+        let menu = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label == %@", "title.menu", title)).firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "No \(title) title")
     }
 
     @MainActor

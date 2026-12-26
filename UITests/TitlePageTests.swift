@@ -71,8 +71,8 @@ final class TitlePageTests: XCTestCase {
         try snap("title-17-seasons-rose-pine")
         tap("title.download", in: app)
         waitForStatus("Requested", in: app)
-        XCTAssertFalse(reveal("title.season.1", in: app).isEnabled, "Season 1 can be asked for twice")
-        XCTAssertTrue(element("title.season.2", in: app).isEnabled)
+        XCTAssertTrue(reveal("title.season.2", in: app).isEnabled)
+        XCTAssertFalse(element("title.season.1", in: app).isEnabled, "Season 1 can be asked for twice")
         try snap("title-18-more-seasons-rose-pine")
     }
 
