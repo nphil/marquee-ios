@@ -254,7 +254,7 @@ public actor SeerrClient {
 
     /// One page of titles. `kind` stands in for a `mediaType` the list's entries do not carry; without
     /// it, entries of other kinds, such as people, are left out.
-    private func titlePage(
+    func titlePage(
         _ path: String, _ query: [URLQueryItem], kind: SeerrMediaKind? = nil, requested: Int
     ) async throws -> SeerrTitlePage {
         let page = try await get(Page.self, path, query: query, kind: kind)

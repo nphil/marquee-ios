@@ -1,6 +1,20 @@
 import Foundation
 import Observation
 
+/// How many titles a list holds: exact once every page has been read, else the number read so far.
+public enum DiscoverCount: Sendable, Hashable {
+    case exact(Int)
+    case atLeast(Int)
+
+    /// `12`, or `12+` while there is more to read.
+    public var title: String {
+        switch self {
+        case .exact(let count): "\(count)"
+        case .atLeast(let count): "\(count)+"
+        }
+    }
+}
+
 /// Pages through one Seerr Discover list by page number, for the browse grid.
 ///
 /// - Every `reload` starts a new generation; a page that arrives for an older one is dropped, so quick
@@ -22,6 +36,12 @@ public final class SeerrPager {
     /// The first page arrived, even when it held nothing.
     public private(set) var hasLoaded = false
     public private(set) var hasMore = false
+
+    /// Nil until the first page has arrived.
+    public var count: DiscoverCount? {
+        guard hasLoaded else { return nil }
+        return hasMore ? .atLeast(items.count) : .exact(items.count)
+    }
 
     @ObservationIgnored private var fetch: Fetch?
     @ObservationIgnored private var nextPage = 1
