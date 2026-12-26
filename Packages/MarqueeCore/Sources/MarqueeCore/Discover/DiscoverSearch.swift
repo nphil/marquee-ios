@@ -118,8 +118,8 @@ extension SeerrClient {
         return body.results.map { DiscoverTheme.catalogued($0.id) ?? DiscoverTheme(keywordID: $0.id, name: $0.name) }
     }
 
-    /// The titles of one discover page that have a poster, pass "Real films only", `keeps` and any
-    /// MDBList floor.
+    /// The titles of one discover page that have a poster, no excluded genre, pass "Real films only",
+    /// `keeps` and any MDBList floor.
     func matching(
         _ filter: DiscoverFilter, sort: DiscoverSort, page: Int, scores: (any ScoreProvider)?, today: Date,
         keeps: (SeerrTitle) -> Bool
@@ -127,7 +127,7 @@ extension SeerrClient {
         try filter.requireScores(scores)
         var result = try await unfilteredPage(filter, sort: sort, page: page, today: today)
         result.titles = try await filter.aboveFloor(result.titles.filter {
-            $0.showsInDiscover(realFilmsOnly: filter.realFilmsOnly, today: today) && keeps($0)
+            filter.allowsGenres(of: $0) && $0.showsInDiscover(realFilmsOnly: filter.realFilmsOnly, today: today) && keeps($0)
         }, scores: scores)
         return result
     }

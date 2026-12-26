@@ -52,6 +52,26 @@ struct DiscoverRefineTests {
         #expect(url.query("withRuntimeLte") == "90")
     }
 
+    /// Seerr refuses a bare `,` or `|` in a list value, so the string it receives is what counts.
+    @Test func sendsListValuesPercentEncoded() async throws {
+        let (transport, client) = seerr([])
+        var filter = DiscoverFilter(kind: .movie, genres: [35, 10751], themes: [.heist])
+        _ = try await client.discover(filter, today: today)
+        filter.themes.append(.christmas)
+        _ = try await client.discover(filter, today: today)
+        let sent = await transport.requests.map(\.url.absoluteString)
+        #expect(sent[0].contains("genre=35%7C10751") && sent[0].contains("keywords=10051%7C9728%7C10453%7C15363"))
+        #expect(sent[1].contains("keywords=10051%2C207317"))
+    }
+
+    @Test func dropsTitlesInAnExcludedGenreUnlessThatGenreIsAskedFor() async throws {
+        let (_, client) = seerr([movie(1, genres: [35]), movie(2, genres: [35, 80])])
+        var filter = DiscoverFilter(kind: .movie, genres: [35], excludedGenres: [80])
+        #expect(try await client.discover(filter, today: today).titles.map(\.tmdbID) == [1])
+        filter.genres.append(80)
+        #expect(try await client.discover(filter, today: today).titles.map(\.tmdbID) == [1, 2])
+    }
+
     @Test func realFilmsOnlySetsNoVoteFloorOnSeries() async throws {
         let (transport, client) = seerr([])
         _ = try await client.discover(DiscoverFilter(kind: .tv), today: today)

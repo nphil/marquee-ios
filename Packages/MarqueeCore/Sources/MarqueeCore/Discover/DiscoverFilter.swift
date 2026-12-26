@@ -116,6 +116,8 @@ public struct DiscoverFilter: Sendable, Hashable {
     public var kind: SeerrMediaKind
     /// TMDB genre ids; a title needs one of them.
     public var genres: [Int]
+    /// TMDB genre ids a title must have none of, unless the id is also in `genres`.
+    public var excludedGenres: [Int]
     public var years: YearRange?
     /// One theme also matches its related keywords; several must all match.
     public var themes: [DiscoverTheme]
@@ -131,12 +133,13 @@ public struct DiscoverFilter: Sendable, Hashable {
     public static let anyLanguage = "all"
 
     public init(
-        kind: SeerrMediaKind, genres: [Int] = [], years: YearRange? = nil, themes: [DiscoverTheme] = [],
-        rating: RatingFloor? = nil, language: String? = nil, length: MovieLength? = nil,
+        kind: SeerrMediaKind, genres: [Int] = [], excludedGenres: [Int] = [], years: YearRange? = nil,
+        themes: [DiscoverTheme] = [], rating: RatingFloor? = nil, language: String? = nil, length: MovieLength? = nil,
         hideWatched: Bool = true, realFilmsOnly: Bool = true
     ) {
         self.kind = kind
         self.genres = genres
+        self.excludedGenres = excludedGenres
         self.years = years
         self.themes = themes
         self.rating = rating
@@ -155,7 +158,7 @@ public struct DiscoverFilter: Sendable, Hashable {
     public var fields: [Field] {
         Field.allCases.filter {
             switch $0 {
-            case .genres: !genres.isEmpty
+            case .genres: !genres.isEmpty || !excludedGenres.isEmpty
             case .years: years != nil
             case .themes: !themes.isEmpty
             case .rating: rating != nil
@@ -163,6 +166,14 @@ public struct DiscoverFilter: Sendable, Hashable {
             case .length: length != nil && kind == .movie
             }
         }
+    }
+
+    /// The excluded genres in force: asking for one again, in Refine, takes it back.
+    var droppedGenres: Set<Int> { Set(excludedGenres).subtracting(genres) }
+
+    /// Seerr cannot exclude a genre, so results are dropped by the genre ids each one carries.
+    func allowsGenres(of title: SeerrTitle) -> Bool {
+        droppedGenres.isDisjoint(with: title.genreIDs)
     }
 
     /// Everything but the kind and the two switches goes back to unset.

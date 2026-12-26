@@ -4,7 +4,7 @@ import Testing
 
 struct DiscoverMoodTests {
     private func mood(_ name: String) throws -> DiscoverMood {
-        try #require(DiscoverMood.moods(includingUnverified: true).first { $0.name == name })
+        try #require(DiscoverMood.all.first { $0.name == name })
     }
 
     @Test func aMoodIsARefineChoiceThatAlsoMatchesItsRelatedThemes() throws {
@@ -32,12 +32,24 @@ struct DiscoverMoodTests {
         #expect(filter.narrowing(SectionQuery(type: .movie)).unapplied == [.themes])
     }
 
-    @Test func feelGoodStaysHiddenUntilAskedFor() throws {
-        #expect(DiscoverMood.moods().count == 13)
-        #expect(!DiscoverMood.families().contains { $0.family == .feelGood })
-        let all = DiscoverMood.families(includingUnverified: true)
-        #expect(all.first { $0.family == .feelGood }?.moods.map(\.name) == ["Cosy", "Joyful", "Calm", "Relaxed"])
-        #expect(all.flatMap(\.moods).count == DiscoverMood.moods(includingUnverified: true).count)
-        #expect(try mood("Cosy").filter(for: .movie).keywordParameter == "326004|326774")
+    @Test func aFeelGoodMoodAsksForAnyToneWithinItsGenresAndLeavesOutTheSeriousOnes() throws {
+        let cosy = try mood("Cosy").filter(for: .movie)
+        #expect(cosy.keywordParameter == "325784|325820|324713|319357|194088|326004|326774")
+        #expect(cosy.genres == [10751, 10749, 35])
+        #expect(cosy.excludedGenres == [27, 10752, 80, 53])
+        let series = try mood("Feel good").filter(for: .tv)
+        #expect(series.genres == [35, 10751] && series.excludedGenres == [10768, 80])
+        #expect(try mood("Cosy").libraryNote(for: .movie, seerr: false)
+            == "Narrows your library to Family, Romance or Comedy only. The theme needs Seerr.")
+        #expect(DiscoverMood.families.first { $0.family == .feelGood }?.moods.map(\.name) == ["Cosy", "Feel good", "Rom-coms"])
+    }
+
+    @Test func withoutSeerrPlexIsAskedToLeaveTheExcludedGenresOut() throws {
+        let genres = try [("1", "Comedy"), ("2", "Crime"), ("3", "Family")].map {
+            try decode(PlexDirectory.self, ["key": $0.0, "title": $0.1])
+        }
+        let narrowed = try mood("Cosy").filter(for: .movie).narrowing(SectionQuery(type: .movie), genres: genres)
+        #expect(narrowed.query.filters.contains(URLQueryItem(name: "genre", value: "1,3")))
+        #expect(narrowed.query.filters.contains(URLQueryItem(name: "genre!", value: "2")))
     }
 }
