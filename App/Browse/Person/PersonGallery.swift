@@ -302,6 +302,8 @@ struct PersonGalleryView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    /// Large words run on below their place; the last line fades to say so.
+    @State private var wordsGoOn = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -371,6 +373,14 @@ struct PersonGalleryView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height - $0.visibleRect.maxY > 1 } action: { wordsGoOn = $1 }
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .black.opacity(wordsGoOn ? 0 : 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Space.s7)
+                }
+            }
             .animation(Motion.label, value: model.index)
             .place(layout.words)
             if layout.strip != .zero {
@@ -388,6 +398,8 @@ struct PersonGalleryView: View {
             PhotoWords(photo: model.current, overPicture: true)
                 .id(model.current.id)
                 .transition(.opacity)
+                // Larger words would hide the photo; among the others they keep every size.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, layout.bar.minX)
                 .padding(.trailing, layout.size.width - layout.bar.maxX)
@@ -432,6 +444,8 @@ private struct PersonCloseStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.title3)
+            // The glyph stays inside its circle.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .foregroundStyle(overPicture ? .white : theme.ink)
             .frame(width: Size.target, height: Size.target)
             .background {

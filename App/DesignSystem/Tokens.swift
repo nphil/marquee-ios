@@ -74,8 +74,9 @@ enum PauseSize {
 /// A person's page and their photos (DESIGN §8.11).
 enum PersonSize {
     static let portraitMin: CGFloat = 300
-    /// At accessibility text sizes the portrait gives its height to the words.
-    static let portraitMinLarge: CGFloat = 220
+    /// At accessibility text sizes the portrait gives its height to the words. Its middle, where VoiceOver
+    /// and Switch Control touch, stays below the navigation bar.
+    static let portraitMinLarge: CGFloat = 280
     static let portraitMax: CGFloat = 460
     static let sideways = CGSize(width: 330, height: 262)
     /// The least a poster takes.

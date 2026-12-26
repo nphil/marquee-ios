@@ -611,6 +611,7 @@ Opened by a face in a title page's cast, a person in Search, and See all on M-Ra
 4. **The photos** open from the portrait: a row of photos at one height with 12 pt between them and the next one showing at the edge, "1 of 23" and Close above, the event, date and credit below, and at the foot a strip of small photos centred on their faces with the year under the first of each run. A swipe moves by one; the strip follows, and dragging or tapping it moves the row. A credit with a page opens it. Two photos have no strip.
 5. **One photo.** A tap fits the photo to the whole screen on black; pinch or a double tap zooms. Close and the words fade after 3 s, a tap brings them back, and they stay while VoiceOver runs. A drag down or Close returns to the row. A single photo opens like this and closes to the page.
 6. **Closing.** Close, or a drag down on the row, shrinks the photo in place into the portrait, and the page is where it was. From M-Ray each Close steps back one level, and the film stays paused at its spot.
+7. **Large text.** The portrait gives its height to the words but keeps its middle below the bar, so it can be tapped. A photo's words keep every size and scroll under a fade once they outgrow their place, leaving the photo at least 200 pt; over a photo that fills the screen they stop at the third accessibility size.
 
 ### 8.12 Diagnostic logs
 
