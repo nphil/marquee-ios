@@ -95,6 +95,8 @@ private struct DetailPage: View {
     @Environment(AppSession.self) private var appSession
     @State private var watchlisted: Bool? = nil
     @State private var extras: [PlexMetadata] = []
+    /// The server has said which extras it keeps.
+    @State private var knowsExtras = false
     @State private var deleting: DeleteTarget?
     /// The last show or season marked here, which the seasons and episodes below follow at once.
     @State private var wave: WatchedWave?
@@ -135,10 +137,12 @@ private struct DetailPage: View {
         return tracks.audio.isEmpty && tracks.visibleSubtitles.isEmpty ? nil : tracks
     }
 
-    /// The trailer the hero previews: only a movie's or show's own page, whose extras are loaded.
-    private var heroTrailer: PlexMetadata? {
-        guard isOnServer, item.type == .movie || item.type == .show else { return nil }
-        return ExtrasShelf.trailer(in: extras, primaryKey: item.primaryExtraKey)
+    /// What the hero previews: only on a movie's or show's own page.
+    private var heroTrailer: TrailerPlan? {
+        guard let title = TrailerTitle(item) else { return nil }
+        guard isOnServer else { return TrailerPlan(title: title) }
+        return TrailerPlan(title: title, library: ExtrasShelf.trailer(in: extras, primaryKey: item.primaryExtraKey),
+                           videos: .item(item.ratingKey), isSettled: knowsExtras)
     }
 
     /// What Play starts: the title itself, or for a show the episode up next.
@@ -232,6 +236,7 @@ private struct DetailPage: View {
         .task(id: item.ratingKey) {
             guard isOnServer, item.type == .movie || item.type == .show, let library else { return }
             extras = (try? await library.extras(of: item.ratingKey)) ?? []
+            if !Task.isCancelled { knowsExtras = true }
         }
         .themeMusic(isOnServer ? ThemeMusic.key(for: item) : nil)
         .deleteConfirmation($deleting) { target in
@@ -522,7 +527,7 @@ struct DetailHero: View {
     let poster: String?
     let size: CGSize
     /// The trailer that plays over the art once the page has been in view for a moment.
-    var trailer: PlexMetadata?
+    var trailer: TrailerPlan?
     /// The bars' height above the backdrop.
     var reach: CGFloat = 0
     var bleeds = true
@@ -540,20 +545,22 @@ struct DetailHero: View {
                         .blur(radius: Space.s6, opaque: true)
                 }
                 art
-                    .overlay { preview }
-                    .overlay { fade }
+                    .overlay {
+                        if let trailer {
+                            TrailerPreview(plan: trailer) { fade }
+                        } else {
+                            fade
+                        }
+                    }
             }
         } else {
             art
-                .overlay { preview }
+                .overlay {
+                    if let trailer {
+                        TrailerPreview(plan: trailer) { EmptyView() }
+                    }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        }
-    }
-
-    @ViewBuilder
-    private var preview: some View {
-        if let trailer {
-            TrailerPreview(trailer: trailer)
         }
     }
 
@@ -590,7 +597,7 @@ struct DetailHero: View {
 
 extension DetailHero {
     /// An episode shows its own still before the show's backdrop.
-    init(item: PlexMetadata, size: CGSize, trailer: PlexMetadata? = nil, reach: CGFloat = 0, bleeds: Bool = true) {
+    init(item: PlexMetadata, size: CGSize, trailer: TrailerPlan? = nil, reach: CGFloat = 0, bleeds: Bool = true) {
         let backdrop = item.type == .episode ? (item.thumb ?? item.backdropPath) : item.backdropPath
         self.init(backdrop: backdrop, poster: item.posterPath, size: size, trailer: trailer, reach: reach, bleeds: bleeds)
     }

@@ -50,7 +50,9 @@ Screens do not own fetch logic scattered across views:
 
 `TabLayout` (Core) is the person's tab bar: every `Destination` in order and which are tabs, with the rules (Home always, Search last, at most five). `App/Navigation/Destinations.swift` gives each destination its title, icon, availability and page; `MainTabs` builds the bar from the layout, and `openDestination` switches to a destination's tab or, when it has none, pushes the same page onto the current tab's stack. Pages read `tabSelection` to offer the places that are not tabs (DESIGN §7).
 
-`ThemeMusicPlayer` (`AppSession.themeMusic`, one per session) plays a show's theme tune. Pages register the tune they want and the last one shown wins, so a season pushed over its show carries the tune on without a restart. `ThemeMusic.plays` (Core) decides from the setting, app state, other audio, the player and a trailer with sound; `ThemeFade` shapes the volume. The trailer preview mutes itself while the tune is heard.
+`ThemeMusicPlayer` (`AppSession.themeMusic`, one per session) plays a show's theme tune. Pages register the tune they want and the last one shown wins, so a season pushed over its show carries the tune on without a restart. `ThemeMusic.plays` (Core) decides from the setting, app state, other audio, the player and a trailer with sound; `ThemeFade` shapes the volume. The trailer preview mutes itself while the tune is heard, unless the viewer unmuted trailers.
+
+`TrailerCenter` (`AppSession.trailers`, one per session) holds Core's `TrailerFinder`, the YouTube trailers settings and the mute choice of the run. A title page calls it as soon as its title is known, so the online lookup runs beside the page's own requests; `TrailerPreview` then asks for one source after another until one shows a picture. A trailer from YouTube is a video and an audio file joined in an `AVMutableComposition`.
 
 ### Caches
 
@@ -82,7 +84,7 @@ Screens do not own fetch logic scattered across views:
 
 ### Integrations
 
-Integrations (SpeechDock, Bazarr, Radarr, Sonarr, M-Ray, Chromecast, the direct Live TV path, anything added later) are off until enabled in Settings, each with its own page and stored connection. They supply data to the core and never styling. Secrets such as an API key go to the Keychain, and an address that is not a viewing preference is kept per iPhone rather than per profile. Radarr and Sonarr are asked only by a title delete (`MediaDeletion`), which removes the title from them with its files and adds it to their import exclusion lists.
+Integrations (SpeechDock, Bazarr, Radarr, Sonarr, M-Ray, YouTube trailers, Chromecast, the direct Live TV path, anything added later) are off until enabled in Settings, each with its own page and stored connection. They supply data to the core and never styling. Secrets such as an API key go to the Keychain, and an address that is not a viewing preference is kept per iPhone rather than per profile. Radarr and Sonarr are asked only by a title delete (`MediaDeletion`), which removes the title from them with its files and adds it to their import exclusion lists.
 
 M-Ray's rules live in MarqueeCore (`MRayEngine`, `MRayTagLayout`), so the iPhone and Android apps behave alike: an app reports what its player does, measures its labels and draws the published state. On the iPhone `PlayerModel` reports each moment to `MRayCenter` (one per session, holding the settings and the engine), which hands the state back; `PlayerModel.showsMRay` decides whether `MRayLayer` stands in for `PlayerChrome`. VideoEngine does not report a stream's first keyframe, so none is sent for a remux.
 

@@ -43,6 +43,23 @@ public actor PlexHTTPClient {
         }
     }
 
+    /// Where the server redirects `request`, without going there: the token must not follow to another host. Nil when
+    /// it answers with something else.
+    public func destination(of request: PlexRequest) async throws -> URL? {
+        var request = request
+        request.restrictToOrigin = true
+        for (name, value) in identity.headers(token: token) where request.headers[name] == nil {
+            request.headers[name] = value
+        }
+        let response = try await deliver(request)
+        switch response.status {
+        case 300..<400: return response.header("Location").flatMap { URL(string: $0, relativeTo: request.url)?.absoluteURL }
+        case 200..<300: return nil
+        case 401: throw PlexError.unauthorized
+        default: throw PlexError.server(status: response.status, message: PlexJSON.errorMessage(in: response.body))
+        }
+    }
+
     /// Sends `request` and decodes the JSON answer. Decoding runs off the actor.
     public nonisolated func decode<T: Decodable & Sendable>(_ type: T.Type, from request: PlexRequest) async throws -> T {
         let response = try await send(request)

@@ -91,7 +91,7 @@ Tracks titled Signs or Songs count as on-screen text, as the spec's forced-word 
 - `DeviceCapabilities`: what the phone, screen and player can do; the app fills it.
 - `PlaybackRouteDecider.decide(media:part:tracks:audio:subtitle:capabilities:limits:hevcSampleEntry:)`: `PlaybackRoute`.
 - `ScrubPreviewPlan`: the player's own scrub previews, a slot every 10 s (`slot(at:duration:)`, `time(of:duration:)`, `fillOrder(playhead:duration:)`). `ScrubPreviewFillPolicy.allows`: the background fill runs while playing, not stalled or hot, on unmetered Wi-Fi without Low Data Mode (a local file always). `ScrubPreviewPacer`: 80 ms between frames while dragging. `ScrubPreviewDisk`: the frames as JPEGs per part id, 20 MB, oldest evicted.
-- `TrailerAutoplay`: `dwell` (2 s); `decide(_ conditions:)` → `.play(muted:)` or `.hold` from the setting, Low Power Mode, Reduce Motion, a metered link, app activity, hero visibility, an open player and other audio; `directPart(of:capabilities:)` → the first trailer file the phone plays untouched.
+- `TrailerAutoplay`: `dwell` (2 s); `decide(_ conditions:muteChoice:)` → `.play(muted:)` or `.hold` from the setting, Low Power Mode, Reduce Motion, a metered link, app activity, hero visibility, an open player and other audio; a choice made with the mute button wins over other audio; `directPart(of:capabilities:)` → the first trailer file the phone plays untouched.
   - Direct play for MP4/MOV with H.264 or hvc1 HEVC and playable audio.
   - On-device remux for other containers, hev1 HEVC, Dolby Vision 7 and audio the remux converts. Without the remux, the server copies the video instead.
   - Server re-encode for video the phone cannot decode, Dolby Vision it cannot show, HDR on an SDR screen, HLS level or frame-rate limits, a quality limit, or a picture subtitle the viewer picked, to burn in.
@@ -175,6 +175,16 @@ The LumaTV remote's layout and input maths; LumaRemoteKit owns the connection an
 - `RemoteLayout`: `init(width:height:visible:tray:)` places the pad and the `RemoteStrip`s (nav, volume, channel, playback, launchers) for a panel size and the visible `RemoteModule`s: `shape` is `column` when tall, `row` when wide, `compact` when small; `area`, `pad`, `strips` (`StripPlacement`, with `keyRects` and `moduleRects`) and `dropped` (the modules that no longer fit). `RemoteMetrics` holds the sizes: grid 4 pt, gap 12, key 56, header 56, pad minimum 144, tray 56, panel minimum 232. `Set<RemoteModule>.all` is every module.
 - `RemotePadMode`: `dpad`, `joystick`, `touchpad`; anything unknown or unsaved is `dpad`.
 - `JoystickRepeater`: turns a held joystick into `DpadKey` repeats, slow near the centre and fast at the edge. `TrackpadTracker` and `ScrollMomentum`: the touchpad's taps, drags, two-finger scroll and fling. `AirMouseMath` and `OneEuroFilter`: the air mouse's turn rates and their smoothing.
+
+## Trailers (`Trailers/`)
+
+The trailer of a title the library has none for, on the server or not (DESIGN §8.3).
+
+- `TrailerTitle`: what a title is looked up by, made from a `PlexMetadata`, a watchlist guid or a `SeerrTitle`; nil for anything but a film or a show.
+- `TrailerFinder` (actor, one per app): `setPlex(_:)` takes the account's client and `setYouTube(_:)` the Yattee server or nil; `prepare(_:)` asks Plex ahead of the page's details; `next(for:library:listed:)` → `.library`, `.online(TrailerStream)` or nil. The order is the library, Plex, YouTube, and YouTube is asked only when Plex has none of 720p or more. `drop(_:for:)` leaves a source that showed no picture within `patience` (8 s) out for that title for a minute. Plex's answers are kept 24 h, YouTube's 5 h (its addresses expire), "none" 10 min, failures not at all.
+- `TrailerStream`: full addresses on port 443 or the one they name, 1080p at most, with separate audio from YouTube. Play them without headers: they are on other hosts, which never get the Plex token. `TrailerAddress.absolute(_:)` tells such an address from a server path; a library trailer's part key can be one too.
+- `PlexTrailers` matches the title in Plex's public catalogue and leaves out a season's trailer; `HLSVariants` picks the playlist's best variant. `TrailerVideo.listed(for:kind:in:seerr:)` reads the videos TMDB lists from Seerr, tried before a YouTube search.
+- `YatteeConfig.parse(address:username:password:)`: HTTPS, or plain HTTP on the home network; the password stays out of descriptions. `YatteeSettings` is off by default; `activeConfig` is nil while off. The apps keep `marquee.yattee.enabled`, `marquee.yattee.address`, `marquee.yattee.username` and, as a secret, `marquee.yattee.password`. `YatteeClient.check()` proves the address and login; `YatteeError.message` and `YatteeWording` hold the shared wording.
 
 ## M-Ray (`MRay/`)
 

@@ -31,6 +31,10 @@ final class SessionStorage {
         static let mrayEnabled = "marquee.mray.enabled"
         static let mrayAddress = "marquee.mray.address"
         static let mrayToken = "marquee.mray.token"
+        static let yatteeEnabled = "marquee.yattee.enabled"
+        static let yatteeAddress = "marquee.yattee.address"
+        static let yatteeUsername = "marquee.yattee.username"
+        static let yatteePassword = "marquee.yattee.password"
         static let seerrAddress = "marquee.seerr.address"
         static let seerrKey = "marquee.seerr.key"
         static let seerrSession = "marquee.seerr.session"
@@ -340,6 +344,25 @@ final class SessionStorage {
         set { defaults.set(newValue, forKey: Key.diagDetailed) }
     }
 
+    /// YouTube trailers' switch, off until turned on, and its Yattee server; the password is a secret. Kept through
+    /// sign-out.
+    var yattee: YatteeSettings {
+        get {
+            var config: YatteeConfig?
+            if let address = defaults.url(forKey: Key.yatteeAddress), let username = defaults.string(forKey: Key.yatteeUsername),
+               let password = secret(Key.yatteePassword) {
+                config = YatteeConfig(address: address, username: username, password: String(decoding: password, as: UTF8.self))
+            }
+            return YatteeSettings(isOn: defaults.bool(forKey: Key.yatteeEnabled), config: config)
+        }
+        set {
+            defaults.set(newValue.isOn, forKey: Key.yatteeEnabled)
+            defaults.set(newValue.config?.address, forKey: Key.yatteeAddress)
+            defaults.set(newValue.config?.username, forKey: Key.yatteeUsername)
+            setSecret(newValue.config.map { Data($0.password.utf8) }, for: Key.yatteePassword)
+        }
+    }
+
     var diagButton: Bool {
         get { defaults.bool(forKey: Key.diagButton) }
         set { defaults.set(newValue, forKey: Key.diagButton) }
@@ -366,6 +389,7 @@ final class SessionStorage {
         seerr = nil
         homelabber = nil
         mray = MRaySettings()
+        yattee = YatteeSettings()
         ntfy = nil
         setArr(nil, for: .radarr)
         setArr(nil, for: .sonarr)

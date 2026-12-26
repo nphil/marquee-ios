@@ -522,10 +522,26 @@ public actor SeerrClient {
     private struct DetailsWire: Decodable {
         let details: SeerrDetails
 
-        enum CodingKeys: String, CodingKey { case tagline, genres, runtime, seasons, externalIds, mediaInfo }
+        enum CodingKeys: String, CodingKey { case tagline, genres, runtime, seasons, externalIds, mediaInfo, relatedVideos }
         enum IDKeys: String, CodingKey { case tvdbId }
 
         struct Genre: Decodable { let name: String? }
+
+        struct Video: Decodable {
+            let trailer: TrailerVideo?
+
+            enum CodingKeys: String, CodingKey { case site, key, name, type }
+
+            init(from decoder: any Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                guard c.string(.site) == "YouTube", let id = c.string(.key), !id.isEmpty,
+                      let type = c.string(.type), type == "Trailer" || type == "Teaser" else {
+                    trailer = nil
+                    return
+                }
+                trailer = TrailerVideo(youTubeID: id, name: c.string(.name) ?? "", isTeaser: type == "Teaser")
+            }
+        }
 
         struct Season: Decodable {
             let season: SeerrSeason?
@@ -547,13 +563,14 @@ public actor SeerrClient {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             let genres: [Genre] = c.list(.genres)
             let seasons: [Season] = c.list(.seasons)
+            let videos: [Video] = c.list(.relatedVideos)
             let ids = try? c.nestedContainer(keyedBy: IDKeys.self, forKey: .externalIds)
             let media = try? c.nestedContainer(keyedBy: IDKeys.self, forKey: .mediaInfo)
             details = SeerrDetails(
                 title: title, tagline: c.string(.tagline).flatMap { $0.isEmpty ? nil : $0 },
                 genres: genres.compactMap(\.name), runtime: c.int(.runtime).flatMap { $0 > 0 ? $0 : nil },
                 seasons: seasons.compactMap(\.season).sorted { $0.number < $1.number },
-                tvdbID: ids?.int(.tvdbId) ?? media?.int(.tvdbId)
+                tvdbID: ids?.int(.tvdbId) ?? media?.int(.tvdbId), trailers: videos.compactMap(\.trailer)
             )
         }
     }

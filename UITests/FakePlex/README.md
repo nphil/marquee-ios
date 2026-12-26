@@ -4,9 +4,9 @@ The UI tests launch the app with `MARQUEE_FAKE_PLEX` set to this folder. `App/Te
 
 ## Rules
 
-- A request reads `<prefix>/<path>.json`: prefix `plextv` for plex.tv, `discover` for discover.provider.plex.tv, `bazarr`, `speechdock`, `seerr`, `homelabber`, `mray` or `ntfy` for hosts beginning with those names, and `pms` for any other host. `GET /library/metadata/12` on the fake server reads `pms/library/metadata/12.json`.
+- A request reads `<prefix>/<path>.json`: prefix `plextv` for plex.tv, `discover` for discover.provider.plex.tv, `bazarr`, `speechdock`, `seerr`, `homelabber`, `mray`, `yattee` or `ntfy` for hosts beginning with those names, and `pms` for any other host. `GET /library/metadata/12` on the fake server reads `pms/library/metadata/12.json`.
 - A request carrying a `uri` (a play queue made from an item) reads `<path>@item=<last part of the uri>.json` before the other query variants; `pms/playQueues@item=311.json` is the queue of The Apothecary Diaries S2E24.
-- `<path>@<name>=<value>.json` wins over `<path>.json` when the request has that query item, e.g. `plextv/api/v2/home/users/<uuid>/switch@pin=1234.json`.
+- `<path>@<name>=<value>.json` wins over `<path>.json` when the request has that query item, e.g. `plextv/api/v2/home/users/<uuid>/switch@pin=1234.json`. `://` in the value reads as `-`; a value with any other slash has no variant.
 - After a write (any method but GET) to `/a/b`, `<path>@after=a_b.json` wins over every other fixture of the path; of several, the one for the latest write. `pms/library/metadata/212@after=api_providers_episodes.json` is the episode once Bazarr has downloaded a subtitle for it.
 - `/:/scrobble` and `/:/unscrobble` are remembered for the run: afterwards every list reads as the server would show it, a title taking the latest write for itself, its season or its show (`viewCount`, `viewedLeafCount`, no `viewOffset`), and a title marked watched leaves the `home.continue` hub. The fixture files themselves never change.
 - Elephants Dream (`105`) has one trailer, `pms/library/metadata/105/extras.json`, an H.264 MP4 the page previews in its hero; the preview shows the `-marquee.uitest.frame` picture.
@@ -14,7 +14,7 @@ The UI tests launch the app with `MARQUEE_FAKE_PLEX` set to this folder. `App/Te
 - A PMS GET with a matching `<path>.bin` serves binary bytes; a single byte range returns 206 or 416 with a Content-Range header.
 - `"__status": 401` at the top of a fixture answers with that status.
 - `hosts.json` maps a host to the machine identifier its `/identity` reports, or to `null` for a host that cannot be reached. Unlisted hosts report `fake-server`.
-- Lists under `MediaContainer.Metadata` are filtered, sorted and paged like a server does for `type`, `guid`, `unwatched`, `unwatchedLeaves`, `sort` and `X-Plex-Container-Start`/`-Size`. `/hubs/search` keeps the entries whose title contains the query.
+- Lists under `MediaContainer.Metadata` are filtered, sorted and paged like a server does for `type`, `guid` (Plex's or an external one), `unwatched`, `unwatchedLeaves`, `sort` and `X-Plex-Container-Start`/`-Size`. `/hubs/search` keeps the entries whose title contains the query.
 - Without a fixture, `firstCharacter` is counted from the `all` list beside it, and `/library/all` joins the `all` lists of the sections in `pms/library/sections.json`.
 - `/photo/:/transcode` serves the file at its `url` item, and any URL ending in `.jpg` or `.png` serves the file at its own path, so `/art/sintel-poster.jpg` and `https://metadata-static.plex.tv/art/sintel-poster.jpg` both read `art/sintel-poster.jpg`.
 - TMDB images at `image.tmdb.org/t/p/<size>/art/...` read the corresponding file under `art/`.
@@ -51,6 +51,10 @@ The cast of Cosmos Laundromat (`104`) are four invented people, for their page: 
 HomeLabber, at `http://homelabber.local:3000` when a test passes `-marquee.uitest.homelabber`, has measured 812 of 1,204 titles. Big Buck Bunny's map entry (`servers/fake-server/items/101.json`) puts High at 4800 kbit/s in 1080p, Medium at 2600 and Low at 1500 in 720p.
 
 M-Ray, at `http://mray.local:8080` when a test passes `-marquee.uitest.mray`, recognises two faces in Tears of Steel (`mray/v1/scene@item=111.json`, boxes measured on its backdrop), knows only the voices of Sprite Fright (`110`), is still looking at 5:00 of any other title (`scene@t=300000.json`) and answers 500 for the rest. The faces' photos, `art/people/`, are cut from the films' frames; the voices, the facts and the ids are invented. `-marquee.uitest.dimSeconds` shortens the two minutes before a paused picture dims.
+
+Wing It! has a trailer in Plex's online catalogue: `discover/library/metadata/matches@guid=tmdb-9101.json` finds the title and its `extras.json` lists the trailer; the preview shows the `-marquee.uitest.frame` picture. No other title has one there.
+
+Yattee, at `https://yattee.local` when a test passes `-marquee.uitest.yattee`, answers the login check only. It has no videos.
 
 ntfy, at `https://ntfy.local` as the Diagnostic Logs tests type it, needs no fixtures: every message and log upload is a write, answered 200.
 

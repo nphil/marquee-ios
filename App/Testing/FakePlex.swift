@@ -7,7 +7,7 @@ import Synchronization
 ///
 /// Fixture rules (`UITests/FakePlex/README.md` has them with examples):
 /// - `plex.tv` and `clients.plex.tv` read `plextv/<path>.json`, `discover.provider.plex.tv` reads `discover/<path>.json`,
-///   hosts starting with `bazarr`, `seerr`, `speechdock`, `homelabber`, `mray` or `ntfy` read their corresponding fixture folders,
+///   hosts starting with `bazarr`, `seerr`, `speechdock`, `homelabber`, `mray`, `yattee` or `ntfy` read their corresponding fixture folders,
 ///   and any other host reads `pms/<path>.json`.
 ///   `<path>@<name>=<value>.json` wins for a request with that query item.
 /// - After a write (any method but GET) to `/a/b`, `<path>@after=a_b.json` wins over every other
@@ -16,7 +16,7 @@ import Synchronization
 /// - A fixture whose object has `"__status": N` is answered with status N.
 /// - `hosts.json` maps a host to the machine identifier its `/identity` reports, or to null for a host
 ///   that cannot be reached. Unlisted hosts report `fake-server`.
-/// - Lists under `MediaContainer.Metadata` honour `type`, `guid`, `unwatched`, `unwatchedLeaves`, `sort`
+/// - Lists under `MediaContainer.Metadata` honour `type`, `guid` (Plex's or an external one), `unwatched`, `unwatchedLeaves`, `sort`
 ///   and `X-Plex-Container-Start`/`-Size`. `/hubs/search` keeps the entries whose title contains `query`.
 ///   Without a fixture, `firstCharacter` is counted from the `all` list beside it and `/library/all`
 ///   joins the `all` lists of the sections in `library/sections.json`.
@@ -364,6 +364,7 @@ struct FakePlexRouter {
         case _ where host.hasPrefix("speechdock"): "speechdock"
         case _ where host.hasPrefix("homelabber"): "homelabber"
         case _ where host.hasPrefix("mray"): "mray"
+        case _ where host.hasPrefix("yattee"): "yattee"
         case _ where host.hasPrefix("ntfy"): "ntfy"
         default: "pms"
         }
@@ -378,7 +379,7 @@ struct FakePlexRouter {
     private func fixture(_ base: String, query: [URLQueryItem]) -> Any? {
         let after = Self.writes.withLock { $0.reversed().map { "\(base)@after=\($0).json" } }
         let variants = query.compactMap { item -> String? in
-            guard let value = item.value, !value.contains("/") else { return nil }
+            guard let value = item.value?.replacing("://", with: "-"), !value.contains("/") else { return nil }
             return "\(base)@\(item.name)=\(value).json"
         }
         // A play queue made from a `uri` reads the fixture of the item it names, `<path>@item=<ratingKey>.json`.
@@ -580,7 +581,10 @@ struct FakePlexRouter {
             case "type":
                 if let type = typeCodes[value] { items = items.filter { ($0["type"] as? String) == type } }
             case "guid":
-                items = items.filter { ($0["guid"] as? String) == value }
+                items = items.filter { item in
+                    (item["guid"] as? String) == value
+                        || (item["Guid"] as? [[String: Any]] ?? []).contains { ($0["id"] as? String) == value }
+                }
             case "unwatched" where value == "1":
                 items = items.filter { ($0["viewCount"] as? Int ?? 0) == 0 }
             case "unwatchedLeaves" where value == "1":
