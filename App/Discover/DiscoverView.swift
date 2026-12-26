@@ -99,7 +99,7 @@ private struct RequestShelf: View {
                         .padding(.horizontal, Space.inset)
                     ScrollView(.horizontal) {
                         LazyHStack(alignment: .top, spacing: Space.s3) {
-                            ForEach(entries.prefix(20)) { RequestPosterLink(entry: $0, width: DiscoverPoster.shelfWidth(typeSize)) }
+                            ForEach(entries.prefix(20)) { RequestPosterLink(entry: $0, width: PosterGridMetrics.minimum(typeSize)) }
                         }
                         .scrollTargetLayout()
                     }

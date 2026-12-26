@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tests:
-        description: Only the UI tests whose Class/test matches this pattern, on one Mac, without the other jobs
+        description: Only the UI tests whose Class/test matches this pattern, on up to three Macs, without the other jobs
         default: ""
 
 # One queue per ref: a second push waits for the first run instead of racing it, so two runs on

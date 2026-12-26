@@ -19,6 +19,8 @@ struct RefineSheet: View {
                 }
         }
         .presentationDetents([.medium, .large], selection: $detent)
+        // Opaque: the posters behind would wash out the small print. `sheet` alone lets a little through.
+        .presentationBackground { theme.canvas.overlay(theme.sheet) }
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         .presentationContentInteraction(.scrolls)
         .presentationDragIndicator(.visible)
@@ -82,7 +84,7 @@ private struct RefineList: View {
                     Text("Themes come with Seerr, under Settings, Integrations.").foregroundStyle(theme.ink2)
                 }
             }
-            .listRowBackground(theme.sheet)
+            .listRowBackground(theme.canvas)
             Section {
                 Toggle("Hide watched", isOn: $finder.choice.refine.hideWatched)
                     .accessibilityIdentifier("refine.hideWatched")
@@ -100,7 +102,7 @@ private struct RefineList: View {
                     Text("Real films only leaves out shorts, TV movies and films hardly anyone has rated.").foregroundStyle(theme.ink2)
                 }
             }
-            .listRowBackground(theme.sheet)
+            .listRowBackground(theme.canvas)
         }
         .themedList(theme, onCanvas: false)
         .refineHeader("Refine", finder: finder)
@@ -150,15 +152,37 @@ private extension View {
     /// Every page of Refine says how many titles are left and can clear them all.
     func refineHeader(_ title: String, finder: Finder) -> some View {
         navigationTitle(title)
-            .navigationSubtitle(finder.isActive ? finder.countLine ?? "Looking…" : "Nothing picked")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) { RefineTitle(title: title, finder: finder) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Clear all") { finder.choice.clear() }
                         .disabled(!finder.choice.isActive)
                         .accessibilityIdentifier("refine.clear")
                 }
             }
+    }
+}
+
+/// The page's name over the live count, in the theme's inks: the system's subtitle grey falls under 4.5:1 on a light canvas.
+private struct RefineTitle: View {
+    let title: String
+    let finder: Finder
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(title)
+                .textRole(.headline)
+                .foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(finder.isActive ? finder.countLine ?? "Looking…" : "Nothing picked")
+                .textRole(.caption)
+                .monospacedDigit()
+                .foregroundStyle(theme.ink2)
+        }
+        .lineLimit(1)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
@@ -191,7 +215,6 @@ private struct RefineChoices: View {
             case .streaming: StreamingChoices(finder: finder)
             }
         }
-        // The sheet's own glass, on every page of it.
         .containerBackground(.clear, for: .navigation)
         .refineHeader(row.title, finder: finder)
     }
@@ -345,7 +368,8 @@ private struct ThemeChoices: View {
         .textRole(.body)
         .padding(.horizontal, Space.s3)
         .frame(minHeight: Size.target)
-        .background(theme.trackOff, in: Capsule())
+        .background(theme.canvas, in: Capsule())
+        .overlay { Capsule().strokeBorder(theme.ink2, lineWidth: 1) }
         .task(id: words) {
             found = nil
             guard !words.isEmpty, let seerr = session.seerr.client else { return }
@@ -427,17 +451,17 @@ private struct LanguageChoices: View {
                 choice("Any", nil)
                 if hasSeerr { choice("All, past Seerr's own setting", DiscoverFilter.anyLanguage) }
             }
-            .listRowBackground(theme.sheet)
+            .listRowBackground(theme.canvas)
             Section {
                 ForEach(Self.common, id: \.self) { choice(DiscoverFilter.languageTitle($0), $0) }
             }
-            .listRowBackground(theme.sheet)
+            .listRowBackground(theme.canvas)
             let rest = all.filter { !Self.common.contains($0.code) }
             if !rest.isEmpty {
                 Section {
                     ForEach(rest) { choice($0.name, $0.code) }
                 }
-                .listRowBackground(theme.sheet)
+                .listRowBackground(theme.canvas)
             }
         }
         .themedList(theme, onCanvas: false)
@@ -500,7 +524,7 @@ private struct StreamingChoices: View {
                     ForEach(regions) { Text($0.name).tag($0.code) }
                 }
             }
-            .listRowBackground(theme.sheet)
+            .listRowBackground(theme.canvas)
             Section {
                 CheckRow(title: "Any", isOn: picked == nil) { finder.choice.refine.streaming = nil }
                 if let providers {
@@ -514,7 +538,7 @@ private struct StreamingChoices: View {
                     ProgressView().frame(maxWidth: .infinity)
                 }
             }
-            .listRowBackground(theme.sheet)
+            .listRowBackground(theme.canvas)
         }
         .themedList(theme, onCanvas: false)
         .task {

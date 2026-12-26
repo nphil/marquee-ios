@@ -25,11 +25,6 @@ struct DiscoverPosterLink: View {
 }
 
 struct DiscoverPoster: View {
-    /// Wider at the accessibility text sizes, where a name needs the room.
-    static func shelfWidth(_ typeSize: DynamicTypeSize) -> CGFloat {
-        typeSize.isAccessibilitySize ? Size.gridMin * 1.5 : Size.gridMin
-    }
-
     let title: SeerrTitle
     let width: CGFloat
     var zoomID: String?

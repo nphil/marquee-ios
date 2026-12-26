@@ -64,7 +64,7 @@ private struct TitleShelf: View {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: Space.s3) {
                     ForEach(titles) { title in
-                        DiscoverPosterLink(title: title, width: DiscoverPoster.shelfWidth(typeSize), shelf: shelf.rawValue)
+                        DiscoverPosterLink(title: title, width: PosterGridMetrics.minimum(typeSize), shelf: shelf.rawValue)
                     }
                 }
                 .scrollTargetLayout()

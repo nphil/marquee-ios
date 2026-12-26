@@ -56,6 +56,7 @@ struct PosterCell: View {
     @Environment(\.posterLabels) private var labels
     @Environment(\.posterSort) private var sort
     @Environment(\.posterScores) private var showsScores
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let radius = width >= 96 ? Radius.tile : Radius.control
@@ -75,7 +76,7 @@ struct PosterCell: View {
                         .textRole(.caption)
                         .fontWeight(reservesLine ? .semibold : nil)
                         .foregroundStyle(theme.ink)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 }
                 if reservesLine {
                     // Kept as empty space when this title has no value, so a grid row lines up.
@@ -259,25 +260,24 @@ extension PosterShelf {
 }
 
 /// Columns for a poster grid (DESIGN §8.2): adaptive at a 104 pt minimum with 12 pt gutters, so three
-/// at 390 pt; two at the first accessibility sizes and one, at most 240 pt wide, from accessibility 3.
+/// at 390 pt; the accessibility sizes start from half as much again, which is two.
 struct PosterGridMetrics: Equatable {
     let columns: Int
     let cellWidth: CGFloat
 
     static let gutter = Space.s3
 
+    /// The narrowest poster, also the width of one on Discover's shelves: wider at the accessibility sizes,
+    /// where a name needs the room.
+    static func minimum(_ typeSize: DynamicTypeSize) -> CGFloat {
+        typeSize.isAccessibilitySize ? Size.gridMin * 1.5 : Size.gridMin
+    }
+
     init(width: CGFloat, typeSize: DynamicTypeSize) {
-        let usable = max(width, Size.gridMin)
-        if typeSize >= .accessibility3 {
-            columns = 1
-            cellWidth = min(usable, 240)
-        } else if typeSize >= .accessibility1 {
-            columns = 2
-            cellWidth = ((usable - Self.gutter) / 2).rounded(.down)
-        } else {
-            columns = max(1, Int((usable + Self.gutter) / (Size.gridMin + Self.gutter)))
-            cellWidth = ((usable - Self.gutter * CGFloat(columns - 1)) / CGFloat(columns)).rounded(.down)
-        }
+        let minimum = Self.minimum(typeSize)
+        let usable = max(width, minimum)
+        columns = max(1, Int((usable + Self.gutter) / (minimum + Self.gutter)))
+        cellWidth = ((usable - Self.gutter * CGFloat(columns - 1)) / CGFloat(columns)).rounded(.down)
     }
 
     var gridItems: [GridItem] {
