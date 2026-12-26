@@ -56,10 +56,10 @@ final class TrailerPreviewTests: XCTestCase {
         waitFor("detail.trailerPreview", in: app)
         XCTAssertEqual(mute.label, "Unmute trailer")
 
-        // Spring has no trailer anywhere: the page keeps its art, without a control.
+        // The Velvet Vault has no trailer anywhere: the page keeps its art, without a control.
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        tap("seerr.poster.movie/9102", in: app)
-        XCTAssertTrue(app.buttons["Open in Library"].firstMatch.waitForExistence(timeout: 10))
+        reveal("seerr.poster.movie/9130", in: app).tap()
+        waitFor("title.download", in: app)
         XCTAssertFalse(mute.waitForExistence(timeout: 4))
     }
 

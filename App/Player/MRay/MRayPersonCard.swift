@@ -285,7 +285,7 @@ private struct MRayBrowser: View {
             Group {
                 switch page {
                 case .person(let subject): PersonView(subject: subject)
-                case .title(let item): DetailView(ratingKey: item.ratingKey)
+                case .title(let item): TitleView(ratingKey: item.ratingKey)
                 }
             }
             .toolbar {

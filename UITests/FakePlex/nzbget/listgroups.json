@@ -1,1 +1,1 @@
-{"result":[{"NZBID":7,"Status":"DOWNLOADING","Parameters":[{"Name":"drone","Value":"drone-31"}]}]}
+{"result":[{"NZBID":7,"Health":1000,"Status":"DOWNLOADING","Parameters":[{"Name":"drone","Value":"drone-31"}]}]}

@@ -37,6 +37,16 @@ final class DiscoverTests: XCTestCase {
         XCTAssertNotEqual(element("finder.more", in: app).label, all, "Two more filters left the count as it was")
         try snap("discover-15-refined-rose-pine")
 
+        // Its page has the one button that gets it, which then says how it stands.
+        tap("seerr.poster.movie/9130", in: app)
+        waitFor("title.download", in: app)
+        try snap("title-01-missing-rose-pine")
+        tap("title.download", in: app)
+        waitFor("title.status", in: app)
+        XCTAssertEqual(element("title.status", in: app).label, "Requested")
+        try snap("title-02-requested-rose-pine")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
         // One chip goes, then all; Home's own rows are back.
         tap("finder.chip.Comedy", in: app)
         XCTAssertTrue(element("finder.chip.Comedy", in: app).waitForNonExistence(timeout: 5))

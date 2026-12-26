@@ -866,7 +866,7 @@ final class GlassesNavigator {
                 rows.append(GlassesRow(id: "hub.\(hub.id)", title: hub.title, shape: .poster, tiles: items.map { tile(for: $0, wide: false) }))
             }
             if let found = await requests, !found.isEmpty {
-                rows.append(GlassesRow(id: "seerr", title: "Request", shape: .poster, tiles: found.map(requestTile)))
+                rows.append(GlassesRow(id: "seerr", title: "More to Download", shape: .poster, tiles: found.map(requestTile)))
             }
             guard !Task.isCancelled, page.query.trimmingCharacters(in: .whitespaces) == text else { return }
             page.setRows(rows)
@@ -919,7 +919,7 @@ final class GlassesNavigator {
                 let (me, server) = try await (user, settings)
                 var tiles: [GlassesTile] = []
                 for is4K in [false, true] where details.canRequest(is4K: is4K, user: me, settings: server) {
-                    tiles.append(GlassesTile(id: is4K ? "request4k" : "request", title: is4K ? "Request in 4K" : "Request", art: .symbol("plus.circle")) {
+                    tiles.append(GlassesTile(id: is4K ? "request4k" : "request", title: is4K ? "Download in 4K" : "Download", art: .symbol("arrow.down.circle")) {
                         [weak self] in
                         self?.request(details, is4K: is4K, settings: server)
                     })

@@ -30,14 +30,15 @@ Plex/Bazarr API column: Plex endpoints marked `[code]` are already used by the i
 ## 2. Detail actions
 | Feature | Status | Behaviour | API |
 |---|---|---|---|
-| Play / Resume | Done | Play or resume; label shows 'Resume · N min left'. | `/library/metadata/{key}`, timeline [code] |
+| Play / Resume | Done | Play or resume; the line under the button names the episode and the minutes left. | `/library/metadata/{key}`, timeline [code] |
 | Play from Beginning | Done | Starts again from zero. | `viewOffset=0` [code] |
 | Mark Watched / Unwatched | Done | Toggles watched state on title or episode. | `/:/scrobble`, `/:/unscrobble` [code] |
 | Mark show watched | Done | Mark Show Watched / Unwatched on a show's page (the check button), in the long-press menu of a show's poster in the library grid and shelves, and on an episode in Continue Watching; Mark Season Watched / Unwatched in the menu beside the season name. Plex marks every episode; badges, episode checks and Continue Watching change at once, and Undo is offered. | `/:/scrobble`, `/:/unscrobble` with the show's or season's `ratingKey` [code] |
 | Remove from Continue Watching | Done | Removes a title from the continue row. A next-episode card added for a rewatch is hidden on this profile, with the older Plex card it replaced, until the show has a newer view; Plex is not written to. | `/:/unscrobble` / on-deck [code] |
 | Continue Watching after a rewatch | Done | A show watched through again keeps its next episode in the row, as a card without progress that plays from the start; the show's page offers it as Play. The rule is shared with the LG TV app (DESIGN §8.1). | `/library/sections/{id}/all?type=4&sort=lastViewedAt:desc,season.index:desc,episode.index:desc&lastViewedAt>>=`, `show.id=`, `show.id!=` [code] |
-| Cast shelf | Done | Circular photos with names. | `roles` in metadata [code] |
+| Cast shelf | Done | Circular photos with names, each opening the performer's page, on owned titles and the rest. | `roles` in metadata [code] |
 | Related titles | Done | Related shelves on the detail page. | `/library/metadata/{key}/related` [code] |
+| Themes, scores and About on the title page | Done | Seerr's keywords as chips that open the titles sharing them, IMDb, critics and audience scores with their names, director, release and genres; owned titles too. | Seerr `/movie/{id}`, `/tv/{id}`, MDBList [code] |
 | Extras (bonus videos) | Done | Movie and show pages: a shelf of 16:9 cards (kind and length); tapping one plays it. | `/library/metadata/{key}/extras` |
 | Trailer | Done | More menu › Play Trailer: the server's primary extra, else the first trailer. | `primaryExtraKey`, `/library/metadata/{key}/extras` |
 | Add to Watchlist | Done | Adds or removes from watchlist. | watchlist API [code] |
@@ -146,7 +147,7 @@ Plex/Bazarr API column: Plex endpoints marked `[code]` are already used by the i
 | Scores under posters | Done | TMDB's score and, for films with MDBList on, IMDb, Critics and Audience; only for posters on screen, kept. | MDBList `/tmdb/movie`, Seerr `/movie/{id}/ratingscombined` [code] |
 | Where is my download | Done | My Requests says how each title stands from Seerr, Radarr, Sonarr and NZBGet, with a real percentage only. | Radarr and Sonarr `/queue/details`, NZBGet `status`, `listgroups` [code] |
 | NZBGet page, MDBList page | Done | Address and login, or key, with a connection check; off until set up, and never contacted before. | NZBGet `/jsonrpc`, MDBList `/user` [code] |
-| Seerr request and status | Done | Posters badge a title's status (available, partially available, processing, pending and so on); a title page requests a movie or chosen seasons. A title Seerr calls available opens from the library’s latest additions when Seerr has no working link yet, and reads as waiting for Plex until then. | `/movie/{id}`, `/tv/{id}`, `POST /request`, `GET /request` [code] |
+| Seerr request and status | Done | Posters badge a title's status (available, partially available, processing, pending and so on); the title page downloads a movie or chosen seasons, in 4K where allowed, shows the steps and figures of the download in the page, and offers another copy when it stopped (Radarr or Sonarr `DELETE /queue/{id}` with blocklist). A title Seerr calls available opens from the library’s latest additions when Seerr has no working link yet, and reads as waiting for Plex until then. | `/movie/{id}`, `/tv/{id}`, `POST /request`, `GET /request` [code] |
 | Big screen plugin (XR glasses and TV) | Done | Off until enabled. Glasses or a TV (USB-C video out, HDMI adapter) connected as a display get their own screen, 1920 × 1080 for glasses and the display's own shape and pixels for a TV, with 5 % overscan margins and the theme's dark canvas on a TV (black on glasses). AirPlay mirroring is not handled. The answer and Display Type are kept per display. Pages: Home, libraries, detail, seasons, search, Seerr requests, downloads, Live TV and the player with its tracks. The phone becomes an eyes-free remote (DESIGN §8.9). | UIKit external display scene (`UIWindowSceneSessionRoleExternalDisplayNonInteractive`), Core Haptics, Core Motion [code] |
 
 ## 10. Not on a phone

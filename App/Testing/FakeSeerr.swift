@@ -169,7 +169,8 @@ struct FakeSeerr {
         wire["runtime"] = title["runtime"]
         wire["genres"] = (title["genres"] as? [Int] ?? []).map { ["id": $0, "name": DiscoverGenre.title($0) ?? ""] as Object }
         wire["keywords"] = (title["keywords"] as? [Int] ?? []).map { ["id": $0, "name": DiscoverTheme.catalogued($0)?.name ?? "cosy mystery"] as Object }
-        wire["credits"] = ["cast": cast]
+        wire["credits"] = ["cast": cast, "crew": title["kind"] as? String == "movie" ? [["job": "Director", "name": "Ines Marlow"]] : []]
+        wire["createdBy"] = title["kind"] as? String == "tv" ? [["name": "Ines Marlow"]] : []
         wire["externalIds"] = ["tvdbId": title["id"]!]
         wire["seasons"] = (title["seasons"] as? [[Int]] ?? []).map {
             ["seasonNumber": $0[0], "name": $0[0] == 0 ? "Specials" : "Season \($0[0])", "episodeCount": $0[1]] as Object

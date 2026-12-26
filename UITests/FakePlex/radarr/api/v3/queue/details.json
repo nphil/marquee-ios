@@ -1,4 +1,4 @@
 [
- {"id":1,"movieId":31,"title":"The.Lantern.Thief.1993.1080p.BluRay","size":8600000000,"sizeleft":3268000000,"timeleft":"00:18:00","status":"downloading","trackedDownloadStatus":"ok","trackedDownloadState":"downloading","downloadId":"drone-31"},
- {"id":2,"movieId":32,"title":"Salt.and.Smoke.2017.1080p.WEB-DL","size":6100000000,"sizeleft":0,"status":"completed","trackedDownloadStatus":"warning","trackedDownloadState":"importBlocked","downloadId":"drone-32","statusMessages":[{"title":"Salt.and.Smoke.2017.1080p.WEB-DL","messages":["Found a file that is an executable, so nothing was imported."]}]}
+ {"id":1,"movieId":31,"title":"The.Lantern.Thief.1993.1080p.BluRay","quality":{"quality":{"name":"Bluray-1080p"}},"size":8600000000,"sizeleft":3268000000,"timeleft":"00:18:00","status":"downloading","trackedDownloadStatus":"ok","trackedDownloadState":"downloading","downloadId":"drone-31"},
+ {"id":2,"movieId":32,"title":"Salt.and.Smoke.2017.1080p.WEB-DL","quality":{"quality":{"name":"WEBDL-1080p"}},"size":6100000000,"sizeleft":0,"status":"completed","trackedDownloadStatus":"warning","trackedDownloadState":"importBlocked","downloadId":"drone-32","statusMessages":[{"title":"Salt.and.Smoke.2017.1080p.WEB-DL","messages":["Found a file that is an executable, so nothing was imported."]}]}
 ]

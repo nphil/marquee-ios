@@ -100,17 +100,17 @@ private struct RouteDestination: View {
     var body: some View {
         switch route {
         case .item(let ratingKey, _):
-            DetailView(ratingKey: ratingKey)
+            TitleView(ratingKey: ratingKey)
         case .hub(let key, let title):
             HubGridView(key: key, title: title)
         case .watchlist(let item, _):
-            WatchlistDetailView(item: item)
+            TitleView(subject: .catalogue(item))
         case .person(let subject):
             PersonView(subject: subject)
         case .destination(let destination):
             destination.page
         case .seerrTitle(let title, _):
-            SeerrTitleView(title: title)
+            TitleView(subject: .discover(title))
         case .results(let seed):
             FinderPage(seed: seed)
         case .search(let place):

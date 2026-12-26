@@ -440,6 +440,14 @@ struct FakePlexRouter {
         if base.hasPrefix("pms/library/metadata/"), let keys = base.split(separator: "/").last, keys.contains(",") {
             return items(keys.split(separator: ",").map(String.init))
         }
+        // Plex's catalogue knows every title and has none of them on the Watchlist unless a fixture says so.
+        if base == "discover/library/metadata/matches", let id = query.first(where: { $0.name == "guid" })?.value?.split(separator: "/").last {
+            let show = query.contains { $0.name == "type" && $0.value == "2" }
+            return ["MediaContainer": ["size": 1, "Metadata": [["guid": "plex://\(show ? "show" : "movie")/tmdb\(id)", "type": show ? "show" : "movie"]]] as [String: Any]]
+        }
+        if base.hasPrefix("discover/library/metadata/"), base.hasSuffix("/userState") {
+            return ["MediaContainer": ["UserState": [String: Any]()] as [String: Any]]
+        }
         if base.hasPrefix("pms/livetv/dvrs/"), base.hasSuffix("/tune") { return load("pms/livetv/tune.json") }
         guard base.hasSuffix("/firstCharacter"),
               let all = load(String(base.dropLast("firstCharacter".count)) + "all.json") as? [String: Any]

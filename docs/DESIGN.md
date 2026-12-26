@@ -316,7 +316,9 @@ Sign-in is Plex's PIN flow: the button opens plex.tv in a browser sheet and the 
 4. **A–Z rail** on the trailing edge, only when sorted by title (`B:§1`): letters in Caption 2 Semibold, 16 pt apart. Touching it jumps letter by letter with a selection tick, and the letters around the finger swell and lean out over a lens, after Apollo's index but stronger, so the touched letter clears the thumb: the touched letter 3.6× and 46 pt out, its neighbours 2.5× and 32 pt, then 1.75× and 18 pt and 1.3× and 7 pt, the rest dimmed to 72%, blended between rows. The swollen letters part along the rail so that 4 pt of clear space stays between two capitals, and the rows beyond keep their 16 pt pitch. The lens is a `sheet` panel with an `edge` rim; the touched letter is `accentText`. Left of the lens, level with the finger and kept within the rail's height, a callout shows the touched letter in Manrope Bold 44 (Large Title, scaling to XXXL) in `accentText` on a square `sheet` panel with an `edge` rim and the card radius; it fades out after the finger lifts. Under Reduce Motion only the touched letter grows and nothing leans. VoiceOver and Switch Control adjust the rail a letter at a time, so it needs no separate menu.
 5. Collections and Recommended (`B:§1`) are a system segmented control under the title (`L:269`).
 
-### 8.3 Detail (movie or show)
+### 8.3 The title page (movie or show, owned or not)
+
+One page for a title wherever it stands: the library's copy with everything about playing it, or what gets it there. It turns from one into the other by itself when the title arrives.
 
 ```
 +--------------------------------+
@@ -325,24 +327,29 @@ Sign-in is Plex's PIN flow: the button opens plex.tv in a browser sheet and the 
 |     fades into the canvas      |
 | Title, Manrope, up to 3 lines  |
 | 2019  2 h 14 m  PG-13          |
+| ★ 7.6 IMDb  88% Critics  82% … |
 | [4K] [HDR] [Atmos]             |
-| [   Resume   42 min left   ]   |   Play pill, full width
-| (bookmark) (check) (...)       |   round icon buttons
+| [ Resume ] (o) (o) (o) (o)     |   Play pill beside the round buttons
+| 42 min left                    |
 | Synopsis, three lines...    v  |
 | Cast    (o) (o) (o) (o)        |
 | Related [  ] [  ] [  ] [  ]    |
+| Themes  (Heists) (Rivals) 5 more|
+| About   Director, Released, …  |
 +--------------------------------+
 ```
 
 1. **Hero:** the backdrop at its natural 16:9 ratio, full width, starting below the navigation bar so the bars hide none of it, fading to canvas over its lower half on an eased ramp that reaches 85% where the title starts (§5.3). Above it the art runs on to the top edge as a blurred mirror of its top rows, the `backgroundExtensionEffect` look (`W25-323`), so the page still bleeds under the status bar. No portrait crop, so faces are not cut. With no backdrop: the poster, blurred, as the fallback [INFERENCE]. In landscape a full-width hero would be taller than the screen, so the backdrop becomes a rounded 16:9 card on the leading half with the title block and actions beside it, and Play stays on the first screen.
-2. **Title block** on the faded part: for an episode, the show's name above the title as the link to the show (title role in `accentText` with a trailing chevron, no pill), then the title (display; wraps up to 3 lines), a meta line in ink2 (year, runtime, content rating, then a star glyph and the rating), and solid format chips (4K, HDR, Atmos) as small Caption badges in ink2, so they never read as the Version or Season menus.
-3. **Action row, one size (48):** a full-width **Play** pill in accent ("Play", or "Resume · 42 min left"; for a show "Play S1 · E1" or "Resume S2 · E5"), then round icon buttons: watchlist (`bookmark`), watched (`checkmark.circle`), More (`ellipsis`: Play from beginning, Version, Tracks, Share). Watched and watchlist apply at once with a toast and Undo (`L:365`). While Watchlist is not a tab, a long press on the bookmark offers Watchlist.
+2. **Title block** on the faded part: for an episode, the show's name above the title as the link to the show (title role in `accentText` with a trailing chevron, no pill), then the title (display; wraps up to 3 lines), a meta line in ink2 (year, runtime, content rating), the scores with their names (IMDb, Critics, Audience; the line keeps its place while they load, and Plex's own star stands in without them), and solid format chips (4K, HDR, Atmos) as small Caption badges in ink2, so they never read as the Version or Season menus.
+3. **Action row, one size (48):** the **Play** pill in accent ("Play" or "Resume") with the round buttons beside it, or above them where they do not fit: Watchlist (`bookmark`), watched (`checkmark.circle`), Save to iPhone, More (`ellipsis`: Play from beginning, Download in 4K, Share, Delete). What Play starts is the line under it ("42 min left", "S2 · E5 · Homecoming · 12 min left"). Watched and watchlist apply at once with a toast and Undo (`L:365`). While Watchlist is not a tab, a long press on the bookmark offers Watchlist.
+   **Not in the library:** the one bright button is **Download**; a series first asks which seasons (All, or any of those missing; the ones there or on their way show their state). The seasons a show in the library lacks are under "More to download". Without Seerr the page says "Not on your servers".
+   **On its way:** the button is a quiet capsule with one word: Requested, Downloading, Finishing or Problem. It fills to the real percentage and never to an estimate. One line under it says the rest ("62% · about 18 min left", "Waiting for a release"). Pressing it opens the details in the page in place of that line (220 ms, closing in 180): the steps to the library with their times, time left, left, speed and health, and which service says so. A problem quotes Radarr or Sonarr and offers "Look for another copy", which drops that download, blocks it and searches again.
 4. **Version** menu ("4K HDR · 12 GB" with a chevron) only when the title has more than one version.
 5. **Synopsis:** Body, 3 lines, then a `chevron.down` to expand; capped near 70 characters per line.
 6. **Tracks** row opens a sheet with the full audio and subtitle list in technical terms: codec, channels, PCM and Dolby chips, and image-format chips (PGS, VOBSUB) only on image subtitles (`B:§3`). The sheet describes the file; the tracks that play come from the track rules (§8.6) and show in the player's Tracks menu.
-7. **Cast** (circular photos, 72 pt, Caption names; the person's initials where the server has no photo) and **Related** (poster shelf), when the server provides them.
+7. **Cast** (circular photos, 72 pt, Caption names; the person's initials where there is no photo), each opening the performer's page (§8.11), and **Related** (poster shelf), when the server provides them. **Themes**, wrapping chips with the rest behind "5 more", each opening the titles that share it (§8.5). **About:** director, release and genres.
 8. The navigation bar is transparent at rest and gains glass as the page scrolls under it (`scrollEdgeEffectStyle`, `W25-323`).
-9. **Watchlist** items that are not on the user's server open this same screen with no Play pill and one line, "Not on your servers" [INFERENCE: not in `B:`].
+9. A title deleted, saved or marked here changes everywhere at once.
 10. **Theme music:** a show's page and its seasons' play the show's theme tune from the server while the page is on screen, fading in over 1.5 s and out over 1 s (volume follows the gain squared, heard as an even fade). It waits while other audio plays, while the player holds the sound and while the trailer plays with sound; a trailer that starts while the tune plays stays muted. Covered by another page it pauses and resumes; after the player it starts over; it never repeats. It mixes with other apps and Silent mode silences it. Settings › Video & playback turns it off and sets its volume (50% by default).
 11. **Trailer:** a film's or show's page, owned or in Discover (§8.8), plays its trailer in the hero after 2 s, once: the library's own, else the one Plex lists online, else, with **YouTube Trailers** on (§8.7), one from YouTube. A source without a picture in 8 s gives way to the next. While the trailer plays, a 44 pt mute button sits in the hero's upper trailing corner; the choice holds for every trailer until the app is closed. A tap on the picture opens the same playback full screen with sound, and closing it carries on in the hero. Without a trailer the page looks the same as before. Leaving the page stops it, and it never counts as watched. An episode's page has no preview.
 
@@ -545,8 +552,8 @@ What is not in the library: a tab like Movies, with the same buttons, posters an
    When Seerr stops answering, what was read stays, with "Seerr can't be reached. Shown as of 12 min ago" and Try again.
 2. **A whole list**, opened by a row’s chevron, a genre card or a theme, is a page of results (§8.5) with that choice already picked: count, order (Popular, Top rated, Newest, Most voted) and Refine.
    **Press and hold** on a poster: Download, Add to Watchlist, Mark Watched and Not Interested. The last two take the title off every list at once, with Undo.
-3. **Request rows and title pages** show the available status and requester, with 4K or season information where relevant. A title page uses its backdrop and poster, synopsis and metadata, and plays the title's trailer in the backdrop as an owned title's page does (§8.3). An available Plex item can open in the Library or play; a link without a server identity must first match the title’s TMDB identifier on the selected server. Seerr can call a title available before Plex lists it: without a working link the page looks among the library’s latest additions, and until the title is there its status reads “Waiting for Plex to list it…” instead of Available, checked again while the page is open.
-4. **Request** opens a sheet for the permitted quality (the button reads Request in 4K when only that copy is left) and, when the server permits partial requests, the seasons to request. Unavailable choices explain their status. The server decides approval and quota; success refreshes the title and My Requests. If Seerr or Pulsarr automatically requests Watchlist additions, the title page says so.
+3. **A title's page** is §8.3. Seerr can call a title available before Plex lists it: without a working link the page looks among the library’s latest additions, checked again while it is open, and says “Waiting for Plex to list it”. A link without a server identity must first match the title’s TMDB identifier on the selected server.
+4. **Download** asks Seerr, whose server decides approval and quota; "Download in 4K" is under More where the account may. If Seerr or Pulsarr downloads what is added to the Watchlist, the title page says so. The word Request appears only as a state.
 
 ### 8.9 Big screen: XR glasses and TV
 
