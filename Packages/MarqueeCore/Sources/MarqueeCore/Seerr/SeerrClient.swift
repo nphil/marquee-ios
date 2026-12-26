@@ -519,7 +519,7 @@ public actor SeerrClient {
         }
     }
 
-    private struct DetailsWire: Decodable {
+    struct DetailsWire: Decodable {
         let details: SeerrDetails
 
         enum CodingKeys: String, CodingKey { case tagline, genres, runtime, seasons, externalIds, mediaInfo }

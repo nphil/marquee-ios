@@ -94,7 +94,7 @@ struct BackupScopeTests {
         let secrets = [
             "marquee.bazarr.key": "Bazarr", "marquee.radarr.key": "Radarr", "marquee.sonarr.key": "Sonarr",
             "marquee.homelabber.token": "HomeLabber", "marquee.seerr.key": "Seerr", "marquee.diag.token": "Diagnostic Logs",
-            "marquee.mray.token": "M-Ray", "marquee.nzbget.password": "NZBGet",
+            "marquee.mray.token": "M-Ray", "marquee.nzbget.password": "NZBGet", "marquee.mdblist.key": "MDBList",
         ]
         for (key, item) in secrets {
             #expect(scope.classify(store: BackupScope.Phone.secret, key: key) == .init(group: .integrations, item: item))
@@ -123,16 +123,18 @@ struct BackupScopeTests {
             entry(d, "marquee.diag.server", .string("https://ntfy.example")),
             entry(d, "marquee.diag.topic", .string("logs")),
             entry(BackupScope.Phone.secret, "marquee.diag.token", .string("tk_123")),
+            entry(d, "marquee.mdblist.enabled", .bool(true)),
+            entry(BackupScope.Phone.secret, "marquee.mdblist.key", .string("abc123")),
             entry(d, "marquee.radarr.address", .string("")),
             entry(d, "marquee.theme.dark", .string("not an integration")),
         ]
         let integrations = BackupScope.integrations(fromPhone: entries)
-        #expect(Set(integrations.keys) == ["seerr", "bazarr", "speechDock", "diagnostics"])
+        #expect(Set(integrations.keys) == ["seerr", "bazarr", "speechDock", "diagnostics", "mdblist"])
         #expect(integrations["seerr"] == BackupIntegration(address: "https://seerr.example", secret: "seerr-key", options: ["pulsarr": "true"]))
         #expect(integrations["diagnostics"] == BackupIntegration(address: "https://ntfy.example", secret: "tk_123", options: ["topic": "logs"]))
 
         let back = BackupScope.phoneEntries(from: integrations)
-        #expect(Set(back.map(\.id)) == Set(entries.prefix(8).map(\.id)))
+        #expect(Set(back.map(\.id)) == Set(entries.prefix(10).map(\.id)))
         #expect(back.first { $0.key == "marquee.seerr.pulsarr" }?.value == .bool(true))
         #expect(back.first { $0.key == "marquee.seerr.key" }?.group == .integrations)
         #expect(back.first { $0.key == "marquee.bazarr.address" }?.item == "Bazarr")
@@ -294,6 +296,7 @@ struct BackupSnapshotTests {
         #expect(Set(BackupScope.phone.keys(in: BackupScope.Phone.secret)) == [
             "marquee.seerr.key", "marquee.radarr.key", "marquee.sonarr.key", "marquee.bazarr.key",
             "marquee.homelabber.token", "marquee.diag.token", "marquee.mray.token", "marquee.nzbget.password",
+            "marquee.mdblist.key",
         ])
     }
 }

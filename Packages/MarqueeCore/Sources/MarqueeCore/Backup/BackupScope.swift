@@ -64,6 +64,8 @@ extension BackupScope {
         public static let nzbgetAddress = "marquee.nzbget.address"
         public static let nzbgetUser = "marquee.nzbget.user"
         public static let nzbgetPassword = "marquee.nzbget.password"
+        public static let mdblistEnabled = "marquee.mdblist.enabled"
+        public static let mdblistKey = "marquee.mdblist.key"
         public static let bazarrAddress = "marquee.bazarr.address"
         public static let bazarrKey = "marquee.bazarr.key"
         public static let speechDockAddress = "marquee.speechDock.address"
@@ -104,6 +106,7 @@ extension BackupScope {
             inn(Phone.sonarrAddress, .integrations, item: "Sonarr", url: true),
             inn(Phone.nzbgetAddress, .integrations, item: "NZBGet", url: true),
             inn(Phone.nzbgetUser, .integrations, item: "NZBGet"),
+            inn("marquee.mdblist.", .integrations, item: "MDBList", prefix: true),
             inn(Phone.bazarrAddress, .integrations, item: "Bazarr", url: true),
             inn(Phone.homeLabberAddress, .integrations, item: "HomeLabber", url: true),
             inn(Phone.mrayAddress, .integrations, item: "M-Ray", url: true), inn("marquee.mray.", .integrations, item: "M-Ray", prefix: true),
@@ -121,7 +124,7 @@ extension BackupScope {
             Rule(store: Phone.tv, key: "", isPrefix: true, classification: .init(group: .tvs, item: nil)),
             secret(Phone.seerrKey, "Seerr"), secret(Phone.radarrKey, "Radarr"), secret(Phone.sonarrKey, "Sonarr"),
             secret(Phone.bazarrKey, "Bazarr"), secret(Phone.homeLabberToken, "HomeLabber"), secret(Phone.diagToken, "Diagnostic Logs"),
-            secret(Phone.mrayToken, "M-Ray"), secret(Phone.nzbgetPassword, "NZBGet"),
+            secret(Phone.mrayToken, "M-Ray"), secret(Phone.nzbgetPassword, "NZBGet"), secret(Phone.mdblistKey, "MDBList"),
         ])
     }()
 }
@@ -133,6 +136,7 @@ extension BackupScope {
         (BackupIntegrationName.radarr, Phone.radarrAddress, Phone.radarrKey, [:]),
         (BackupIntegrationName.sonarr, Phone.sonarrAddress, Phone.sonarrKey, [:]),
         (BackupIntegrationName.nzbget, Phone.nzbgetAddress, Phone.nzbgetPassword, ["username": Phone.nzbgetUser]),
+        (BackupIntegrationName.mdblist, nil, Phone.mdblistKey, ["enabled": Phone.mdblistEnabled]),
         (BackupIntegrationName.bazarr, Phone.bazarrAddress, Phone.bazarrKey, [:]),
         (BackupIntegrationName.speechDock, Phone.speechDockAddress, nil, [:]),
         (BackupIntegrationName.homeLabber, Phone.homeLabberAddress, Phone.homeLabberToken, [:]),
@@ -140,7 +144,8 @@ extension BackupScope {
         (BackupIntegrationName.diagnostics, Phone.diagServer, Phone.diagToken, ["topic": Phone.diagTopic]),
     ]
 
-    /// The integrations among a phone's `entries`: one for each that has an address.
+    /// The integrations among a phone's `entries`: one for each that has an address, or a key when it
+    /// lives at a fixed address.
     public static func integrations(fromPhone entries: [BackupEntry]) -> BackupIntegrations {
         func value(_ store: String, _ key: String?) -> BackupValue? {
             key.flatMap { key in entries.first { $0.store == store && $0.key == key }?.value }
@@ -154,8 +159,10 @@ extension BackupScope {
         }
         var result: BackupIntegrations = [:]
         for link in links {
-            guard let address = text(Phone.defaults, link.address) else { continue }
-            var integration = BackupIntegration(address: address, secret: text(Phone.secret, link.secret))
+            let address = text(Phone.defaults, link.address)
+            let secret = text(Phone.secret, link.secret)
+            guard address != nil || (link.address == nil && secret != nil) else { continue }
+            var integration = BackupIntegration(address: address, secret: secret)
             for (option, key) in link.options {
                 if let found = text(Phone.defaults, key) { integration.options[option] = found }
             }
@@ -164,18 +171,18 @@ extension BackupScope {
         return result
     }
 
-    /// The phone's entries for `integrations`: an address and a secret for each integration that has one.
+    /// The phone's entries for `integrations`: the address and secret each one has.
     public static func phoneEntries(from integrations: BackupIntegrations) -> [BackupEntry] {
         var entries: [BackupEntry] = []
         for link in links {
-            guard let integration = integrations[link.name], let address = integration.address, !address.isEmpty,
-                  let key = link.address else { continue }
+            guard let integration = integrations[link.name],
+                  link.address == nil || integration.address?.isEmpty == false else { continue }
             func add(_ store: String, _ key: String, _ value: BackupValue) {
                 if let classification = phone.classify(store: store, key: key) {
                     entries.append(BackupEntry(store: store, key: key, group: classification.group, item: classification.item, value: value))
                 }
             }
-            add(Phone.defaults, key, .string(address))
+            if let key = link.address, let address = integration.address { add(Phone.defaults, key, .string(address)) }
             if let secretKey = link.secret, let secret = integration.secret, !secret.isEmpty {
                 add(Phone.secret, secretKey, .string(secret))
             }

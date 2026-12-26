@@ -185,6 +185,8 @@ public enum BackupIntegrationName {
     public static let sonarr = "sonarr"
     /// `options["username"]` is the control login.
     public static let nzbget = "nzbget"
+    /// A key only; `options["enabled"]` is the switch.
+    public static let mdblist = "mdblist"
     public static let bazarr = "bazarr"
     public static let speechDock = "speechDock"
     public static let homeLabber = "homeLabber"
@@ -234,6 +236,7 @@ public struct BackupContents: Equatable, Sendable {
         case BackupIntegrationName.radarr: "Radarr"
         case BackupIntegrationName.sonarr: "Sonarr"
         case BackupIntegrationName.nzbget: "NZBGet"
+        case BackupIntegrationName.mdblist: "MDBList"
         case BackupIntegrationName.bazarr: "Bazarr"
         case BackupIntegrationName.speechDock: "SpeechDock"
         case BackupIntegrationName.homeLabber: "HomeLabber"
