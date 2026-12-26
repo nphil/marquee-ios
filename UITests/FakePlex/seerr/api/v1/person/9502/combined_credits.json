@@ -1,0 +1,24 @@
+{
+ "id": 9502,
+ "cast": [
+  {
+   "id": 9102,
+   "mediaType": "movie",
+   "title": "Wing It!",
+   "posterPath": "/art/wing-it-poster.jpg",
+   "releaseDate": "2023-09-12",
+   "voteCount": 900,
+   "character": "Wanderer"
+  },
+  {
+   "id": 9310,
+   "mediaType": "movie",
+   "title": "Glass Half",
+   "posterPath": "/art/glass-half-poster.jpg",
+   "releaseDate": "2015-10-30",
+   "voteCount": 700,
+   "character": "Wanderer"
+  }
+ ],
+ "crew": []
+}

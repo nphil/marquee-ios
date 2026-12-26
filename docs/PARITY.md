@@ -23,7 +23,8 @@ Plex/Bazarr API column: Plex endpoints marked `[code]` are already used by the i
 | Watchlist | Done | Own tab, backed by plex.tv. | `discover.provider.plex.tv` watchlist; `/library/sections/watchlist/all` [code] |
 | Search | Done | Search titles. | `/hubs/search` [code] |
 | Collections / hubs (home rows) | Done | Home and hub rows; collection destinations. | `/hubs/*` [code] |
-| Person filmography | Done | Tap a cast member (or a person in Search) for their titles in the libraries, newest first, with film and show counts. | `/library/people/{id}/media` |
+| Performer page | Done | Tap a cast member, a person in Search or See all on M-Ray's card for the portrait, facts, biography, titles in the libraries (newest first) and other titles. Facts, biography and other titles need Seerr (DESIGN §8.11). | `/library/people/{id}/media`; Seerr `/person/{id}`, `/person/{id}/combined_credits` |
+| Performer photos | Done | The portrait opens a row of photos with a strip by year, each to the whole screen with pinch zoom. Needs M-Ray; without it the portrait alone. | M-Ray `/v1/photos` |
 | Stats logging (opt-in) | N/A | The iPhone app sends no usage reports, so there is nothing to opt in to; Stats for Nerds stays local. | none |
 
 ## 2. Detail actions

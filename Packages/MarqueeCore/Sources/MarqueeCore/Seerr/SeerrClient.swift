@@ -241,7 +241,7 @@ public actor SeerrClient {
 
     // MARK: Transport
 
-    private func get<T: Decodable>(
+    func get<T: Decodable>(
         _ type: T.Type, _ path: String, query: [URLQueryItem] = [], kind: SeerrMediaKind? = nil, signsIn: Bool = true
     ) async throws -> T {
         let response = try await send(.get, path, query: query, signsIn: signsIn)
@@ -492,7 +492,7 @@ public actor SeerrClient {
     }
 
     /// A movie or series in a list or on its own page; nil for people, collections and broken entries.
-    private struct TitleWire: Decodable {
+    struct TitleWire: Decodable {
         let title: SeerrTitle?
 
         enum CodingKeys: String, CodingKey {

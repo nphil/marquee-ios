@@ -63,7 +63,7 @@ extension PlexLibrary {
         return items
     }
 
-    private func identified(_ path: String, _ query: [URLQueryItem], headers: [String: String]) async throws -> [IdentifiedItem] {
+    func identified(_ path: String, _ query: [URLQueryItem], headers: [String: String]) async throws -> [IdentifiedItem] {
         let query = query + [URLQueryItem(name: "includeGuids", value: "1")]
         let response = try await send(.get, path, query, headers: headers)
         return try PlexJSON.decode(IdentifiedEnvelope.self, from: response.body).items

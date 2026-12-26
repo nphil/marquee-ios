@@ -28,6 +28,11 @@ public struct MRayClient: Sendable {
         _ = try await send(.post, "/v1/prepare", query: query, body: Data("{}".utf8), timeout: 10)
     }
 
+    /// A person's photos as far as the server has them now; `PersonPage` asks again while it is building.
+    func photos(_ person: MRayPhotoQuery) async throws -> MRayPhotoReply {
+        try MRayPhotoReply.decode(try await send(.get, "/v1/photos", query: person.items + [URLQueryItem(name: "limit", value: "60")], timeout: 10))
+    }
+
     public func status() async throws -> MRayStatus {
         try MRayStatus.decode(try await send(.get, "/v1/status", timeout: 10))
     }

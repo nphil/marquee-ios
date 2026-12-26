@@ -18,6 +18,7 @@ The UI tests launch the app with `MARQUEE_FAKE_PLEX` set to this folder. `App/Te
 - Without a fixture, `firstCharacter` is counted from the `all` list beside it, and `/library/all` joins the `all` lists of the sections in `pms/library/sections.json`.
 - `/photo/:/transcode` serves the file at its `url` item, and any URL ending in `.jpg` or `.png` serves the file at its own path, so `/art/sintel-poster.jpg` and `https://metadata-static.plex.tv/art/sintel-poster.jpg` both read `art/sintel-poster.jpg`.
 - TMDB images at `image.tmdb.org/t/p/<size>/art/...` read the corresponding file under `art/`.
+- Resized Wikimedia pictures at `upload.wikimedia.org/thumb/art/...` read the file named after `/thumb/`.
 - A write, or a path with `/:/` in it (`/:/timeline`, `/video/:/transcode/universal/stop`) or under `/actions/`, without a fixture answers 200 `{}`. Any other missing fixture answers 404. A `DELETE` always answers 200 and the title stays in the fixtures, as a server lists a deleted title until its trash is emptied.
 - A download converted while it downloads reads `pms/video/:/transcode/universal/decision.json`, a 720p H.264 conversion of Big Buck Bunny at 2600 kbit/s, then `start.m3u8.bin` beside it, which leads to a 20-second playlist of three segments of null transport stream packets under `session/fake/base/`. Every conversion and session reads the same files.
 - The server root `/` reads `pms/root.json`: Living Room allows deleting media from the apps.
@@ -44,6 +45,8 @@ Bazarr, at `http://bazarr.local:6767` when a test passes `-marquee.uitest.bazarr
 SpeechDock, at `http://speechdock.local:8765` when a test passes `-marquee.uitest.speechDock`, answers its health check as version 1.0.0 and times every cue of a window, its words spread evenly over the time the cue shows.
 
 Seerr, at `http://seerr.local:5055` when a test passes `-marquee.uitest.seerr`, provides the Discover page's trending, popular and upcoming shelves and genre cards, the genre, language, region and streaming service lists the browse filters offer, an Action list (`discover/movies@genre=28.json`: Charge and Hero), a search for Wing, requestable Wing It!, partly available Caminandes, and a pending Sintel request. A request write adds Wing It! to My Requests and marks its detail page pending. IDs and request state are synthetic.
+
+The cast of Cosmos Laundromat (`104`) are four invented people, for their page: Milo Vale (`3021`, TMDB `9501`: a long biography, 23 photos, six titles in the libraries and others outside them), Ada Quill (`3022`, `9502`: a short biography, two photos), Jonas Pell (`3023`, `9503`: no biography, one photo) and Nora Finch (`3024`, `9504`: nothing at all). Seerr knows them (`person/<id>.json` and its `combined_credits.json`) by the film's `tmdb://9104`. Their photos, `mray/v1/photos@person=<id>.json`, are the films' frames under the films' own names, dates, makers and licences; `9001` has some for the page opened from M-Ray.
 
 HomeLabber, at `http://homelabber.local:3000` when a test passes `-marquee.uitest.homelabber`, has measured 812 of 1,204 titles. Big Buck Bunny's map entry (`servers/fake-server/items/101.json`) puts High at 4800 kbit/s in 1080p, Medium at 2600 and Low at 1500 in 720p.
 

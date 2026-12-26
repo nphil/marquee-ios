@@ -185,7 +185,7 @@ private struct DetailPage: View {
                 }
                 VStack(alignment: .leading, spacing: Space.s7) {
                     if !item.roles.isEmpty {
-                        CastShelf(roles: item.roles)
+                        CastShelf(item: item)
                     }
                     if !extras.isEmpty {
                         ExtrasShelf(extras: extras)
@@ -1089,7 +1089,7 @@ private struct EpisodeRow: View {
 
 /// Circular photos at 72 pt with Caption names (DESIGN §8.3 item 7); initials where the server has no photo.
 private struct CastShelf: View {
-    let roles: [PlexRole]
+    let item: PlexMetadata
 
     @Environment(\.theme) private var theme
     private static let photo: CGFloat = 72
@@ -1099,13 +1099,14 @@ private struct CastShelf: View {
             ShelfHeader(title: "Cast")
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: Space.s3) {
-                    ForEach(Array(roles.prefix(30).enumerated()), id: \.offset) { _, role in
+                    ForEach(Array(item.roles.prefix(30).enumerated()), id: \.offset) { _, role in
                         if let id = role.id {
-                            NavigationLink(value: Route.person(id: id, name: role.name, thumb: role.thumb)) {
+                            NavigationLink(value: Route.person(PersonSubject(role, in: item))) {
                                 card(role)
                             }
                             .buttonStyle(.press)
-                            .accessibilityHint("Shows their titles in your libraries")
+                            .accessibilityHint("Shows who they are and their titles")
+                            .accessibilityIdentifier("cast.\(id)")
                         } else {
                             card(role)
                         }
