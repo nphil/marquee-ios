@@ -253,8 +253,8 @@ jobs:
 
   # The UI tests are split across a matrix of runners, one simulator each. A runner has 3 cores and 7 GB;
   # a second simulator on it doubled every test's time and hit the 15 s waits (measured 2026-11-09), and
-  # the runner pool holds 4 jobs at once (Core, App and Live take three of them for the first minutes), so
-  # a fifth shard waits for a whole shard to end. The serial run took
+  # the runner pool holds 4 jobs at once, of which the shards take three (`max-parallel`), so the fourth
+  # shard waits for a whole one to end. The serial run took
   # 58 min plus 17 min for the accessibility pass. tools/ui-shards.py reads the tests from UITests/ and
   # balances them, so a new test joins a shard on its own. A shard runs its accessibility tests after
   # its standard ones.
@@ -296,6 +296,8 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      # The Macs are shared with the owner's other apps: UI tests hold three at most, `ui-sizes` included.
+      max-parallel: 3
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       STANDARD: ${{ matrix.standard }}
@@ -459,8 +461,9 @@ jobs:
   # iPhone 18 Pro.
   ui-sizes:
     name: UI tests on the smallest and largest iPhone
-    needs: [app, live]
-    if: ${{ !contains(github.event.head_commit.message, '[skip ui]') }}
+    # After the shards, passed or failed, so it never adds a fourth Mac to theirs.
+    needs: [app, live, ui]
+    if: ${{ !cancelled() && needs.app.result == 'success' && needs.live.result == 'success' && !contains(github.event.head_commit.message, '[skip ui]') }}
     runs-on: xcode-27
     # Measured 2026-11-10 with every test passing: about 33 min per size (the three subtitle flows take 5-7 min
     # each) after a 10 min build; 75 min cut the second size two tests short.
