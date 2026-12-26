@@ -99,14 +99,17 @@ private extension XCTestCase {
         let renamed = app.buttons["Late"]
         XCTAssertTrue(renamed.waitForExistence(timeout: 5), "The preset has not the new name")
 
-        renamed.press(forDuration: 1.2)
+        // The second of the shelf, so a menu that belongs to the whole row is caught.
+        let night = app.buttons["Night"]
+        bringIntoView(night, in: app).press(forDuration: 1.2)
         let delete = app.buttons["Delete"].firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 5), "A press and hold opens no actions")
         try snap("subtitle-presets-actions-\(suffix)")
         delete.tap()
-        XCTAssertTrue(renamed.waitForNonExistence(timeout: 5), "The deleted preset is still listed")
+        XCTAssertTrue(night.waitForNonExistence(timeout: 5), "The deleted preset is still listed")
+        XCTAssertTrue(renamed.exists, "The actions were another preset's")
         try snap("subtitle-presets-deleted-\(suffix)")
         app.buttons["Undo"].firstMatch.tap()
-        XCTAssertTrue(renamed.waitForExistence(timeout: 5), "Undo did not bring the preset back")
+        XCTAssertTrue(night.waitForExistence(timeout: 5), "Undo did not bring the preset back")
     }
 }

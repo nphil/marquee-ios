@@ -297,12 +297,12 @@ final class PlayerRouteMenuScreenshots: XCTestCase {
 final class SubtitleStylePlayerScreenshots: XCTestCase {
     @MainActor
     func testStyleLandscape() throws {
-        try subtitleStyleFlow(orientation: .landscapeLeft)
+        try subtitleStyleFlow(orientation: .landscapeLeft, mode: "dark", suffix: "rose-pine")
     }
 
     @MainActor
     func testStylePortrait() throws {
-        try subtitleStyleFlow(orientation: .portrait)
+        try subtitleStyleFlow(orientation: .portrait, mode: "light", suffix: "paper")
     }
 }
 
@@ -343,15 +343,15 @@ private extension XCTestCase {
     /// Subtitle Style beside the picture, or in a sheet under it upright: the picture is the sample. One of the
     /// profile's presets is applied, changed and saved as a new one, with the controls out of the way.
     @MainActor
-    func subtitleStyleFlow(orientation: UIDeviceOrientation) throws {
-        let app = launchPlayer(at: 61, paused: true, mode: "dark", subtitlePresets: 3)
+    func subtitleStyleFlow(orientation: UIDeviceOrientation, mode: String, suffix: String) throws {
+        let app = launchPlayer(at: 61, paused: true, mode: mode, subtitlePresets: 3)
         XCUIDevice.shared.orientation = orientation
         defer { XCUIDevice.shared.orientation = .portrait }
         openSubtitleStyle(in: app)
         XCTAssertFalse(element("player.tracks", in: app).exists, "The controls stay over the picture")
         let screen = app.windows.firstMatch.frame
         let width = Int(min(screen.width, screen.height)), height = Int(max(screen.width, screen.height))
-        let size = "\(orientation.isLandscape ? "landscape" : "portrait")-\(width)x\(height)-rose-pine"
+        let size = "\(orientation.isLandscape ? "landscape" : "portrait")-\(width)x\(height)-\(suffix)"
         try snap("player-33-subtitle-style-\(size)")
 
         let night = app.buttons["Night"]

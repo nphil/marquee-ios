@@ -25,7 +25,9 @@ struct SubtitlePresetShelves: View {
                     name: preset.title, look: SubtitleLook(preset: preset), isSelected: style.selection == .builtIn(preset)
                 ) {
                     session.subtitles.apply(preset)
-                } more: {}
+                } actions: {
+                } more: {
+                }
                 .accessibilityIdentifier("style.preset.\(preset.rawValue)")
             }
         }
@@ -91,6 +93,8 @@ private struct SavedPresetTile: View {
     var body: some View {
         SubtitlePresetTile(name: preset.name, look: preset.look, isSelected: isSelected, isChanged: selection == .changed(preset)) {
             session.subtitles.apply(preset.id)
+        } actions: {
+            actions
         } more: {
             Menu {
                 actions
@@ -106,8 +110,6 @@ private struct SavedPresetTile: View {
             .accessibilityLabel("Options for \(preset.name)")
             .accessibilityIdentifier("style.saved.more")
         }
-        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
-        .contextMenu { actions }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("style.saved")
     }
@@ -153,12 +155,13 @@ struct SubtitlePresetActions {
 
 /// A preset as a picture 16 by 9 with a word in its look, and its name under it. The chosen one has the ring and
 /// check a theme tile has.
-struct SubtitlePresetTile<More: View>: View {
+struct SubtitlePresetTile<Actions: View, More: View>: View {
     let name: String
     let look: SubtitleLook
     let isSelected: Bool
     var isChanged = false
     let select: () -> Void
+    @ViewBuilder let actions: Actions
     @ViewBuilder let more: More
     @Environment(\.theme) private var theme
     @ScaledMetric(relativeTo: .caption) private var badge: CGFloat = 24
@@ -168,7 +171,7 @@ struct SubtitlePresetTile<More: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button(action: select) { picture }
+            button
                 .buttonStyle(.plain)
                 .accessibilityLabel(name)
                 .accessibilityValue(isChanged ? "Changed" : "")
@@ -193,6 +196,18 @@ struct SubtitlePresetTile<More: View>: View {
             .padding(.leading, ringOutset + Space.s1)
         }
         .frame(width: min(width, 260) + ringOutset * 2)
+    }
+
+    /// A menu that opens on a press and hold: a context menu in a list lifts the whole shelf instead of the tile.
+    @ViewBuilder
+    private var button: some View {
+        if Actions.self == EmptyView.self {
+            Button(action: select) { picture }
+        } else {
+            Menu { actions } label: { picture } primaryAction: { select() }
+                .menuStyle(.button)
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.control + ringOutset, style: .continuous))
+        }
     }
 
     private var picture: some View {

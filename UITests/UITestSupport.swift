@@ -136,11 +136,21 @@ extension XCTestCase {
         return target
     }
 
-    /// The subtitle preset tile with that identifier, its shelf scrolled sideways until it can be tapped.
+    /// The subtitle preset tile with that identifier, scrolled to until it can be tapped.
     @MainActor
     func presetTile(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
-        let tile = element(identifier, in: app)
-        XCTAssertTrue(tile.waitForExistence(timeout: 10), "No preset \(identifier)")
+        bringIntoView(element(identifier, in: app), in: app)
+    }
+
+    @MainActor
+    func bringIntoView(_ tile: XCUIElement, in app: XCUIApplication) -> XCUIElement {
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "No preset \(tile)")
+        // With large text the second shelf starts below the screen.
+        for _ in 0..<4 where tile.frame.maxY > app.frame.maxY - 60 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(
+                forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
         func isWhole() -> Bool { app.frame.contains(tile.frame) && tile.isHittable }
         for _ in 0..<8 where !isWhole() {
             let isAhead = tile.frame.midX > app.frame.midX
@@ -149,7 +159,7 @@ extension XCTestCase {
             let to = row.withOffset(CGVector(dx: app.frame.width * (isAhead ? 0.35 : 0.65), dy: 0))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.1)
         }
-        XCTAssertTrue(isWhole(), "Preset \(identifier) did not come into view")
+        XCTAssertTrue(isWhole(), "\(tile) did not come into view")
         return tile
     }
 
