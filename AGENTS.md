@@ -28,7 +28,7 @@ Read first: `docs/HANDOFF.md` (unfinished work, how it lands, decisions already 
 
 | Folder | Holds |
 |---|---|
-| `Plex/` | `PlexHTTPClient` (actor) and `PlexTransport`, request building, lenient models, `PlexTV` (sign-in PIN, servers, Home profiles), `PlexWatchlist`, client identity, `KeychainStore` |
+| `Plex/` | `PlexHTTPClient` (actor) and `PlexTransport`, request building, lenient models, `PlexTV` (sign-in PIN, servers, Home profiles), `PlexWatchlist`, `PlexWatchHistory` (plex.tv), client identity, `KeychainStore` |
 | `Connection/` | `PlexServerConnection`: probe all addresses, `ConnectionRanking` (local > remote > relay, https > http), `HomeNetwork` (hosts allowed plain http) |
 | `Library/` | `PlexLibrary` (browse, search, metadata, timeline, mark watched, delete), `PagedLoader`, `SectionQuery`, `HomeLayout`, play queues, transcode sessions, `Deletion` |
 | `Playback/` | `PlaybackRouteDecider` (direct, remux, transcode and why), `DeviceCapabilities`, `TranscodeRequest`, `TrailerAutoplay`, `ThemeMusic` and `ThemeFade` |
@@ -37,7 +37,7 @@ Read first: `docs/HANDOFF.md` (unfinished work, how it lands, decisions already 
 | `Subtitles/` | `Bazarr` client (search, download), `SpeechDock` (word timing: the file as the service reads it, request windows, client), `SubtitleLook` (presets, fonts, edges, boxes, position), `SubtitleTiming` (offset), `SubtitleReveal` (Reveal as Spoken modes), `CueMarkup` (`{\anN}` placement of SRT cues) |
 | `Downloads/` | `DownloadRecord` and `DownloadStore`, `PlexDownloadQueue`, `DownloadQualityPlan` (tiers sized per title, measured or estimated), `HomeLabber` (quality map client), `QualityMapAnswer` and `QualityCurve` (a title's measured curve per screen, and the steps Auto streams at), `QualityMapCache`, `TranscodeLadder`, `HLSPlaylist` and `StreamedFile` (a conversion's segments joined into one `.ts`) |
 | `MRay/` | M-Ray (who is on screen while paused): settings, server client, reply filters, `MRayEngine` and its rules, name tag placement (`MRayTagLayout`) |
-| `Discover/` | Discover for both phones: `DiscoverFilter` (Refine over Seerr and the Plex libraries), `DiscoverTheme`, `DiscoverMood` |
+| `Discover/` | Discover for both phones: `DiscoverFilter` (Refine over Seerr and the Plex libraries), `DiscoverTheme`, `DiscoverMood`, `DiscoverFeedback` (watched and not-interested marks) |
 | `People/` | The performer page shared with Android: `PersonPage` (identity, facts and biography from Seerr, library and other titles, photos from the M-Ray server) and its two `Codable` states |
 | `Navigation/` | `Destination` and `TabLayout`: the person's tabs and their rules |
 | `Link/` | Linked phones: `LinkInvite` (the QR code's link, ids, names), `LinkKeys` (HKDF keys), `LinkMessage` (preamble, messages, status, `LinkDialing`, `LinkStatusPacer`) |
