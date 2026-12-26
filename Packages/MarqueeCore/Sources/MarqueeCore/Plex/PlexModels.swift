@@ -134,6 +134,9 @@ public struct PlexMetadata: Sendable, Hashable, Identifiable, Decodable {
     public var studio: String?
     public var rating: Double?
     public var audienceRating: Double?
+    /// Who gave `rating` and `audienceRating`: `imdb://image.rating`, `rottentomatoes://image.rating.ripe`.
+    public var ratingImage: String?
+    public var audienceRatingImage: String?
     public var librarySectionID: Int?
     public var librarySectionTitle: String?
     /// Set on items inside a play queue.
@@ -171,6 +174,7 @@ public struct PlexMetadata: Sendable, Hashable, Identifiable, Decodable {
         case thumb, art, parentThumb, grandparentThumb, grandparentArt, theme, parentTheme
         case duration, viewOffset, viewCount, leafCount, viewedLeafCount, childCount
         case addedAt, lastViewedAt, originallyAvailableAt, contentRating, studio, rating, audienceRating
+        case ratingImage, audienceRatingImage
         case librarySectionID, librarySectionTitle, playQueueItemID
         case media = "Media", markers = "Marker", chapters = "Chapter", roles = "Role"
         case genres = "Genre", countries = "Country", directors = "Director", writers = "Writer", images = "Image", onDeck = "OnDeck"
@@ -219,6 +223,8 @@ public struct PlexMetadata: Sendable, Hashable, Identifiable, Decodable {
         studio = c.string(.studio)
         rating = c.double(.rating)
         audienceRating = c.double(.audienceRating)
+        ratingImage = c.string(.ratingImage)
+        audienceRatingImage = c.string(.audienceRatingImage)
         librarySectionID = c.int(.librarySectionID)
         librarySectionTitle = c.string(.librarySectionTitle)
         playQueueItemID = c.int(.playQueueItemID)

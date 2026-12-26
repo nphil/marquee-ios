@@ -50,6 +50,13 @@ public struct PlexWatchlist: Sendable {
         try await change("/actions/removeFromWatchlist", guid: guid)
     }
 
+    /// The catalogue's `plex://` guid of a film or show known by its TMDB id; nil when Plex has no such title.
+    public func guid(_ kind: SeerrMediaKind, tmdbID: Int) async throws -> String? {
+        let query = ["type": kind == .movie ? "1" : "2", "guid": "tmdb://\(tmdbID)"]
+        return try await http.decode(PlexEnvelope.self, from: request(.get, "/library/metadata/matches", query)).container.metadata
+            .lazy.compactMap(\.guid).first { Self.catalogueKey(guid: $0) != nil }
+    }
+
     /// The catalogue key of a `plex://movie/5d776b59ad5437001f79c6f8` guid. Titles matched by an older agent
     /// (`com.plexapp.agents.imdb://…`) have none and cannot be watchlisted.
     public static func catalogueKey(guid: String?) -> String? {

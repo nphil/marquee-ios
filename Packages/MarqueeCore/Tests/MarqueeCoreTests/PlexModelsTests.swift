@@ -206,4 +206,16 @@ struct EndingCreditsTests {
         #expect(item.markers(.credits).count == 1)
         #expect(item.endingCredits == nil)
     }
+
+    /// Plex counts every score out of ten and names each one's source in an image.
+    @Test func scoresGoUnderTheSourceTheirImageNames() throws {
+        func scores(_ json: String) throws -> TitleScores {
+            try JSONDecoder().decode(PlexMetadata.self, from: Data(json.utf8)).scores
+        }
+        #expect(try scores(#"{"ratingKey":"1","type":"movie","title":"A","rating":8.9,"ratingImage":"rottentomatoes://image.rating.ripe","audienceRating":7.1,"audienceRatingImage":"rottentomatoes://image.rating.upright"}"#)
+            == TitleScores(rottenTomatoes: 89, rottenAudience: 71))
+        #expect(try scores(#"{"ratingKey":"1","type":"movie","title":"A","rating":6.8,"ratingImage":"imdb://image.rating","audienceRating":7.2,"audienceRatingImage":"themoviedb://image.rating"}"#)
+            == TitleScores(tmdb: 7.2, imdb: 6.8))
+        #expect(try scores(#"{"ratingKey":"1","type":"movie","title":"A","rating":6.8}"#) == TitleScores())
+    }
 }

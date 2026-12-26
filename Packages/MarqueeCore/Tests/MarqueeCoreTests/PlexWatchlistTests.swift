@@ -35,6 +35,19 @@ struct PlexWatchlistTests {
         #expect(await transport.requests.count == 2)
     }
 
+    @Test func titleKnownByItsTMDBIDIsFoundInTheCatalogue() async throws {
+        let transport = FakeTransport { request, _ in
+            request.url.query("guid") == "tmdb://603"
+                ? container(["Metadata": [["ratingKey": "5d776b59", "guid": "plex://movie/5d776b59"]]])
+                : container(["size": 0])
+        }
+        let list = watchlist(transport)
+
+        #expect(try await list.guid(.movie, tmdbID: 603) == "plex://movie/5d776b59")
+        #expect(try await list.guid(.tv, tmdbID: 1) == nil)
+        #expect(await transport.requests.map { $0.url.query("type") } == ["1", "2"])
+    }
+
     @Test func addingSendsTheCatalogueKey() async throws {
         let transport = FakeTransport { _, _ in json([:]) }
 
