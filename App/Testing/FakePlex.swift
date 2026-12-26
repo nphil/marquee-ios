@@ -7,7 +7,7 @@ import Synchronization
 ///
 /// Fixture rules (`UITests/FakePlex/README.md` has them with examples):
 /// - `plex.tv` and `clients.plex.tv` read `plextv/<path>.json`, `discover.provider.plex.tv` reads `discover/<path>.json`,
-///   hosts starting with `bazarr`, `seerr`, `speechdock`, `homelabber`, `mray` or `ntfy` read their corresponding fixture folders,
+///   hosts starting with `bazarr`, `seerr`, `speechdock`, `homelabber`, `mray`, `yattee` or `ntfy` read their corresponding fixture folders,
 ///   and any other host reads `pms/<path>.json`.
 ///   `<path>@<name>=<value>.json` wins for a request with that query item.
 /// - After a write (any method but GET) to `/a/b`, `<path>@after=a_b.json` wins over every other
@@ -354,6 +354,7 @@ struct FakePlexRouter {
         case _ where host.hasPrefix("speechdock"): "speechdock"
         case _ where host.hasPrefix("homelabber"): "homelabber"
         case _ where host.hasPrefix("mray"): "mray"
+        case _ where host.hasPrefix("yattee"): "yattee"
         case _ where host.hasPrefix("ntfy"): "ntfy"
         default: "pms"
         }
@@ -368,7 +369,7 @@ struct FakePlexRouter {
     private func fixture(_ base: String, query: [URLQueryItem]) -> Any? {
         let after = Self.writes.withLock { $0.reversed().map { "\(base)@after=\($0).json" } }
         let variants = query.compactMap { item -> String? in
-            guard let value = item.value, !value.contains("/") else { return nil }
+            guard let value = item.value?.replacing("://", with: "-"), !value.contains("/") else { return nil }
             return "\(base)@\(item.name)=\(value).json"
         }
         // A play queue made from a `uri` reads the fixture of the item it names, `<path>@item=<ratingKey>.json`.
