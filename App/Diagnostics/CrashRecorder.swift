@@ -7,8 +7,8 @@ import MarqueeCore
 /// thread that died and the ones that took the most stack. It runs on a stack of its own, so running out
 /// of the main thread's is recorded too, which MetricKit reports without frames. iOS still makes its report.
 enum CrashRecorder {
-    /// Words before the frames: signal, fault address, pc, main image, `malloc`, and the thread's stack bounds.
-    private static let headerWords = 7
+    /// Words before the frames: signal, fault address, pc, main image, `malloc`, the thread's stack bounds, sp and fp.
+    private static let headerWords = 9
     private static let maximumFrames = 2_048
     private static let alternateStackSize = 64 << 10
     /// The rest of a return address may hold its signature.
@@ -22,6 +22,7 @@ enum CrashRecorder {
     nonisolated(unsafe) private static var words: UnsafeMutablePointer<UInt>?
     nonisolated(unsafe) private static var image: UInt = 0
     nonisolated(unsafe) private static var anchor: UInt = 0
+    nonisolated(unsafe) private static var mainStack: (low: UInt, top: UInt) = (0, 0)
 
     /// Logs what the last launch left, then watches this one. The alternate stack belongs to the calling
     /// thread, so this runs on the main one.
@@ -31,6 +32,7 @@ enum CrashRecorder {
         image = UInt(bitPattern: _dyld_get_image_header(0))
         // The system's libraries move together between launches: `malloc` tells by how much.
         anchor = UInt(bitPattern: dlsym(UnsafeMutableRawPointer(bitPattern: -2), "malloc"))
+        mainStack = threadStack()
         let path = URL.cachesDirectory.appending(path: "crash.frames").path
         report(path)
         file = open(path, O_CREAT | O_WRONLY | O_TRUNC, 0o600)
@@ -55,13 +57,14 @@ enum CrashRecorder {
         guard let words, let state = context?.assumingMemoryBound(to: ucontext_t.self).pointee.uc_mcontext else { return }
         #if arch(arm64)
         var frame = UInt(state.pointee.__ss.__fp)
+        let sp = UInt(state.pointee.__ss.__sp)
         let pc = UInt(state.pointee.__ss.__pc)
         #else
         var frame = UInt(state.pointee.__ss.__rbp)
+        let sp = UInt(state.pointee.__ss.__rsp)
         let pc = UInt(state.pointee.__ss.__rip)
         #endif
-        let top = UInt(bitPattern: pthread_get_stackaddr_np(pthread_self()))
-        let low = top - UInt(pthread_get_stacksize_np(pthread_self()))
+        let (low, top) = sp >= mainStack.low && sp < mainStack.top ? mainStack : threadStack()
         words[0] = UInt(number)
         words[1] = UInt(bitPattern: info?.pointee.si_addr)
         words[2] = pc
@@ -69,6 +72,8 @@ enum CrashRecorder {
         words[4] = anchor
         words[5] = low
         words[6] = top
+        words[7] = sp
+        words[8] = frame
         var count = headerWords
         while count < headerWords + 2 * maximumFrames, frame >= low, frame < top - 16, frame % 8 == 0 {
             guard let record = UnsafePointer<UInt>(bitPattern: frame) else { break }
@@ -80,6 +85,12 @@ enum CrashRecorder {
         }
         write(file, words, count * MemoryLayout<UInt>.size)
         if number == SIGABRT { raise(number) }
+    }
+
+    /// Asked of the main thread before anything goes wrong: in a handler the answer may be the handler's own stack.
+    private static func threadStack() -> (low: UInt, top: UInt) {
+        let top = UInt(bitPattern: pthread_get_stackaddr_np(pthread_self()))
+        return (top - UInt(pthread_get_stacksize_np(pthread_self())), top)
     }
 
     @MainActor
@@ -95,13 +106,14 @@ enum CrashRecorder {
         let sizes = zip(frames, frames.dropFirst()).enumerated().map { index, pair in
             (size: pair.1.at - pair.0.at, name: name(index == 0 ? words[2] : frames[index - 1].from))
         }
-        let used = frames.first.map { words[6] - $0.at } ?? 0
         Diag.event(.app, "crash.previous", [
             "signal": Int(words[0]), "address": "0x" + String(words[1], radix: 16),
-            // Within a page or so of the stack's end, the thread ran out of it.
-            "overflow": words[1] < words[5] + 32_768 && words[1] + (1 << 20) > words[5],
-            "stackKB": Int(used >> 10), "ofKB": Int((words[6] - words[5]) >> 10), "depth": frames.count,
-            "frames": ([words[2]] + frames.prefix(14).map(\.from)).map(name).joined(separator: " "),
+            // The stack itself is always writable, so a fault beside its pointer is past the end of it.
+            "overflow": max(words[1], words[7]) - min(words[1], words[7]) < 64 << 10,
+            "stackKB": words[6] > words[7] ? Int((words[6] - words[7]) >> 10) : 0, "depth": frames.count,
+            // Two fields: one holds 300 characters.
+            "frames": ([words[2]] + frames.prefix(10).map(\.from)).map(name).joined(separator: " "),
+            "callers": frames.dropFirst(10).prefix(11).map(\.from).map(name).joined(separator: " "),
             "largest": sizes.sorted { $0.size > $1.size }.prefix(10).map { "\($0.name)=\($0.size >> 10)KB" }.joined(separator: " "),
         ], .error)
     }
