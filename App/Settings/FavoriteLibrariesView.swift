@@ -2,7 +2,7 @@ import MarqueeCore
 import SwiftUI
 
 /// Settings › Favorite Libraries: which of the server's libraries this profile sees. The others leave
-/// Home and the Library's title menu; Settings keeps listing every one. At least one stays on.
+/// Home, Movies and TV Shows; Settings keeps listing every one. At least one stays on.
 struct FavoriteLibrariesView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.plexLibrary) private var library
@@ -19,7 +19,7 @@ struct FavoriteLibrariesView: View {
                 } header: {
                     Text("Which libraries this iPhone shows.")
                 } footer: {
-                    Text("Your favorites fill Home's shelves and the Library's title menu; Settings lists every one you have.")
+                    Text("Your favorites fill Home's shelves, Movies and TV Shows; Settings lists every one you have.")
                         .foregroundStyle(theme.ink2)
                 }
                 .listRowBackground(theme.sheet)

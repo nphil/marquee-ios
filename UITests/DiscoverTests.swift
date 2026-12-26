@@ -180,7 +180,7 @@ final class DiscoverTests: XCTestCase {
         open(tab: "Discover", title: "Discover", in: app)
         open(tab: "Movies", title: "Movies", in: app)
         tap("finder.moods", in: app)
-        app.buttons["Funny"].firstMatch.tap()
+        app.buttons["Feel good"].firstMatch.tap()
         waitFor("poster.101", in: app)
         tap("poster.101", in: app)
         waitFor("detail.title", in: app)

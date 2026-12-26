@@ -29,7 +29,7 @@ struct AppearanceView: View {
                 .tint(theme.accent)
                 .accessibilityIdentifier("appearance.scrollBars")
             } footer: {
-                Text("A thin bar beside a page while it scrolls. The Library's A–Z rail shows either way.")
+                Text("A thin bar beside a page while it scrolls. The A–Z rail shows either way.")
                     .foregroundStyle(theme.ink2)
             }
             .listRowBackground(theme.sheet)

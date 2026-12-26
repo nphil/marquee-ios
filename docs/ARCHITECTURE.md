@@ -48,7 +48,11 @@ Screens do not own fetch logic scattered across views:
 
 ### Navigation and page sound
 
-`TabLayout` (Core) is the person's tab bar: every `Destination` in order and which are tabs, with the rules (Home always, Search last, at most five). `App/Navigation/Destinations.swift` gives each destination its title, icon, availability and page; `MainTabs` builds the bar from the layout, and `openDestination` switches to a destination's tab or, when it has none, pushes the same page onto the current tab's stack. Pages read `tabSelection` to offer the places that are not tabs (DESIGN §7).
+`TabLayout` (Core) is the person's tab bar: every `Destination` in order and which are tabs, with the rules (Home always, at most five). `App/Navigation/Destinations.swift` gives each destination its title, icon and page; `MainTabs` builds the bar from the layout, and `openDestination` switches to a destination's tab or, when it has none, pushes the same page onto the current tab's stack. The profile's menu reads `tabSelection` to offer the places that are not tabs (DESIGN §7).
+
+### Finding: Search, Refine and Moods
+
+Each page that can be narrowed owns a `Finder` (`App/Discover/Finder.swift`): one `DiscoverChoice` and the `DiscoverResults` it leads to (both Core). `FinderTools` draws the three buttons, `.finds(with:in:)` holds the Refine sheet and starts a new read when the choice, the order or the services change, and the page shows `FinderResults` in place of its own rows while `finder.isActive`. A list opened from Discover is a `FinderPage` with a `FinderSeed`.
 
 `ThemeMusicPlayer` (`AppSession.themeMusic`, one per session) plays a show's theme tune. Pages register the tune they want and the last one shown wins, so a season pushed over its show carries the tune on without a restart. `ThemeMusic.plays` (Core) decides from the setting, app state, other audio, the player and a trailer with sound; `ThemeFade` shapes the volume. The trailer preview mutes itself while the tune is heard, unless the viewer unmuted trailers.
 
@@ -92,13 +96,15 @@ The performer page is the same split: `PersonPage` in MarqueeCore decides who th
 
 ### Seerr requests
 
-`SeerrSettings` owns the optional connection and the client for the active profile. The address and Pulsarr preference are per phone; the API key and Plex-backed session cookie are kept with other secrets. A saved connection makes Requests available as a tab or a Library destination. The client is replaced when its connection or profile changes.
+`SeerrSettings` owns the optional connection and the client for the active profile. The address and Pulsarr preference are per phone; the API key and Plex-backed session cookie are kept with other secrets. The client is replaced when its connection or profile changes. `NZBGetSettings` and `MDBListSettings` are the same for their services; without a connection there is no client, so nothing is asked.
 
 `SeerrClient` in MarqueeCore uses the shared transport but owns its cookies; its app session disables automatic cookie storage. Plex sign-in exchanges the profile token for a Seerr session, while API-key sign-in acts as the key’s owner. Session expiry triggers a shared sign-in and one retry. Core owns the request permissions, quality and season rules, status badges and Plex link checks. Requests and title screens display those results, submit through `SeerrSettings`, and reload after a successful request. A Plex link without a server identity is confirmed against the item’s TMDB identifier before use.
 
 Seerr hears from Radarr and Sonarr every five minutes, so it can call a title available before Plex has a whole record of it. `SeerrPlexFinder`, one per app and shared by every title page, uses Seerr’s key when it answers and otherwise looks among the 40 items each movie or show library added last, by TMDB id and then by the `{tmdb-<id>}` folder name (a show’s from its latest episodes’ files). A title is looked for at most once in 20 s, for as long as its page is open. A record Plex added without its Guid list is refreshed, or matched when unmatched, once, and only on a server the account owns. `externalIDs` reads a film’s missing TMDB id from its folder, which covers Requests, delete clean-up and subtitle search.
 
-`DiscoverFeed` loads the Requests page's Discover rows, not the row views: each row asks Seerr as it nears the screen, in parallel with the others, and its answer survives a lazy stack dropping the view. An answer stays fresh for five minutes, a request sent from a title page reloads the rows quietly, and a row that fails or is empty is hidden. `SeerrBrowseView` pages one `SeerrFeed` through `SeerrPager`, which drops a page that arrives for an older query so quick filter changes cannot mix two lists. MarqueeCore builds the discover query (`SeerrBrowseQuery`) and lists the genres, languages, regions and streaming services the View menu offers.
+`DiscoverFeed` loads Discover's rows, not the row views: each row asks Seerr as it nears the screen, in parallel with the others, and its answer survives a lazy stack dropping the view. An answer stays fresh for five minutes, a request sent from a title page reloads the rows quietly, and a row that fails or is empty is hidden.
+
+`AppSession` holds what Discover's screens share: `DiscoverCenter` (the profile's watched and not-interested marks, and what they hide), `RequestCenter` (the profile's requests, followed through one `RequestMonitor` while a screen shows them) and `ScoreBook` (the scores under posters, asked in small batches for posters on screen and kept).
 
 ## Tests and seams
 
