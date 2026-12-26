@@ -87,7 +87,7 @@ struct SeerrPersonCredits: Sendable, Hashable, Decodable {
 }
 
 /// A title's answer, read for its cast alone.
-private struct TitleCast: Decodable {
+struct TitleCast: Decodable {
     var members: [SeerrCastMember] = []
 
     private enum CodingKeys: CodingKey { case id, credits }

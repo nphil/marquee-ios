@@ -106,6 +106,11 @@ public struct PlexLibrary: Sendable {
         try await container("/library/sections/\(sectionKey)/genre").directories
     }
 
+    /// The audio languages of a library's titles; `type` `.episode` for a series library.
+    public func audioLanguages(in sectionKey: String, type: PlexMediaType = .movie) async throws -> [PlexDirectory] {
+        try await container("/library/sections/\(sectionKey)/audioLanguage", type.code.map { ["type": String($0)] } ?? [:]).directories
+    }
+
     /// One page of a library's collections.
     public func collections(in sectionKey: String, start: Int, size: Int = 60) async throws -> PlexPage<PlexMetadata> {
         try await list("/library/sections/\(sectionKey)/collections", start: start, size: size)

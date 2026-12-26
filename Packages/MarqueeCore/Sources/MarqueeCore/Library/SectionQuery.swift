@@ -22,6 +22,8 @@ public struct SectionQuery: Sendable, Hashable {
     public var unwatchedOnly: Bool
     /// An entry of `PlexLibrary.genres(in:)`.
     public var genre: PlexDirectory?
+    /// Further Plex filters, such as the ones a Refine choice narrows by.
+    public var filters: [URLQueryItem] = []
 
     public init(
         type: PlexMediaType, sort: Sort = .title, reversed: Bool = false, unwatchedOnly: Bool = false, genre: PlexDirectory? = nil
@@ -67,7 +69,7 @@ public struct SectionQuery: Sendable, Hashable {
             items.append(URLQueryItem(name: type == .show ? "unwatchedLeaves" : "unwatched", value: "1"))
         }
         if let genre { items.append(URLQueryItem(name: "genre", value: genre.key)) }
-        return items
+        return items + filters
     }
 }
 
