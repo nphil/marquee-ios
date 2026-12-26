@@ -94,7 +94,7 @@ struct BackupScopeTests {
         let secrets = [
             "marquee.bazarr.key": "Bazarr", "marquee.radarr.key": "Radarr", "marquee.sonarr.key": "Sonarr",
             "marquee.homelabber.token": "HomeLabber", "marquee.seerr.key": "Seerr", "marquee.diag.token": "Diagnostic Logs",
-            "marquee.mray.token": "M-Ray", "marquee.yattee.password": "YouTube trailers",
+            "marquee.mray.token": "M-Ray", "marquee.yattee.password": "YouTube Trailers",
         ]
         for (key, item) in secrets {
             #expect(scope.classify(store: BackupScope.Phone.secret, key: key) == .init(group: .integrations, item: item))

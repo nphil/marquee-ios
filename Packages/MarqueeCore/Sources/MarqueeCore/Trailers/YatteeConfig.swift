@@ -102,7 +102,7 @@ public enum YatteeError: Error, Sendable, Equatable, CustomStringConvertible {
 
 /// The settings page's fixed wording, the same on every platform.
 public enum YatteeWording {
-    public static let name = "YouTube trailers"
+    public static let name = "YouTube Trailers"
     public static let row = "For titles Plex has no trailer for."
     public static let checking = "Checking…"
     public static let connected = "Connected"
