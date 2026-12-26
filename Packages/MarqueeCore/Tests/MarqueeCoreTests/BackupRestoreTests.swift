@@ -94,7 +94,7 @@ struct BackupScopeTests {
         let secrets = [
             "marquee.bazarr.key": "Bazarr", "marquee.radarr.key": "Radarr", "marquee.sonarr.key": "Sonarr",
             "marquee.homelabber.token": "HomeLabber", "marquee.seerr.key": "Seerr", "marquee.diag.token": "Diagnostic Logs",
-            "marquee.mray.token": "M-Ray",
+            "marquee.mray.token": "M-Ray", "marquee.nzbget.password": "NZBGet",
         ]
         for (key, item) in secrets {
             #expect(scope.classify(store: BackupScope.Phone.secret, key: key) == .init(group: .integrations, item: item))
@@ -293,7 +293,7 @@ struct BackupSnapshotTests {
     @Test func secretsAreNamedNeverSearchedFor() {
         #expect(Set(BackupScope.phone.keys(in: BackupScope.Phone.secret)) == [
             "marquee.seerr.key", "marquee.radarr.key", "marquee.sonarr.key", "marquee.bazarr.key",
-            "marquee.homelabber.token", "marquee.diag.token", "marquee.mray.token",
+            "marquee.homelabber.token", "marquee.diag.token", "marquee.mray.token", "marquee.nzbget.password",
         ])
     }
 }

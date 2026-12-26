@@ -176,7 +176,7 @@ public struct ArrClient: Sendable {
         }
     }
 
-    private func send(
+    func send(
         _ method: HTTPMethod, _ path: String, query: [URLQueryItem] = [], body: Data? = nil,
         timeout: TimeInterval = 20
     ) async throws -> PlexHTTPResponse {
@@ -191,7 +191,7 @@ public struct ArrClient: Sendable {
         }
     }
 
-    private func failure(_ response: PlexHTTPResponse) -> ArrError {
+    func failure(_ response: PlexHTTPResponse) -> ArrError {
         switch response.status {
         case 401, 403: .badKey
         case 404: .notArr

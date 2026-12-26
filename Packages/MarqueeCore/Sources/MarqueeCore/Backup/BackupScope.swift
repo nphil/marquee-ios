@@ -61,6 +61,9 @@ extension BackupScope {
         public static let radarrKey = "marquee.radarr.key"
         public static let sonarrAddress = "marquee.sonarr.address"
         public static let sonarrKey = "marquee.sonarr.key"
+        public static let nzbgetAddress = "marquee.nzbget.address"
+        public static let nzbgetUser = "marquee.nzbget.user"
+        public static let nzbgetPassword = "marquee.nzbget.password"
         public static let bazarrAddress = "marquee.bazarr.address"
         public static let bazarrKey = "marquee.bazarr.key"
         public static let speechDockAddress = "marquee.speechDock.address"
@@ -99,6 +102,8 @@ extension BackupScope {
             inn(Phone.seerrAddress, .integrations, item: "Seerr", url: true), inn("marquee.seerr.", .integrations, item: "Seerr", prefix: true),
             inn(Phone.radarrAddress, .integrations, item: "Radarr", url: true),
             inn(Phone.sonarrAddress, .integrations, item: "Sonarr", url: true),
+            inn(Phone.nzbgetAddress, .integrations, item: "NZBGet", url: true),
+            inn(Phone.nzbgetUser, .integrations, item: "NZBGet"),
             inn(Phone.bazarrAddress, .integrations, item: "Bazarr", url: true),
             inn(Phone.homeLabberAddress, .integrations, item: "HomeLabber", url: true),
             inn(Phone.mrayAddress, .integrations, item: "M-Ray", url: true), inn("marquee.mray.", .integrations, item: "M-Ray", prefix: true),
@@ -116,7 +121,7 @@ extension BackupScope {
             Rule(store: Phone.tv, key: "", isPrefix: true, classification: .init(group: .tvs, item: nil)),
             secret(Phone.seerrKey, "Seerr"), secret(Phone.radarrKey, "Radarr"), secret(Phone.sonarrKey, "Sonarr"),
             secret(Phone.bazarrKey, "Bazarr"), secret(Phone.homeLabberToken, "HomeLabber"), secret(Phone.diagToken, "Diagnostic Logs"),
-            secret(Phone.mrayToken, "M-Ray"),
+            secret(Phone.mrayToken, "M-Ray"), secret(Phone.nzbgetPassword, "NZBGet"),
         ])
     }()
 }
@@ -127,6 +132,7 @@ extension BackupScope {
         (BackupIntegrationName.seerr, Phone.seerrAddress, Phone.seerrKey, ["pulsarr": Phone.seerrPulsarr, "realFilms": Phone.seerrRealFilms]),
         (BackupIntegrationName.radarr, Phone.radarrAddress, Phone.radarrKey, [:]),
         (BackupIntegrationName.sonarr, Phone.sonarrAddress, Phone.sonarrKey, [:]),
+        (BackupIntegrationName.nzbget, Phone.nzbgetAddress, Phone.nzbgetPassword, ["username": Phone.nzbgetUser]),
         (BackupIntegrationName.bazarr, Phone.bazarrAddress, Phone.bazarrKey, [:]),
         (BackupIntegrationName.speechDock, Phone.speechDockAddress, nil, [:]),
         (BackupIntegrationName.homeLabber, Phone.homeLabberAddress, Phone.homeLabberToken, [:]),
