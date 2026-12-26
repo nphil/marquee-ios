@@ -22,7 +22,7 @@ final class DeleteMediaTests: XCTestCase {
         waitFor("poster.110", in: app)
         XCTAssertFalse(element("poster.102", in: app).exists, "Charge is still on Home")
         try snap("delete-03-home-dark")
-        open(tab: "Library", title: "Movies", in: app)
+        open(tab: "Movies", title: "Movies", in: app)
         waitFor("poster.103", in: app)
         XCTAssertFalse(element("poster.102", in: app).exists, "Charge is still in Movies")
     }
@@ -32,11 +32,12 @@ final class DeleteMediaTests: XCTestCase {
     @MainActor
     func testDeleteOfAWatchlistedTitleLeavesTheWatchlist() throws {
         let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine")
-        open(tab: "Watchlist", title: "Watchlist", in: app)
+        openFromProfile("watchlist", in: app)
+        waitForBar("Watchlist", in: app)
         waitFor("poster.62a1b2c3d4e5f60718000104", in: app)
         waitFor("poster.62a1b2c3d4e5f60718000105", in: app)
 
-        open(tab: "Library", title: "Movies", in: app)
+        open(tab: "Movies", title: "Movies", in: app)
         tap("poster.104", in: app)
         waitFor("detail.title", in: app)
         tap("detail.more", in: app)
@@ -50,7 +51,7 @@ final class DeleteMediaTests: XCTestCase {
         XCTAssertTrue(element("detail.title", in: app).waitForNonExistence(timeout: 5), "The page stayed open")
         XCTAssertFalse(element("poster.104", in: app).exists, "Cosmos Laundromat is still in Movies")
 
-        open(tab: "Watchlist", title: "Watchlist", in: app)
+        open(tab: "Home", title: "Watchlist", in: app)
         waitFor("poster.62a1b2c3d4e5f60718000105", in: app)
         XCTAssertTrue(
             element("poster.62a1b2c3d4e5f60718000104", in: app).waitForNonExistence(timeout: 5),

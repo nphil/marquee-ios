@@ -102,9 +102,10 @@ final class PlaybackProbe {
         fields["events"] = DiagLog.recentOffers.withLock { $0 }.joined(separator: ",").replacingOccurrences(of: ";", with: ":").replacingOccurrences(of: "=", with: ":")
         fields["quality"] = "\(session.settings.quality)"
         fields["background"] = inBackground ? "1" : "0"
-        fields["mray"] = String(FakePlexRouter.mrayRequests.withLock { $0 })
-        fields["photos"] = String(FakePlexRouter.photoRequests.withLock { $0 })
-        let value = ["key", "time", "playing", "mode", "offer", "quality", "background", "mray", "photos", "events"]
+        let requests = FakePlexRouter.requests.withLock { $0 }
+        let services = ["mray", "photos", "seerr", "radarr", "sonarr", "nzbget", "mdblist"]
+        for service in services { fields[service] = String(requests[service] ?? 0) }
+        let value = (["key", "time", "playing", "mode", "offer", "quality", "background"] + services + ["events"])
             .compactMap { name in fields[name].map { "\(name)=\($0)" } }.joined(separator: ";")
         if label.accessibilityValue != value { label.accessibilityValue = value }
     }

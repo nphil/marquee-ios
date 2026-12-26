@@ -7,16 +7,19 @@ import Synchronization
 ///
 /// Fixture rules (`UITests/FakePlex/README.md` has them with examples):
 /// - `plex.tv` and `clients.plex.tv` read `plextv/<path>.json`, `discover.provider.plex.tv` reads `discover/<path>.json`,
-///   hosts starting with `bazarr`, `seerr`, `speechdock`, `homelabber`, `mray`, `yattee` or `ntfy` read their corresponding fixture folders,
+///   `api.mdblist.com` reads `mdblist`, hosts starting with `bazarr`, `seerr`, `radarr`, `sonarr`, `nzbget`, `speechdock`, `homelabber`, `mray`, `yattee` or `ntfy` read their corresponding fixture folders,
 ///   and any other host reads `pms/<path>.json`.
 ///   `<path>@<name>=<value>.json` wins for a request with that query item.
+/// - Seerr's lists and titles and MDBList's scores come from `seerr/catalogue.json` (`FakeSeerr`), and NZBGet's
+///   answer to a call is `nzbget/<method>.json`.
 /// - After a write (any method but GET) to `/a/b`, `<path>@after=a_b.json` wins over every other
 ///   fixture of the path; of several, the one for the latest write.
 /// - A GET without a JSON fixture serves `<path>.srt` as text when that file exists.
 /// - A fixture whose object has `"__status": N` is answered with status N.
 /// - `hosts.json` maps a host to the machine identifier its `/identity` reports, or to null for a host
 ///   that cannot be reached. Unlisted hosts report `fake-server`.
-/// - Lists under `MediaContainer.Metadata` honour `type`, `guid` (Plex's or an external one), `unwatched`, `unwatchedLeaves`, `sort`
+/// - Lists under `MediaContainer.Metadata` honour `type`, `guid` (Plex's or an external one), `unwatched`, `unwatchedLeaves`,
+///   `genre`, `year` and `duration` ranges, `sort`
 ///   and `X-Plex-Container-Start`/`-Size`. `/hubs/search` keeps the entries whose title contains `query`.
 ///   Without a fixture, `firstCharacter` is counted from the `all` list beside it and `/library/all`
 ///   joins the `all` lists of the sections in `library/sections.json`.
@@ -183,10 +186,10 @@ struct FakePlexRouter {
         let path = url.path(percentEncoded: false)
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let method = request.httpMethod ?? "GET"
-        if prefix(for: host) == "mray" {
-            Self.mrayRequests.withLock { $0 += 1 }
-            if path == "/v1/photos" { Self.photoRequests.withLock { $0 += 1 } }
-        }
+        let service = prefix(for: host)
+        Self.requests.withLock { $0[service, default: 0] += 1 }
+        if service == "mray", path == "/v1/photos" { Self.requests.withLock { $0["photos", default: 0] += 1 } }
+        if let answer = discover(service, method, path, query: query, request) { return .success(answer) }
         // Wikimedia's resized pictures: the part after `/thumb` names the file.
         if host == "upload.wikimedia.org", let thumb = path.range(of: "/thumb/") {
             return .success(image(at: String(path[thumb.upperBound...])))
@@ -242,7 +245,9 @@ struct FakePlexRouter {
         if method == "DELETE" {
             return .success(json([String: Any]()))
         }
-        let base = prefix(for: host) + (path == "/" ? "/root" : path)
+        // `-marquee.uitest.moreLibraries YES`: a second library of films, for the title's menu.
+        let more = path == "/library/sections" && UserDefaults.standard.bool(forKey: "marquee.uitest.moreLibraries")
+        let base = more ? "pms/library/moreSections" : prefix(for: host) + (path == "/" ? "/root" : path)
         if method == "GET", prefix(for: host) == "pms", let data = file("\(base).bin") {
             return .success(Self.binary(data, range: request.value(forHTTPHeaderField: "Range")))
         }
@@ -262,7 +267,7 @@ struct FakePlexRouter {
             if path == "/hubs/search", let text = query.first(where: { $0.name == "query" })?.value {
                 object = Self.search(object, for: text, limit: query.first { $0.name == "limit" }?.value.flatMap(Int.init))
             } else {
-                object = Self.list(object, query: query, paging: Paging(request, query: query))
+                object = Self.list(object, query: named(query, in: base), paging: Paging(request, query: query))
             }
             return .success(json(object, status: status))
         }
@@ -275,11 +280,37 @@ struct FakePlexRouter {
         return .success(json(["MediaContainer": ["size": 0]], status: 404))
     }
 
-    /// Requests an M-Ray server has had, for the test that it gets none while off.
-    static let mrayRequests = Mutex(0)
+    /// How many requests each service has had, by its fixture folder, and `photos` for a person's: the tests
+    /// check that one gets none while it is off.
+    static let requests = Mutex<[String: Int]>([:])
 
-    /// Those for a person's photos, for the same reason.
-    static let photoRequests = Mutex(0)
+    /// Seerr's and MDBList's answers from `seerr/catalogue.json`, NZBGet's by the method it is asked for; nil
+    /// leaves the path to a fixture. `-marquee.uitest.seerrLeaves YES` has Seerr stop answering once it has
+    /// listed the requests.
+    private func discover(_ service: String, _ method: String, _ path: String, query: [URLQueryItem], _ request: URLRequest) -> Reply? {
+        guard ["seerr", "mdblist", "nzbget"].contains(service) else { return nil }
+        let body = Self.body(of: request)
+        if service == "nzbget" {
+            let call = body.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            return load("nzbget/\(call?["method"] as? String ?? "").json").map { json($0) }
+        }
+        guard let seerr = FakeSeerr(catalogue: load("seerr/catalogue.json")) else { return nil }
+        if service == "mdblist" {
+            guard path.hasPrefix("/tmdb/") else { return nil }
+            return json(seerr.scores(kind: path.contains("/movie") ? "movie" : "tv", body: body))
+        }
+        if UserDefaults.standard.bool(forKey: "marquee.uitest.seerrLeaves") {
+            if Self.requests.withLock({ $0["listed"] != nil }) { return json([String: Any](), status: 503) }
+            if path == "/api/v1/request" { Self.requests.withLock { $0["listed"] = 1 } }
+        }
+        guard let answer = seerr.seerr(method, path, query: query, body: body) else { return nil }
+        // A title's own fixture has more to say than the catalogue: another cast.
+        if method == "GET", var title = answer as? [String: Any], let own = fixture("seerr" + path, query: query) as? [String: Any] {
+            title.merge(own) { _, own in own }
+            return json(title)
+        }
+        return json(answer)
+    }
 
     /// The paths written to so far as `a_b` for `/a/b`, latest last, each once.
     private static let writes = Mutex<[String]>([])
@@ -360,7 +391,11 @@ struct FakePlexRouter {
         case "plex.tv", "clients.plex.tv": "plextv"
         case "discover.provider.plex.tv": "discover"
         case _ where host.hasPrefix("bazarr"): "bazarr"
+        case "api.mdblist.com": "mdblist"
         case _ where host.hasPrefix("seerr"): "seerr"
+        case _ where host.hasPrefix("radarr"): "radarr"
+        case _ where host.hasPrefix("sonarr"): "sonarr"
+        case _ where host.hasPrefix("nzbget"): "nzbget"
         case _ where host.hasPrefix("speechdock"): "speechdock"
         case _ where host.hasPrefix("homelabber"): "homelabber"
         case _ where host.hasPrefix("mray"): "mray"
@@ -402,11 +437,23 @@ struct FakePlexRouter {
 
     private func derived(_ base: String, query: [URLQueryItem]) -> Any? {
         if base == "pms/library/all" { return libraryWide() }
+        if base.hasPrefix("pms/library/metadata/"), let keys = base.split(separator: "/").last, keys.contains(",") {
+            return items(keys.split(separator: ",").map(String.init))
+        }
         if base.hasPrefix("pms/livetv/dvrs/"), base.hasSuffix("/tune") { return load("pms/livetv/tune.json") }
         guard base.hasSuffix("/firstCharacter"),
               let all = load(String(base.dropLast("firstCharacter".count)) + "all.json") as? [String: Any]
         else { return nil }
         return Self.firstCharacters(all, query: query)
+    }
+
+    /// `/library/metadata/1,2`: the items' own fixtures together.
+    private func items(_ keys: [String]) -> [String: Any] {
+        let items = keys.flatMap { key -> [[String: Any]] in
+            let item = load("pms/library/metadata/\(key).json") as? [String: Any]
+            return (item?["MediaContainer"] as? [String: Any])?["Metadata"] as? [[String: Any]] ?? []
+        }
+        return ["MediaContainer": ["size": items.count, "Metadata": items] as [String: Any]]
     }
 
     /// `/library/all`: every section's list together.
@@ -553,6 +600,19 @@ struct FakePlexRouter {
 
     // MARK: Lists
 
+    /// The query with genres by name in place of their keys: the titles of a list carry only the names.
+    private func named(_ query: [URLQueryItem], in base: String) -> [URLQueryItem] {
+        guard base.hasSuffix("/all"), query.contains(where: { $0.name == "genre" || $0.name == "genre!" }) else { return query }
+        let genres = load(base.dropLast("all".count) + "genre.json") as? [String: Any]
+        let directories = (genres?["MediaContainer"] as? [String: Any])?["Directory"] as? [[String: Any]] ?? []
+        return query.map { item in
+            guard item.name == "genre" || item.name == "genre!" else { return item }
+            let keys = Set((item.value ?? "").split(separator: ",").map(String.init))
+            let names = directories.filter { keys.contains($0["key"] as? String ?? "") }.compactMap { $0["title"] as? String }
+            return URLQueryItem(name: item.name, value: names.joined(separator: ","))
+        }
+    }
+
     private struct Paging {
         var start: Int
         var size: Int
@@ -577,7 +637,19 @@ struct FakePlexRouter {
         else { return object }
         for item in query {
             guard let value = item.value else { continue }
-            switch item.name {
+            let name = item.name
+            switch name {
+            case "genre", "genre!":
+                let names = Set(value.split(separator: ",").map(String.init))
+                items = items.filter { item in
+                    let genres = (item["Genre"] as? [[String: Any]] ?? []).compactMap { $0["tag"] as? String }
+                    return names.isDisjoint(with: genres) == (name == "genre!")
+                }
+            // As on a server, `>>=` and `<<=` are strictly greater and less.
+            case "year>>", "duration>>":
+                items = items.filter { ($0[String(name.dropLast(2))] as? Int ?? 0) > (Int(value) ?? 0) }
+            case "year<<", "duration<<":
+                items = items.filter { ($0[String(name.dropLast(2))] as? Int ?? 0) < (Int(value) ?? 0) }
             case "type":
                 if let type = typeCodes[value] { items = items.filter { ($0["type"] as? String) == type } }
             case "guid":

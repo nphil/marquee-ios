@@ -69,7 +69,7 @@ extension XCTestCase {
         let app = launch(matchSystem: false, fixedMode: mode, dark: "rose-pine")
         waitFor("poster.102", in: app)
         try snap("browse-01-home-\(suffix)")
-        open(tab: "Library", title: "Movies", in: app)
+        open(tab: "Movies", title: "Movies", in: app)
         waitFor("poster.101", in: app)
         try snap("browse-02-library-\(suffix)")
         reveal("poster.108", in: app).tap()
@@ -83,10 +83,7 @@ extension XCTestCase {
     @MainActor
     func searchFlow(mode: String, suffix: String) throws {
         let app = launch(matchSystem: false, fixedMode: mode, dark: "rose-pine")
-        open(tab: "Search", title: "Search", in: app)
-        let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "No search field")
-        field.tap()
+        let field = openSearch(in: app)
         field.typeText("Totoro")
         waitFor("search.noResults", in: app)
         try snap("browse-05-search-empty-\(suffix)")
@@ -113,7 +110,8 @@ extension XCTestCase {
     @MainActor
     func watchlistFlow(mode: String, suffix: String) throws {
         let app = launch(matchSystem: false, fixedMode: mode, dark: "rose-pine")
-        open(tab: "Watchlist", title: "Watchlist", in: app)
+        openFromProfile("watchlist", in: app)
+        waitForBar("Watchlist", in: app)
         waitFor("poster.62a1b2c3d4e5f60718000112", in: app)
         try snap("browse-09-watchlist-\(suffix)")
         tap("poster.62a1b2c3d4e5f60718000112", in: app)
@@ -135,16 +133,14 @@ extension XCTestCase {
         }
         waitFor("poster.102", in: app)
         try snap("browse-11-home-landscape-\(suffix)")
-        open(tab: "Library", title: "Movies", in: app)
+        open(tab: "Movies", title: "Movies", in: app)
         waitFor("poster.101", in: app)
         try snap("browse-12-library-landscape-\(suffix)")
         reveal("poster.108", in: app).tap()
         waitFor("detail.title", in: app)
         try snap("browse-13-movie-landscape-\(suffix)")
-        open(tab: "Search", title: "Search", in: app)
-        let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "No search field")
-        field.tap()
+        pop(to: "Movies", in: app)
+        let field = openSearch(in: app)
         field.typeText("Camin")
         waitFor("search.result.201", in: app)
         tap("search.result.201", in: app)

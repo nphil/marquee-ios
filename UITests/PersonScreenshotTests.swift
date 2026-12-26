@@ -167,7 +167,7 @@ private extension XCTestCase {
     @MainActor
     func openPerson(_ id: String, mode: String, mray: Bool = true) -> XCUIApplication {
         let app = launchPerson(mode: mode, mray: mray)
-        open(tab: "Library", title: "Movies", in: app)
+        open(tab: "Movies", title: "Movies", in: app)
         reveal("poster.104", in: app).tap()
         reveal("cast.\(id)", in: app).tap()
         waitFor("person.name", in: app)

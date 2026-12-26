@@ -1,9 +1,56 @@
 import XCTest
 
-/// Places off the tab bar (DESIGN §7): with Watchlist and Search off it, Home carries a Watchlist row, the
-/// Library's title menu opens the watchlist and its Search button opens Search ready to type; with the
-/// Library off it, Home's title menu opens the Library. In Rosé Pine and Dawn.
+/// Where every place is (DESIGN §7): the five tabs, what the profile's menu holds, what Movies and TV Shows
+/// hold, and the same places with most tabs switched off.
 final class TabLayoutScreenshotTests: XCTestCase {
+    /// Each destination the app had before Movies, TV Shows and Discover became tabs still opens.
+    @MainActor
+    func testEveryPlaceIsReachable() throws {
+        let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine", arguments: [
+            "-marquee.fakeSignedIn", "YES", "-marquee.uitest.seerr", "http://seerr.local:5055",
+            "-marquee.uitest.moreLibraries", "YES",
+        ])
+        for tab in ["Home", "Movies", "TV Shows", "Discover", "Live TV"] {
+            XCTAssertTrue(app.tabBars.buttons[tab].exists, "No \(tab) tab")
+        }
+        for (place, title) in [("watchlist", "Watchlist"), ("myRequests", "My Requests"), ("saved", "Saved")] {
+            openFromProfile(place, in: app)
+            waitForBar(title, in: app)
+            goBack(from: title, in: app)
+            waitForBar("Home", in: app)
+        }
+        _ = openSearch(in: app)
+        pop(to: "Home", in: app)
+
+        // Movies: another library of films, the collections and what the server recommends.
+        open(tab: "Movies", title: "Movies", in: app)
+        waitFor("poster.101", in: app)
+        tap("title.menu", in: app)
+        let other = app.buttons["Family Films"].firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 5), "No second film library in the title's menu")
+        try snap("places-01-libraries-rose-pine")
+        other.tap()
+        waitForBar("Family Films", in: app)
+        XCTAssertTrue(element("poster.102", in: app).waitForNonExistence(timeout: 5), "The other library shows the first one's films")
+        tap("title.menu", in: app)
+        app.buttons["Movies"].firstMatch.tap()
+        waitForBar("Movies", in: app)
+        app.segmentedControls.buttons["Collections"].tap()
+        waitFor("poster.301", in: app)
+        try snap("places-02-collections-rose-pine")
+        app.segmentedControls.buttons["Recommended"].tap()
+        XCTAssertTrue(app.segmentedControls.buttons["Recommended"].isSelected)
+
+        open(tab: "TV Shows", title: "TV Shows", in: app)
+        waitFor("poster.201", in: app)
+        for part in ["All", "Collections", "Recommended"] {
+            XCTAssertTrue(app.segmentedControls.buttons[part].exists, "No \(part) in TV Shows")
+        }
+        try snap("places-03-shows-rose-pine")
+        open(tab: "Live TV", title: "Live TV", in: app)
+        waitFor("livetv.screen", in: app)
+    }
+
     @MainActor
     func testPlacesOffTheBarRosePine() throws {
         try placesOffTheBarFlow(mode: "dark", suffix: "rose-pine")
@@ -25,53 +72,28 @@ final class TabLayoutAccessibilityScreenshots: XCTestCase {
 }
 
 extension XCTestCase {
+    /// With only Home and Live TV on the bar, the profile's menu holds the rest, and the Watchlist keeps its
+    /// row on Home.
     @MainActor
     func placesOffTheBarFlow(mode: String, suffix: String) throws {
         let app = launch(matchSystem: false, fixedMode: mode, dark: "rose-pine", arguments: [
-            "-marquee.fakeSignedIn", "YES", "-marquee.tabs", "(home, library, liveTV)",
+            "-marquee.fakeSignedIn", "YES", "-marquee.tabs", "(home, liveTV)",
         ])
-        XCTAssertFalse(app.tabBars.buttons["Watchlist"].exists, "Watchlist is still a tab")
+        XCTAssertFalse(app.tabBars.buttons["Movies"].exists, "Movies is still a tab")
         // The Watchlist shelf loads with Home, not when it scrolls into the lazy stack.
         waitFor("continue.212", in: app)
         // Wing It! is on the watchlist only, so its poster on Home is the Watchlist row's.
         _ = reveal("poster.62a1b2c3d4e5f60718000112", in: app)
-        try snap("places-01-home-watchlist-row-\(suffix)")
+        try snap("places-04-home-watchlist-row-\(suffix)")
 
-        open(tab: "Library", title: "Movies", in: app)
-        openTitleMenu("Movies", in: app)
-        let watchlist = app.buttons["Watchlist"].firstMatch
-        XCTAssertTrue(watchlist.waitForExistence(timeout: 5), "No Watchlist in the Library's title menu")
-        try snap("places-02-library-menu-\(suffix)")
-        watchlist.tap()
-        waitForBar("Watchlist", in: app)
-        try snap("places-03-watchlist-pushed-\(suffix)")
-        goBack(from: "Watchlist", in: app)
+        tap("profile.button", in: app)
+        for place in ["watchlist", "myRequests", "saved", "movies", "shows", "discover", "settings"] {
+            waitFor("profile.\(place)", in: app)
+        }
+        try snap("places-05-profile-menu-\(suffix)")
+        tap("profile.movies", in: app)
         waitForBar("Movies", in: app)
-
-        tap("library.search", in: app)
-        let field = app.searchFields.element(matching: NSPredicate(format: "hasKeyboardFocus == true"))
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "Search opened without its field ready to type")
-        try snap("places-04-search-pushed-\(suffix)")
-
-        let noLibrary = launch(matchSystem: false, fixedMode: mode, dark: "rose-pine", arguments: [
-            "-marquee.fakeSignedIn", "YES", "-marquee.tabs", "(home, liveTV, watchlist, search)",
-        ])
-        openTitleMenu("Home", in: noLibrary)
-        let library = noLibrary.buttons["Library"].firstMatch
-        XCTAssertTrue(library.waitForExistence(timeout: 5), "No Library in Home's title menu")
-        try snap("places-05-home-menu-\(suffix)")
-        library.tap()
-        waitForBar("Movies", in: noLibrary)
-        try snap("places-06-library-pushed-\(suffix)")
-    }
-
-    /// The title menu is found by its identifier: XCUI may report the bar's Menu as a pop-up button rather
-    /// than a button, so a query by element type missed it.
-    @MainActor
-    private func openTitleMenu(_ title: String, in app: XCUIApplication) {
-        let menu = app.descendants(matching: .any).matching(identifier: "title.menu").firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 5), "No title menu \(title)")
-        XCTAssertEqual(menu.label, title, "Title menu names another page")
-        menu.tap()
+        waitFor("finder.search", in: app)
+        try snap("places-06-movies-pushed-\(suffix)")
     }
 }

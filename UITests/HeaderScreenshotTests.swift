@@ -86,7 +86,7 @@ extension XCTestCase {
         app.swipeUp(velocity: .slow)
         try snap("header-\(style)-02-home-scrolled-\(suffix)")
         app.swipeDown(velocity: .fast)
-        open(tab: "Library", title: "Movies", in: app)
+        open(tab: "Movies", title: "Movies", in: app)
         waitFor("poster.101", in: app)
         try snap("header-\(style)-03-library-\(suffix)")
         app.swipeUp(velocity: .slow)
@@ -145,7 +145,7 @@ extension XCTestCase {
             dark: "rose-pine",
             arguments: ["-marquee.fakeSignedIn", "YES", "-marquee.uitest.railScrub", "G"]
         )
-        open(tab: "Library", title: "Movies", in: app)
+        open(tab: "Movies", title: "Movies", in: app)
         waitFor("library.alphabetRail", in: app)
         let screen = app.windows.firstMatch.frame
         try snap("library-rail-scrub-\(Int(screen.width))x\(Int(screen.height))-\(suffix)")

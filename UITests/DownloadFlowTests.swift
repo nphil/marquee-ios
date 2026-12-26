@@ -19,7 +19,7 @@ final class DownloadFlowTests: XCTestCase {
             "-marquee.fakeSignedIn", "YES",
             "-marquee.uitest.cellular", "YES",
         ])
-        open(tab: "Library", title: "Movies", in: app)
+        open(tab: "Movies", title: "Movies", in: app)
         reveal("poster.101", in: app).tap()
         tap("detail.download", in: app)
         choice("Original", in: app).tap()
@@ -46,7 +46,7 @@ final class DownloadFlowTests: XCTestCase {
         let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine", arguments: [
             "-marquee.fakeSignedIn", "YES", "-marquee.uitest.homelabber", "http://homelabber.local:3000",
         ])
-        open(tab: "Library", title: "Movies", in: app)
+        open(tab: "Movies", title: "Movies", in: app)
         reveal("poster.101", in: app).tap()
         tap("detail.download", in: app)
         let medium = choice("Medium · 720p", in: app)
@@ -69,7 +69,7 @@ final class DownloadFlowTests: XCTestCase {
     @MainActor
     private func downloadPlayback(mode: String) throws {
         let app = launch(matchSystem: false, fixedMode: mode, dark: "rose-pine")
-        open(tab: "Library", title: "Movies", in: app)
+        open(tab: "Movies", title: "Movies", in: app)
         reveal("poster.101", in: app).tap()
         tap("detail.download", in: app)
         choice("Original", in: app).tap()

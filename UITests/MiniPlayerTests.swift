@@ -112,8 +112,8 @@ private extension XCTestCase {
         control.tap()
         XCTAssertTrue(control.wait(for: \.label, toEqual: "Pause", timeout: 5), "The bar's button did not play the episode")
 
-        open(tab: "Library", title: "Movies", in: app)
-        XCTAssertTrue(bar.waitForExistence(timeout: 5), "The bar did not follow to the Library tab")
+        open(tab: "Movies", title: "Movies", in: app)
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "The bar did not follow to the Movies tab")
         try snap("miniplayer-02-library-\(suffix)")
 
         // Paused, as a playing picture fades the controls 3 s after the player opens, which can come before

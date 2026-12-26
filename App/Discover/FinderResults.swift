@@ -32,7 +32,6 @@ struct FinderResults: View {
             .tabBarFollowsScroll()
             .refreshable { finder.retry() }
         }
-        .accessibilityIdentifier("finder.results")
     }
 
     private var results: DiscoverResults { finder.results }

@@ -51,17 +51,24 @@ extension XCTestCase {
     /// Settings opens in a sheet from the profile button on Home.
     @MainActor
     func openSettings(in app: XCUIApplication) {
-        openFromProfile("Settings", in: app)
+        openFromProfile("settings", in: app)
         waitForBar("Settings", in: app)
     }
 
-    /// Opens one of the places in the profile picture's menu on Home.
+    /// Opens one of the places in the profile picture's menu on Home: `watchlist`, `myRequests`, `saved`, `settings`.
     @MainActor
-    func openFromProfile(_ title: String, in app: XCUIApplication) {
+    func openFromProfile(_ place: String, in app: XCUIApplication) {
         tap("profile.button", in: app)
-        let entry = app.buttons[title].firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: 10), "\(title) is missing from the profile menu")
-        entry.tap()
+        tap("profile.\(place)", in: app)
+    }
+
+    /// Search opens from any page with its field ready to type.
+    @MainActor
+    func openSearch(in app: XCUIApplication) -> XCUIElement {
+        tap("finder.search", in: app)
+        let field = app.searchFields.element(matching: NSPredicate(format: "hasKeyboardFocus == true"))
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Search opened without its field ready to type")
+        return field
     }
 
     @MainActor
@@ -120,6 +127,13 @@ extension XCTestCase {
     @MainActor
     func goBack(from title: String, in app: XCUIApplication) {
         app.navigationBars[title].buttons.element(boundBy: 0).tap()
+    }
+
+    /// Leaves the page on top by its back button for the one titled `title`.
+    @MainActor
+    func pop(to title: String, in app: XCUIApplication) {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        waitForBar(title, in: app)
     }
 
     /// A tap on a toggle row's label does nothing, so this taps the switch at its trailing end. A tap

@@ -26,10 +26,7 @@ final class WatchedShowTests: XCTestCase {
     func testMarkShowAndSeasonWatchedFromDetail() throws {
         let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine")
         waitFor("continue.212", in: app)
-        open(tab: "Search", title: "Search", in: app)
-        let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "No search field")
-        field.tap()
+        let field = openSearch(in: app)
         field.typeText("Caminandes")
         tap("search.result.201", in: app)
         waitFor("detail.title", in: app)
@@ -53,7 +50,8 @@ final class WatchedShowTests: XCTestCase {
         waitForExpectations(timeout: 5)
         try snap("watched-04-show-marked-dark")
 
-        open(tab: "Home", title: "Home", in: app)
+        pop(to: "Search", in: app)
+        pop(to: "Home", in: app)
         XCTAssertTrue(
             element("continue.212", in: app).waitForNonExistence(timeout: 10),
             "The show's episode is still in Continue Watching"

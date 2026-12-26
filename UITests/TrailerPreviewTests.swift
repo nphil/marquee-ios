@@ -8,7 +8,7 @@ final class TrailerPreviewTests: XCTestCase {
         let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine", arguments: [
             "-marquee.fakeSignedIn", "YES", "-marquee.uitest.frame", "art/caminandes-backdrop.jpg",
         ])
-        open(tab: "Library", title: "Movies", in: app)
+        open(tab: "Movies", title: "Movies", in: app)
         reveal("poster.105", in: app).tap()
         waitFor("detail.title", in: app)
         waitFor("detail.trailerPreview", in: app)
@@ -35,7 +35,7 @@ final class TrailerPreviewTests: XCTestCase {
     func testDiscoverTitlePlaysPlexsTrailer() throws {
         let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine", arguments: [
             "-marquee.fakeSignedIn", "YES", "-marquee.uitest.frame", "art/wing-it-backdrop.jpg",
-            "-marquee.tabs", "(home, library, liveTV, requests, search)", "-marquee.uitest.seerr", "http://seerr.local:5055",
+            "-marquee.uitest.seerr", "http://seerr.local:5055",
         ])
         open(tab: "Discover", title: "Discover", in: app)
         waitFor("seerr.poster.movie/9101", in: app)
