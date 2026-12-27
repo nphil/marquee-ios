@@ -60,6 +60,7 @@ final class SystemMonitor {
             "boldText": UIAccessibility.isBoldTextEnabled, "darkerColors": UIAccessibility.isDarkerSystemColorsEnabled,
             "reduceTransparency": UIAccessibility.isReduceTransparencyEnabled,
             "memoryMB": PlayerStats.footprint().map { $0 >> 20 }, "uiTest": FakePlex.isActive,
+            "signing": Signing.match.rawValue,
         ], .notice)
     }
 

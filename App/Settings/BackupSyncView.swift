@@ -89,7 +89,7 @@ struct BackupSyncView: View {
         Group {
             Section {
                 Toggle("Automatic Backup", isOn: Binding(get: { center.automaticIsOn }, set: { setAutomatic($0, center) }))
-                    .disabled(center.account == nil || center.activity != .idle)
+                    .disabled(center.account == nil || center.activity != .idle || !(center.automaticIsPossible || center.automaticIsOn))
                     .accessibilityIdentifier("backup.auto")
                 if let name = center.fileName {
                     LabeledContent("File") {
@@ -104,7 +104,7 @@ struct BackupSyncView: View {
                     .accessibilityIdentifier("backup.auto.last")
                     Button("Save Somewhere Else…") { center.saveNewFile() }
                         .accessibilityIdentifier("backup.fileChange")
-                } else {
+                } else if center.automaticIsPossible {
                     Button("Use an Existing Backup…") { center.useExistingFile() }
                         .disabled(center.account == nil || center.activity != .idle)
                         .accessibilityIdentifier("backup.auto.existing")
@@ -113,6 +113,9 @@ struct BackupSyncView: View {
                 if let problem = center.automaticProblem {
                     ProblemLine(text: problem)
                         .accessibilityIdentifier("backup.auto.problem")
+                } else if !center.automaticIsPossible {
+                    Text("This copy of Marquee is signed in a way that iOS gives no lasting access to files, so it cannot keep one up to date. Back Up Now and Restore work.")
+                        .foregroundStyle(theme.ink2)
                 } else if center.automaticIsOn {
                     Text("The backup file is replaced a short while after a setting changes.")
                         .foregroundStyle(theme.ink2)

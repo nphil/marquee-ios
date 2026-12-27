@@ -1,9 +1,9 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// The Files pickers for the automatic backup's file, presented straight from UIKit. The folder picker never
-/// returned from Open in iCloud Drive on the iPhone (0.1.93), while picking and exporting a file work, so the
-/// backup is chosen as a file. Each outcome reaches `finish` once; cancelling reports `CocoaError.userCancelled`.
+/// The Files pickers for the automatic backup's file, presented straight from UIKit. Each outcome reaches `finish`
+/// once; cancelling reports `CocoaError.userCancelled`. A copy signed for another App ID gets a picked file only as a
+/// copy (`Signing`).
 @MainActor
 final class FilePicker: NSObject, UIDocumentPickerDelegate {
     private static var current: FilePicker?

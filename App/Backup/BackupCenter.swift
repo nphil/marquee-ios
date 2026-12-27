@@ -113,6 +113,9 @@ final class BackupCenter {
 
     var automaticIsOn: Bool { fileName != nil }
 
+    /// A copy signed for another App ID gets no lasting access to any file, so automatic backup is not offered.
+    var automaticIsPossible: Bool { Signing.match != .no }
+
     /// Without iCloud Keychain the key stays on this iPhone, so only a recovery passphrase lets another device
     /// open an automatic backup: it is required before one is written.
     var automaticNeedsPassphrase: Bool { keyHome == .deviceOnly && !hasPassphrase }
@@ -163,6 +166,7 @@ final class BackupCenter {
     /// The Backup page appeared.
     func refresh() {
         problem = nil
+        if !automaticIsOn { automaticProblem = nil }
         guard let account else { return }
         if let found = try? keyrings.load(account: account) {
             keyHome = found.home
@@ -394,18 +398,19 @@ final class BackupCenter {
     /// Whether the file picker can open: the key must exist and, without iCloud Keychain, a passphrase too.
     func prepareAutomatic() -> Bool {
         problem = nil
+        automaticProblem = nil
         guard let account else {
-            problem = BackupError.noAccount.message
+            automaticProblem = BackupError.noAccount.message
             return false
         }
         do {
             _ = try loadKeyring(for: account)
         } catch {
-            problem = Self.words(for: error)
+            automaticProblem = Self.words(for: error)
             return false
         }
         guard !automaticNeedsPassphrase else {
-            problem = Self.passphraseNeeded
+            automaticProblem = Self.passphraseNeeded
             return false
         }
         return true
@@ -460,10 +465,8 @@ final class BackupCenter {
 
     /// Every way choosing the file can fail ends here, in a sentence beside the switch and in the log.
     private func failFile(_ error: any Error) {
-        let words = Self.words(for: error)
-        problem = words
-        automaticProblem = words
-        Diag.event(.app, "backup.auto", ["file": "failed", "reason": Self.reason(error)], .warning)
+        automaticProblem = Self.words(for: error)
+        Diag.event(.app, "backup.auto", ["file": "failed", "reason": Self.reason(error), "signing": Signing.match.rawValue], .warning)
     }
 
     func stopAutomatic() {
@@ -678,6 +681,7 @@ final class BackupCenter {
             case .otherAccount: return "That file holds the backup of another Plex account. Choose a different file."
             case .newer: return "That file holds a newer backup."
             case .fileUnavailable: return "Marquee can no longer reach the backup file. Choose it again."
+            case .accessRefused: return "The file was saved, but iOS does not let this copy of Marquee keep it up to date. Back Up Now works as before."
             }
         case is KeychainError:
             return "Marquee could not reach the Keychain. Unlock the iPhone and try again."

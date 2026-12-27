@@ -18,6 +18,8 @@ enum BackupFiles {
         case newer(Date)
         /// The system no longer lets Marquee reach the file.
         case fileUnavailable
+        /// The system refuses lasting access to a file that was picked a moment ago.
+        case accessRefused(String)
     }
 
     /// Runs file work on a background queue, so a slow share cannot hold a thread of the cooperative pool.
@@ -29,11 +31,22 @@ enum BackupFiles {
         }
     }
 
-    /// A bookmark for a file from the picker, which keeps it reachable after a relaunch.
+    /// A bookmark for a file from the picker, which keeps it reachable after a relaunch. It is resolved at once:
+    /// one that cannot be now never will be.
     static func bookmark(for file: URL) throws -> Data {
         let opened = file.startAccessingSecurityScopedResource()
         defer { if opened { file.stopAccessingSecurityScopedResource() } }
-        return try file.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+        var step = "make"
+        do {
+            let bookmark = try file.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+            step = "resolve"
+            var stale = false
+            _ = try URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
+            return bookmark
+        } catch {
+            let error = error as NSError
+            throw Failure.accessRefused("\(step).\(error.domain).\(error.code).scope=\(opened)")
+        }
     }
 
     /// The file's name and where it lives, for the Backup page ("iCloud Drive › Marquee").
