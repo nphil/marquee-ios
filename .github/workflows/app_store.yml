@@ -1,6 +1,8 @@
 name: App Store Connect
 
-# TestFlight's group, testers and newest builds (tools/app_store.py). Started by hand, needs no Mac.
+# TestFlight's group, testers and newest builds (tools/app_store.py). With `device` it also makes what a build for the
+# owner's own iPhone is signed with (tools/device_builds.py), readable only with the key of tools/device-builds.pem.
+# Started by hand, needs no Mac.
 on:
   workflow_dispatch:
     inputs:
@@ -8,6 +10,10 @@ on:
         description: Send testers who have not accepted yet their invitation again
         type: boolean
         default: false
+      device:
+        description: A certificate request (PEM); hands out a certificate and profile for the team's own iPhones, encrypted
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -24,3 +30,16 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           INVITE: ${{ inputs.invite }}
+      - if: ${{ inputs.device != '' }}
+        run: python3 -B tools/device_builds.py tools/device-builds.pem "$RUNNER_TEMP/device.cms"
+        env:
+          CERTIFICATE_REQUEST: ${{ inputs.device }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      - if: ${{ inputs.device != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: device
+          path: ${{ runner.temp }}/device.cms
+          retention-days: 1
