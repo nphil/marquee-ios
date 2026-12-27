@@ -73,6 +73,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         MarqueeCommit: $(MARQUEE_COMMIT)
         LSRequiresIPhoneOS: true
+        # Only the OS's own cryptography (HTTPS, CryptoKit) is used; see AGENTS.md, Release flow.
+        ITSAppUsesNonExemptEncryption: false
         # Lifts the iPhone's 60 fps cap on Core Animation so animations reach 120 Hz.
         CADisableMinimumFrameDurationOnPhone: true
         NSAppTransportSecurity:
