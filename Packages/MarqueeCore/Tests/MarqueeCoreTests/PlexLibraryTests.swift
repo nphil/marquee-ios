@@ -402,6 +402,12 @@ struct PlexLibraryTests {
         #expect(await refused.update(.stopped, time: 1_000, duration: 1_450_000) == false)
     }
 
+    /// Plex answers 400 to a position ahead of the title.
+    @Test func timelineReportNeverGoesBelowTheStart() throws {
+        let item = try decode(PlexMetadata.self, ["ratingKey": "12"])
+        #expect(TimelineUpdate(item: item, state: .playing, time: -44, duration: 1_450_000).time == 0)
+    }
+
     @Test func timelineIsReportedOnStateChangesAndEveryInterval() {
         var cadence = TimelineCadence(interval: .seconds(10))
         let start = ContinuousClock.now

@@ -10,7 +10,8 @@ public struct TimelineUpdate: Sendable, Hashable {
     public var ratingKey: String
     public var key: String
     public var state: PlaybackState
-    /// Milliseconds.
+    /// Milliseconds, never below 0, which Plex answers with a 400: a stream whose audio the phone converts starts
+    /// 44 ms ahead of the title, the encoder's run-in.
     public var time: Int
     public var duration: Int
     public var playQueueItemID: Int?
@@ -21,7 +22,7 @@ public struct TimelineUpdate: Sendable, Hashable {
         ratingKey = item.ratingKey
         key = item.key.isEmpty ? "/library/metadata/\(item.ratingKey)" : item.key
         self.state = state
-        self.time = time
+        self.time = max(0, time)
         self.duration = duration
         playQueueItemID = item.playQueueItemID
         self.sessionIdentifier = sessionIdentifier

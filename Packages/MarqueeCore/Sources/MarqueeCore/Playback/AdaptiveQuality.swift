@@ -91,7 +91,9 @@ public struct AdaptiveQuality: Sendable {
         public var mappedFit = 0.75
         /// A wait on the network this long moves down.
         public var stallWait: TimeInterval = 2
-        /// Less buffer than this, with the estimate below the rung's rate, moves down.
+        /// Less buffer than this, with the estimate below the rung's rate, moves down. A wait with more than this in
+        /// hand is the player's own, not the network's: after a jump it once waited for its next look at the playlist
+        /// with 50 s on the phone, and Auto left the original for 720p on a 260 Mbit/s link (2026-12-28).
         public var lowBuffer: TimeInterval = 12
         /// A climb needs this much buffer, the estimate fitting the higher rung for `climbHold`, and `dwell`
         /// since the last move.
@@ -233,13 +235,14 @@ public struct AdaptiveQuality: Sendable {
         }
         if look.now - lastDrop >= tuning.calm { climbHold = tuning.climbHold }
         let estimate = estimateKbps.map(Double.init)
+        let stalled = look.waitingSeconds >= tuning.stallWait && (look.bufferSeconds ?? 0) < tuning.lowBuffer
         // A wait at the floor counts whatever the estimate says: no data moves while it lasts, so the
         // estimate is from before it.
-        belowFloor = (rung == floor && look.waitingSeconds >= tuning.stallWait)
+        belowFloor = (rung == floor && stalled)
             || (estimate.flatMap { estimate in rate(of: floor).map { Double($0) > estimate * share(of: floor) } } ?? false)
 
         let behind = estimate.flatMap { estimate in rate(of: rung).map { estimate < Double($0) } } ?? false
-        if look.waitingSeconds >= tuning.stallWait || (behind && (look.bufferSeconds ?? .infinity) < tuning.lowBuffer) {
+        if stalled || (behind && (look.bufferSeconds ?? .infinity) < tuning.lowBuffer) {
             climbSince = nil
             guard let lower = step(below: rung) else { return nil }
             // At least one step down; further when the estimate fits only a lower rung.

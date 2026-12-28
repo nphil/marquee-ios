@@ -1580,18 +1580,20 @@ final class PlayerModel: Identifiable {
             guard case .remux(let current) = stream, current === remux else { throw CancellationError() }
             let progress = remux.progress
             let decision = gate.decide(
-                origin: remux.timelineOrigin, mediaSeconds: progress.mediaSeconds, isPaced: progress.isPaced,
-                finished: remuxFinished, elapsed: clock.now - start
+                origin: remux.timelineOrigin, mediaSeconds: progress.mediaSeconds, listedSeconds: progress.sealedSeconds,
+                targetDuration: progress.targetDuration, isPaced: progress.isPaced, finished: remuxFinished, elapsed: clock.now - start
             )
             switch decision {
             case .wait(let share):
                 loadStage = share.map { LoadStage.buffering($0) } ?? .opening
                 try await Task.sleep(for: .milliseconds(50))
             case .handOver(let reason):
-                if startTiming.handOff == nil {
-                    let held = Int(((clock.now - start) / .milliseconds(1)).rounded())
-                    startTiming.handOff = "playlist held \(held) ms (\(reason.rawValue))"
-                }
+                let held = Int(((clock.now - start) / .milliseconds(1)).rounded())
+                Diag.event(.player, "remux.handoff", [
+                    "ms": held, "reason": reason.rawValue, "written": progress.mediaSeconds, "listed": progress.sealedSeconds,
+                    "landing": remux.timelineOrigin.map { target - $0 },
+                ])
+                if startTiming.handOff == nil { startTiming.handOff = "playlist held \(held) ms (\(reason.rawValue))" }
                 loadStage = .starting
                 return
             }

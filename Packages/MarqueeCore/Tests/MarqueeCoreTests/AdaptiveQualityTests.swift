@@ -148,6 +148,15 @@ struct AdaptiveQualityTests {
         #expect(hd.floor == .mbps4)
     }
 
+    /// AVPlayer waited for its next read of the playlist with 50 s written on the phone.
+    @Test func aWaitWithMediaInHandIsNotTheNetworks() {
+        var abr = make(link: 50_000)
+        _ = play(&abr, from: 0, to: 10, kbps: 50_000) { _ in 30 }
+        #expect(abr.observe(.init(now: 12, bufferSeconds: 50, waitingSeconds: 3)) == nil)
+        #expect(abr.rung == .original)
+        #expect(abr.observe(.init(now: 14, bufferSeconds: 11, waitingSeconds: 3)) != nil)
+    }
+
     @Test func atTheFloorWaitingWarnsWithoutAnotherQualityMove() {
         var abr = make()
         #expect(abr.observe(.init(now: 2, bufferSeconds: 0, waitingSeconds: 2)) == nil)
