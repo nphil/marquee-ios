@@ -52,8 +52,13 @@ struct MRayDecodingTests {
         ], cast: [noPhoto, noName, noID, person(23), person(1)], trivia: 3))
         #expect(decoded.faces.map(\.person.tmdbID) == [1, 5])
         #expect(decoded.cast.map(\.tmdbID) == [23])
-        #expect(decoded.trivia.map(\.badge) == ["W", "F"])
+        #expect(decoded.trivia.count == 2)
         #expect(decoded.frame == MRaySize(width: 1920, height: 800))
+    }
+
+    @Test func aFactNamesOnlyASourceItKnows() {
+        let names = ["wikipedia", "fandom", "reddit", "mine", "elsewhere"].map { MRayTrivia(text: "A fact.", source: $0).sourceName }
+        #expect(names == ["Wikipedia", "Fandom", "Reddit", nil, nil])
     }
 
     @Test func oneUnreadableEntryLeavesTheOthers() throws {

@@ -98,7 +98,7 @@ struct MRayTag: View {
     }
 }
 
-/// The trivia, one fact at a time; a tap shows the next.
+/// The trivia, one fact at a time with its source cited under it; a tap shows the next.
 struct MRayTriviaCard: View {
     let facts: [MRayTrivia]
     let surface: Color
@@ -114,7 +114,7 @@ struct MRayTriviaCard: View {
                 guard facts.count > 1 else { return }
                 withAnimation(Motion.label) { index = (shown + 1) % facts.count }
             } label: {
-                HStack(alignment: .top, spacing: Space.s3) {
+                VStack(alignment: .leading, spacing: Space.s1) {
                     Text(fact.text)
                         .textRole(.footnote)
                         .foregroundStyle(theme.ink)
@@ -123,10 +123,14 @@ struct MRayTriviaCard: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .id(shown)
                         .transition(.opacity)
-                    VStack(spacing: Space.s2) {
-                        MRaySourceMark(letter: fact.badge)
-                        if facts.count > 1 {
-                            HStack(spacing: Space.s1) {
+                    if fact.sourceName != nil || facts.count > 1 {
+                        HStack(spacing: Space.s1) {
+                            // A blank keeps the dots on their line beside a fact without a source.
+                            Text(fact.sourceName ?? " ")
+                                .textRole(.caption)
+                                .foregroundStyle(theme.ink2)
+                            Spacer(minLength: Space.s2)
+                            if facts.count > 1 {
                                 ForEach(facts.indices, id: \.self) { i in
                                     Circle()
                                         .fill(i == shown ? theme.ink : theme.trackOff)
@@ -147,25 +151,13 @@ struct MRayTriviaCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(facts.count > 1 ? .isButton : .isStaticText)
             .accessibilityLabel("Trivia. \(fact.text)")
-            .accessibilityValue("From \(fact.badge == "F" ? "Fandom" : "Wikipedia")" + (facts.count > 1 ? ", \(shown + 1) of \(facts.count)" : ""))
+            .accessibilityValue(
+                [fact.sourceName.map { "From \($0)" }, facts.count > 1 ? "\(shown + 1) of \(facts.count)" : nil]
+                    .compactMap(\.self).joined(separator: ", ")
+            )
             .accessibilityHint(facts.count > 1 ? "Shows the next one" : "")
             .accessibilityIdentifier("mray.trivia")
         }
-    }
-}
-
-/// Where a fact is from: a circled W (Wikipedia) or F (Fandom).
-private struct MRaySourceMark: View {
-    let letter: String
-    @Environment(\.theme) private var theme
-    @ScaledMetric(relativeTo: .caption) private var size = PauseSize.mark
-
-    var body: some View {
-        Text(letter)
-            .textRole(.captionStrong)
-            .foregroundStyle(theme.ink2)
-            .frame(width: size, height: size)
-            .overlay(Circle().strokeBorder(theme.ink2, lineWidth: 1.5))
     }
 }
 

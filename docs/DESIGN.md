@@ -509,7 +509,7 @@ With M-Ray on (§8.7), a pause names the faces on screen. Off, the paused player
 - **Upright:** the picture moves up under a small header and keeps short first-name chips; the time row, the people in the scene in two columns (one at accessibility sizes), the trivia and the cast follow in a list.
 - **A person** (a tap on a face, tag or name): on its side a 360 pt card at the trailing edge with the rest of the picture dimmed by 30 %; upright a sheet as tall as its content, with everything behind it but Play dimmed by half. Both use the app's own theme and list the person's titles in the libraries; a title opens the app's page over the player and See all the performer page (§8.11), and Done comes back to the same spot. The tags fade while a card is open.
 - **When the server fails:** the title's own cast, without trivia and without an error. A title without a cast of its own keeps the usual controls.
-- **Trivia** carries a circled W (Wikipedia) or F (Fandom); a tap shows the next fact.
+- **Trivia** names its source in small text under the fact, like a citation: Wikipedia, Fandom or Reddit. A line the owner wrote has none. A tap shows the next fact.
 - **Motion:** 30 ms apart for the first six, a fade with a 16 pt rise; Reduce Motion fades only.
 
 **A resting screen** (M-Ray on or off): a paused film picture nobody touches for 2 minutes dims to 20 % over 1 s, its controls with it, and the names go. Any touch brings it back in 150 ms and does nothing else. It never dims while playing, loading, casting, on AirPlay or in Picture in Picture, under an open panel or page, or with VoiceOver or Switch Control on.

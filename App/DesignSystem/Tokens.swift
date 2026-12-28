@@ -62,8 +62,7 @@ enum PauseSize {
     static let card: CGFloat = 360
     /// The least a poster on the person card takes.
     static let poster: CGFloat = 92
-    /// The circled source of a piece of trivia, and the dots that count them.
-    static let mark: CGFloat = 22
+    /// The dots that count the trivia.
     static let dot: CGFloat = 5
     /// The dark band behind the time bar.
     static let shade: CGFloat = 130

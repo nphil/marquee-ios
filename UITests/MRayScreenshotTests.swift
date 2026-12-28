@@ -176,10 +176,9 @@ private extension XCTestCase {
         XCTAssertFalse(element(face, in: app).exists, "Names stay under the usual controls")
         tap("player.playPause", in: app)
         waitForProbe("playing=1", in: app)
-        // The controls may have faded by now, or not.
-        if !element("player.playPause", in: app).waitForExistence(timeout: 2) {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).tap()
-        }
+        // The controls fade a few seconds after Play: a tap in that moment finds no button. Wait for it, then bring them back.
+        XCTAssertTrue(element("player.playPause", in: app).waitForNonExistence(timeout: 10), "The controls stay while playing")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).tap()
         tap("player.playPause", in: app)
         waitFor(face, in: app)
         tap("player.playPause", in: app)

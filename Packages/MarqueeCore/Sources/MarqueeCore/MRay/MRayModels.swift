@@ -138,11 +138,18 @@ public struct MRayFace: Sendable, Hashable, Codable, Identifiable {
 
 public struct MRayTrivia: Sendable, Hashable, Codable {
     public var text: String
-    /// `wikipedia` or `fandom`.
+    /// `wikipedia`, `fandom`, `reddit`, or `mine` for a line the server's owner wrote.
     public var source: String
     public var url: String?
-    /// The source mark: W or F.
-    public var badge: String { source == "fandom" ? "F" : "W" }
+    /// The source to name under the fact. Nil for the owner's own lines and for a source this version does not know.
+    public var sourceName: String? {
+        switch source {
+        case "wikipedia": "Wikipedia"
+        case "fandom": "Fandom"
+        case "reddit": "Reddit"
+        default: nil
+        }
+    }
 
     public init(text: String, source: String, url: String? = nil) {
         self.text = text
