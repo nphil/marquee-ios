@@ -1535,7 +1535,7 @@ final class PlayerModel: Identifiable {
     }
 
     /// Seconds of a remux AVPlayer holds before it starts; once playing, the engine's larger forward
-    /// buffer applies (`arrived`).
+    /// buffer applies (`raiseBuffer`).
     private static let startBuffer: TimeInterval = 3
 
     private func load(_ url: URL) {
@@ -2611,15 +2611,13 @@ final class PlayerModel: Identifiable {
         phase = .playing
         stageTask?.cancel()
         showsStage = false
-        if case .remux = stream {
-            backend.player?.currentItem?.preferredForwardBufferDuration = RemuxSession.recommendedForwardBufferDuration
-        }
         loadTrickplay(now: false)
         if !wroteBack {
             wroteBack = true
             writeBack()
         }
         if wantsPlay { playLocal() }
+        raiseBuffer()
         let first = startTiming.milliseconds(.playing) == nil
         startTiming.mark(.playing)
         if let origin { time = backend.itemTime + origin }
@@ -2639,6 +2637,14 @@ final class PlayerModel: Identifiable {
         report()
         // A picture left paused, by a call during the load say, keeps its controls.
         if wantsPlay { scheduleHide() } else { showChrome() }
+    }
+
+    /// Gives a remux that plays the engine's forward buffer in place of `startBuffer`. Raised at the landing already, it
+    /// left a film resumed 2.7 s before the end of its first 10 s segment waiting for 15 s with 13 s listed, until
+    /// AVPlayer's next look at the playlist 11 s later (2026-12-28).
+    private func raiseBuffer() {
+        guard case .remux = stream, landing == nil, let player = backend.player, player.timeControlStatus == .playing else { return }
+        player.currentItem?.preferredForwardBufferDuration = RemuxSession.recommendedForwardBufferDuration
     }
 
     /// The end of the playing item's seekable range, in item time: 0 while it has none, nil without an AVPlayer.
@@ -2762,6 +2768,7 @@ final class PlayerModel: Identifiable {
         isPlaying = playing
         refreshEnhance()
         isBuffering = buffering || landing != nil
+        raiseBuffer()
         if case .remux(let remux) = stream { remux.setPlayerWaiting(buffering) }
         if playing, buffering { watchStall() } else { endStall() }
         if !playing || buffering {
