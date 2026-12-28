@@ -15,6 +15,10 @@ public struct AudioTrack: Sendable, Hashable, Identifiable {
     public var title: String?
     public var codec: String
     public var channels: Int?
+    /// E-AC-3 cut into frames of fewer than six blocks, told by its bit rate: a full frame of six blocks (32 ms)
+    /// holds 4,096 bytes at most, so 5.1 above `fullFrameKbps` cannot use them. In MP4 a sample then holds several
+    /// frames, which Apple's decoder refuses (`!dat`). A 7.1 track reaches such rates with full frames.
+    public var hasShortFrames: Bool
     public var isCommentary: Bool
     public var isAudioDescription: Bool
     /// A dubbed version, by its title.
@@ -27,6 +31,8 @@ public struct AudioTrack: Sendable, Hashable, Identifiable {
     public var label: String
     public var badges: [TrackBadge]
 
+    static let fullFrameKbps = 1_024
+
     init(_ stream: PlexStream) {
         let words = TrackWords(stream)
         id = stream.id
@@ -35,6 +41,7 @@ public struct AudioTrack: Sendable, Hashable, Identifiable {
         title = stream.title
         codec = (stream.codec ?? "").lowercased()
         channels = stream.channels
+        hasShortFrames = codec == "eac3" && (stream.channels ?? 6) <= 6 && (stream.bitrate ?? 0) > Self.fullFrameKbps
         isCommentary = words.saysCommentary
         isAudioDescription = stream.isVisualImpaired || words.saysAudioDescription
         isDub = words.saysDub

@@ -209,6 +209,42 @@ struct PlaybackRouteTests {
         #expect(server.kind == .serverTranscode && !server.reencodesVideo)
     }
 
+    /// Apple's decoder refuses an MP4 sample made of several E-AC-3 frames, which 5.1 above 1,024 kbit/s always is.
+    @Test func dolbyInShortFramesIsConvertedWhereTheDecoderRefusesIt() throws {
+        var phone = Self.remuxer
+        phone.playsShortDolbyFrames = false
+        func film(_ kbps: Int, channels: Int = 6, companion: Bool = false) throws -> File {
+            try Self.file("mkv", streams: [Fixture.audio(2, "eng", codec: "eac3", channels: channels, bitrate: kbps)]
+                + (companion ? [Fixture.audio(3, "eng", codec: "ac3", channels: 6, bitrate: 640)] : []))
+        }
+
+        let short = Self.route(try film(1_536), capabilities: phone)
+        #expect(short.kind == .remux && short.convertsAudio && !short.reencodesVideo)
+        #expect(!Self.route(try film(1_024), capabilities: phone).convertsAudio)
+        // 7.1 passes that rate with full frames.
+        #expect(!Self.route(try film(1_664, channels: 8), capabilities: phone).convertsAudio)
+        #expect(!Self.route(try film(1_536), capabilities: Self.remuxer).convertsAudio)
+        let companion = Self.route(try film(1_536, companion: true), capabilities: phone)
+        #expect(companion.audio?.id == 3 && companion.audioIsStandIn && !companion.convertsAudio)
+
+        // The server repackages the same frames, so it converts them too.
+        let item = try decode(PlexMetadata.self, ["ratingKey": "12", "Media": [["id": 1, "Part": [["id": 7]]]]])
+        func copiesAudio(_ route: PlaybackRoute) -> String? {
+            TranscodeRequest(item: item, route: route).queryItems(location: "lan").first { $0.name == "directStreamAudio" }?.value
+        }
+        #expect(copiesAudio(short) == "0")
+        #expect(copiesAudio(Self.route(try film(640), capabilities: phone)) == "1")
+    }
+
+    @Test func audioTheDecoderRefusedIsConvertedFromThenOn() throws {
+        let film = try Self.file("mp4", streams: [Fixture.audio(2, "eng", codec: "eac3", channels: 6, bitrate: 640)])
+        #expect(Self.route(film).kind == .directPlay)
+        var phone = Self.remuxer
+        phone.refusedAudio = [2]
+        let converted = Self.route(film, capabilities: phone)
+        #expect(converted.kind == .remux && converted.convertsAudio)
+    }
+
     // MARK: Subtitles
 
     @Test func onlyAPictureSubtitleIsBurnedAndOnlyForAHandPick() throws {

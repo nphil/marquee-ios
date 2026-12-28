@@ -17,6 +17,8 @@ public struct DeviceCapabilities: Sendable, Hashable {
     public var dolbyVisionProfiles: Set<Int>
     /// Audio codecs the player plays as they are (Plex codec names).
     public var nativeAudioCodecs: Set<String>
+    /// The player decodes E-AC-3 made of short frames (`AudioTrack.hasShortFrames`). Apple's decoder refuses them.
+    public var playsShortDolbyFrames: Bool
     /// Containers the player opens as they are (lower case), which play directly. AVPlayer opens the MP4
     /// family; a player that also reads Matroska lists it.
     public var directContainers: Set<String>
@@ -32,6 +34,8 @@ public struct DeviceCapabilities: Sendable, Hashable {
     /// The app draws picture-based subtitles (PGS, VobSub, DVB): embedded ones decoded by the remux,
     /// separate files directly.
     public var drawsImageSubtitles: Bool
+    /// Audio streams (Plex ids) the decoder refused in this run although their codec plays: converted from then on.
+    public var refusedAudio: Set<Int> = []
 
     public init(
         hevc: Bool = true,
@@ -40,6 +44,7 @@ public struct DeviceCapabilities: Sendable, Hashable {
         hdrDisplay: Bool = true,
         dolbyVisionProfiles: Set<Int> = [],
         nativeAudioCodecs: Set<String> = DeviceCapabilities.playerAudioCodecs,
+        playsShortDolbyFrames: Bool = true,
         directContainers: Set<String> = DeviceCapabilities.playerContainers,
         canRemux: Bool = false,
         remuxConvertsAudio: Bool = false,
@@ -53,12 +58,18 @@ public struct DeviceCapabilities: Sendable, Hashable {
         self.hdrDisplay = hdrDisplay
         self.dolbyVisionProfiles = dolbyVisionProfiles
         self.nativeAudioCodecs = nativeAudioCodecs
+        self.playsShortDolbyFrames = playsShortDolbyFrames
         self.directContainers = directContainers
         self.canRemux = canRemux
         self.remuxConvertsAudio = remuxConvertsAudio
         self.remuxKeepsDolbyVision = remuxKeepsDolbyVision
         self.remuxCarriesTextSubtitles = remuxCarriesTextSubtitles
         self.drawsImageSubtitles = drawsImageSubtitles
+    }
+
+    /// The player plays this track as it is.
+    func plays(_ audio: AudioTrack) -> Bool {
+        nativeAudioCodecs.contains(audio.codec) && (playsShortDolbyFrames || !audio.hasShortFrames) && !refusedAudio.contains(audio.id)
     }
 
     /// Audio AVPlayer plays from MP4 and HLS.

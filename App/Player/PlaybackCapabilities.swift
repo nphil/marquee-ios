@@ -48,6 +48,7 @@ final class PlaybackCapabilities {
             av1: decode.av1 == .hardware,
             hdrDisplay: hardware.display.hdrPlaybackEligible,
             dolbyVisionProfiles: decode.dolbyVisionHEVC == .hardware ? [5, 8] : [],
+            playsShortDolbyFrames: false,
             canRemux: true,
             remuxConvertsAudio: true,
             remuxKeepsDolbyVision: true,

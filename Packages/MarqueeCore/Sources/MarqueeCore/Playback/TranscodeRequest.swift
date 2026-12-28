@@ -14,6 +14,9 @@ public struct TranscodeRequest: Sendable, Hashable {
     public var offset: Double
     /// The server may copy the video when the phone can play it, converting only the rest.
     public var copiesVideo: Bool
+    /// The server may copy the audio when the phone can play it. False for E-AC-3 in short frames, which its own
+    /// repackaging leaves as they are.
+    public var copiesAudio = true
     public var burnsSubtitles: Bool
     public var maxVideoBitrateKbps: Int
     /// e.g. "1920x1080".
@@ -44,6 +47,7 @@ public struct TranscodeRequest: Sendable, Hashable {
         self.session = session
         self.offset = offset
         copiesVideo = !route.reencodesVideo
+        copiesAudio = route.audio?.hasShortFrames != true
         burnsSubtitles = if case .burnedIn = route.subtitle { true } else { false }
         self.maxVideoBitrateKbps = maxVideoBitrateKbps ?? route.maxVideoBitrateKbps ?? max(media?.bitrate ?? 0, 8_000)
         self.videoResolution = videoResolution ?? route.videoResolution ?? "\(media?.width ?? 1920)x\(media?.height ?? 1080)"
@@ -99,7 +103,7 @@ public struct TranscodeRequest: Sendable, Hashable {
             ("fastSeek", "1"),
             ("directPlay", "0"),
             ("directStream", copiesVideo ? "1" : "0"),
-            ("directStreamAudio", audioEnhancements.isEmpty ? "1" : "0"),
+            ("directStreamAudio", copiesAudio && audioEnhancements.isEmpty ? "1" : "0"),
             ("subtitles", burnsSubtitles ? "burn" : "none"),
             ("subtitleSize", "100"),
             ("audioBoost", "100"),

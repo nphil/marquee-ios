@@ -176,7 +176,12 @@ private struct Run {
     }
 
     var requests: [Int] {
-        sent.compactMap { if case .scene(let id, _, _, _) = $0 { id } else { nil } }
+        sent.compactMap { if case .scene(let id, _, _, _, _) = $0 { id } else { nil } }
+    }
+
+    /// How long each request lets the server hold its answer.
+    var waits: [Int] {
+        sent.compactMap { if case .scene(_, _, _, _, let wait) = $0 { wait } else { nil } }
     }
 
     mutating func answer(_ object: [String: Any]?, at time: Int) throws {
@@ -202,19 +207,23 @@ struct MRaySessionTests {
         #expect(run.session.state.cast.first?.plexPersonID == "7")
     }
 
-    @Test func aLoadingReplyShowsItsCastAndIsAskedAgainAfterASecond() throws {
+    /// The first request does not wait for faces, so the trivia is there when the screen appears; the next does, at
+    /// once, and later ones a second apart.
+    @Test func aLoadingReplyShowsItsCastAndTheFacesAreWaitedFor() throws {
         var run = Run()
         run.pause(5000, at: 0)
-        try run.answer(reply("loading", cast: [person(1)], trivia: 1), at: 800)
+        try run.answer(reply("loading", cast: [person(1)], trivia: 1), at: 400)
         run.advance(to: 1000)
         #expect(run.session.state.phase == .finding)
         #expect(run.session.state.cast.map(\.tmdbID) == [1])
         #expect(run.session.state.trivia.count == 1)
-        run.advance(to: 1799)
-        #expect(run.requests.count == 1)
-        run.advance(to: 1800)
         #expect(run.requests.count == 2)
-        try run.answer(reply("ready", faces: [face(2)], cast: [person(1)]), at: 2000)
+        try run.answer(reply("loading", cast: [person(1)], trivia: 1), at: 1900)
+        run.advance(to: 2899)
+        #expect(run.requests.count == 2)
+        run.advance(to: 2900)
+        #expect(run.waits == [0, 1500, 1500])
+        try run.answer(reply("ready", faces: [face(2)], cast: [person(1)]), at: 3000)
         #expect(run.session.state.phase == .ready)
     }
 

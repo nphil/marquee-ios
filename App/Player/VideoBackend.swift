@@ -29,12 +29,17 @@ struct PlaybackFailure: Equatable {
     /// A new try may play: not a refusal that stays (401, 403, 404, 410) or a file the player cannot open
     /// (`StreamReconnect`).
     let isRetryable: Bool
+    /// The phone's decoder refuses the stream (`StreamReconnect.isUndecodable`).
+    let isUndecodable: Bool
 
-    init(text: String, detail: String? = nil, isNotFound: Bool = false, isRetryable: Bool = true) {
+    init(
+        text: String, detail: String? = nil, isNotFound: Bool = false, isRetryable: Bool = true, isUndecodable: Bool = false
+    ) {
         self.text = text
         self.detail = detail ?? text
         self.isNotFound = isNotFound
         self.isRetryable = isRetryable && !isNotFound
+        self.isUndecodable = isUndecodable
     }
 
     init(_ error: NSError?, comment: String? = nil) {
@@ -48,7 +53,10 @@ struct PlaybackFailure: Equatable {
         let notFound = [error, cause].contains { ConversionWatch.isNotFound(domain: $0.domain, code: $0.code) }
             || ConversionWatch.isNotFound(domain: nil, code: 0, comment: comment)
         let retryable = [error, cause].allSatisfy { StreamReconnect.isRetryable(domain: $0.domain, code: $0.code, comment: comment) }
-        self.init(text: error.localizedDescription, detail: detail, isNotFound: notFound, isRetryable: retryable)
+        self.init(
+            text: error.localizedDescription, detail: detail, isNotFound: notFound, isRetryable: retryable,
+            isUndecodable: [error, cause].contains { StreamReconnect.isUndecodable(code: $0.code) }
+        )
     }
 }
 

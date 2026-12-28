@@ -7,17 +7,19 @@ public struct MRayClient: Sendable {
     private let transport: any PlexTransport
 
     /// How long the server may hold a scene request while it works on the faces.
-    static let sceneWaitMs = 1500
+    public static let sceneWaitMs = 1500
 
     public init(config: MRayConfig, transport: any PlexTransport = URLSessionTransport()) {
         self.config = config
         self.transport = transport
     }
 
-    public func scene(item: MRayTitle, positionMs: Int, keyframe: MRayKeyframe? = nil) async throws -> MRayScene {
+    public func scene(
+        item: MRayTitle, positionMs: Int, keyframe: MRayKeyframe? = nil, waitMs: Int = MRayClient.sceneWaitMs
+    ) async throws -> MRayScene {
         let query = [
             URLQueryItem(name: "item", value: item.ratingKey), URLQueryItem(name: "t", value: String(max(0, positionMs))),
-            URLQueryItem(name: "wait", value: String(Self.sceneWaitMs)),
+            URLQueryItem(name: "wait", value: String(waitMs)),
         ] + Self.query(keyframe)
         return try MRayScene.decode(try await send(.get, "/v1/scene", query: query, timeout: 10))
     }

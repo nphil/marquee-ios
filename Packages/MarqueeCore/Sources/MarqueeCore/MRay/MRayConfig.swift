@@ -91,6 +91,8 @@ public enum MRayWording {
     public static let row = "Who is on screen, when paused."
     public static let checking = "Checking…"
     public static let connected = "Connected"
+    /// The switch is on without a server: nothing is asked yet.
+    public static let needsServer = "Add the server’s address and token to finish."
     public static let offNote =
         "With M-Ray off, the pause screen is unchanged. Recognition stops at the monthly limit and the NAS carries on alone."
     public static let finding = "Finding who’s on screen…"

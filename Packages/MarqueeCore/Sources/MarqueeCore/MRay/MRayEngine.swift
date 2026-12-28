@@ -108,6 +108,9 @@ public actor MRayEngine {
         for effect in effects { run(effect) }
         let next = session.state
         if next != state {
+            DiagHub.emit(.integration, "mray.state", [
+                "phase": next.phase.rawValue, "faces": next.faces.count, "cast": next.cast.count, "trivia": next.trivia.count,
+            ])
             state = next
             continuation.yield(next)
         }
@@ -131,10 +134,10 @@ public actor MRayEngine {
     private func run(_ effect: MRaySession.Effect) {
         guard let client else { return }
         switch effect {
-        case .scene(let id, let title, let positionMs, let keyframe):
+        case .scene(let id, let title, let positionMs, let keyframe, let waitMs):
             sceneTask = Task {
                 do {
-                    let scene = try await client.scene(item: title, positionMs: positionMs, keyframe: keyframe)
+                    let scene = try await client.scene(item: title, positionMs: positionMs, keyframe: keyframe, waitMs: waitMs)
                     self.replied(id, scene: scene)
                 } catch is CancellationError {
                 } catch {

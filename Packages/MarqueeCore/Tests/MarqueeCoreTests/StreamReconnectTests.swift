@@ -69,5 +69,9 @@ struct StreamReconnectTests {
         #expect(!StreamReconnect.isRetryable(domain: "NSURLErrorDomain", code: -1100))
         #expect(!StreamReconnect.isRetryable(domain: nil, code: 0, comment: "HTTP 403: Forbidden"))
         #expect(!StreamReconnect.isRetryable(domain: "AVFoundationErrorDomain", code: -11828))
+        // What the decoder refuses, it refuses again: the audio decoder's `!dat` came back four times in 20 s.
+        for code in [-11821, -11833, -11855, 560_226_676] {
+            #expect(StreamReconnect.isUndecodable(code: code) && !StreamReconnect.isRetryable(domain: "CoreMediaErrorDomain", code: code))
+        }
     }
 }

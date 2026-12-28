@@ -242,10 +242,18 @@ struct PlayerChrome: View {
 
     // MARK: Bottom
 
+    private var hasQueueControls: Bool { model.isEpisode || model.hasPreviousItem || model.hasNext }
+
+    /// Beside the three queue controls a phone upright has no room for a third button at the trailing end: M-Ray is
+    /// in More there.
+    private var bottomRowFitsMRay: Bool {
+        !hasQueueControls || topWidth >= 6 * Size.control + 5 * Space.s3
+    }
+
     /// Restart, Episodes and Next, icon only on the leading side; a movie has none of them.
     @ViewBuilder
     private var queueControls: some View {
-        if model.isEpisode || model.hasPreviousItem || model.hasNext {
+        if hasQueueControls {
             HStack(spacing: Space.s3) {
                 Button {
                     Haptics.impact(.light)
@@ -290,9 +298,25 @@ struct PlayerChrome: View {
                     queueControls
                         .opacity(model.isScrubbing ? 0 : 1)
                     Spacer(minLength: 0)
+                    if model.offersMRay, bottomRowFitsMRay {
+                        Button {
+                            Haptics.selection()
+                            model.returnToMRay()
+                        } label: {
+                            Image(systemName: "lightbulb")
+                        }
+                        .buttonStyle(PlayerButtonStyle())
+                        .opacity(model.isScrubbing ? 0 : 1)
+                        .accessibilityLabel(MRayWording.name)
+                        .accessibilityIdentifier("player.mray")
+                        .transition(.opacity)
+                    }
                     TracksMenu(model: model)
                         .opacity(model.isScrubbing ? 0 : 1)
-                    MoreMenu(model: model, carriesPictureInPicture: offersPictureInPicture && !topRowFitsPictureInPicture, room: menuRoom)
+                    MoreMenu(
+                        model: model, carriesPictureInPicture: offersPictureInPicture && !topRowFitsPictureInPicture,
+                        carriesMRay: model.offersMRay && !bottomRowFitsMRay, room: menuRoom
+                    )
                         .opacity(model.isScrubbing ? 0 : 1)
                 }
             }
@@ -931,6 +955,7 @@ private extension AnimeOverride {
 struct MoreMenu: View {
     let model: PlayerModel
     var carriesPictureInPicture = false
+    var carriesMRay = false
     /// Height the popover may take; it scrolls when its rows are taller.
     let room: CGFloat
     /// The button's trailing edge, which stands for the screen's width.
@@ -949,7 +974,9 @@ struct MoreMenu: View {
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { screenWidth = $0 }
         // The popover hangs over the button: the controls it would cover stay clear.
         .popover(isPresented: Binding(get: { model.showsMore }, set: { model.showsMore = $0 }), arrowEdge: .bottom) {
-            MorePanel(model: model, carriesPictureInPicture: carriesPictureInPicture, room: room, width: panelWidth) { model.showsMore = false }
+            MorePanel(
+                model: model, carriesPictureInPicture: carriesPictureInPicture, carriesMRay: carriesMRay, room: room, width: panelWidth
+            ) { model.showsMore = false }
                 .presentationCompactAdaptation(.popover)
         }
         .onChange(of: model.showsMore) { _, shown in
@@ -977,6 +1004,7 @@ private struct MorePanel: View {
 
     let model: PlayerModel
     let carriesPictureInPicture: Bool
+    let carriesMRay: Bool
     let room: CGFloat
     let width: CGFloat
     let dismiss: () -> Void
@@ -1064,6 +1092,9 @@ private struct MorePanel: View {
 
     @ViewBuilder
     private var root: some View {
+        if carriesMRay {
+            action(MRayWording.name, systemImage: "lightbulb", id: "player.mray") { model.returnToMRay() }
+        }
         if carriesPictureInPicture {
             action("Picture in Picture", systemImage: "pip.enter", id: "player.pip") { model.togglePictureInPicture() }
         }

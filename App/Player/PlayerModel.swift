@@ -893,8 +893,6 @@ final class PlayerModel: Identifiable {
     func tapped() {
         menusOpen = 0
         userActed()
-        // A tap on a paused picture before M-Ray shows is about the controls: they stay the viewer's.
-        leaveMRay()
         if chromeVisible, phase == .playing, !isWaiting { setChrome(false) } else { showChrome() }
     }
 
@@ -1324,7 +1322,8 @@ final class PlayerModel: Identifiable {
             from: tracks, isAnime: titleTags.isAnime, countries: titleTags.countries,
             choices: TrackRules.Choices(audio: handAudio, subtitle: handSubtitle, memory: session.trackMemory(for: item))
         )
-        let device = await capabilities.current()
+        var device = await capabilities.current()
+        device.refusedAudio = session.player.refusedAudio
         let connection = request.download == nil ? try? await library.connection.connection() : nil
         // A download plays on the phone or not at all: offline there is no server to convert it.
         var limits = request.download == nil
@@ -1602,7 +1601,9 @@ final class PlayerModel: Identifiable {
     private func makeRemux(source: URL, part: PlexPart, route: PlaybackRoute) -> RemuxSession {
         var options = RemuxOptions()
         options.bitmapSubtitleText = session.settings.textFromPictureSubtitles
-        if let audio = route.audio, let index = streamIndex(audio.id) { options.audio = AudioPolicy(preferredIndex: index) }
+        options.audio = AudioPolicy(preferredIndex: route.audio.flatMap { streamIndex($0.id) })
+        // The engine copies by codec; the route also knows tracks of a playable codec the decoder refuses.
+        if route.convertsAudio { options.audio.copyable = [] }
         if let vision = part.videoStream?.dolbyVision {
             // LoopbackHLS, which declares the record type, also has a SubtitleTrack; importing it would
             // make MarqueeCore's ambiguous here.
@@ -2375,23 +2376,28 @@ final class PlayerModel: Identifiable {
             "error": failure.text, "detail": failure.detail, "route": route?.kind.rawValue, "stream": diagStream, "at": time,
         ], .warning)
         guard !closed, phase == .playing || phase == .loading else { return }
-        guard request.download == nil, let route else { fail(failure); return }
-        if reconnect(after: failure, route: route) { return }
+        guard let route else { fail(failure); return }
+        if request.download == nil, reconnect(after: failure, route: route) { return }
+        // What the decoder refuses is converted on the phone first, the audio alone: the picture stays the original.
+        let convertsAudio = route.kind != .serverTranscode && failure.isUndecodable && !route.convertsAudio && refuseAudio(of: route)
+        guard request.download == nil || convertsAudio else { fail(failure); return }
         let at = landing ?? time
         generation += 1
         let generation = generation
         loadTask?.cancel()
         switch route.kind {
         case .directPlay, .remux:
-            guard session.settings.directPlay != .force, !onDeviceFailed else {
-                fail(failure)
-                return
+            if !convertsAudio {
+                guard session.settings.directPlay != .force, !onDeviceFailed else {
+                    fail(failure)
+                    return
+                }
+                onDeviceFailed = true
+                if route.kind == .remux { distrustLink() }
+                if let part { session.player.phoneFailures.insert(part.id) }
+                fallback = failure.detail
             }
-            onDeviceFailed = true
-            if route.kind == .remux { distrustLink() }
-            Diag.event(.player, "heal", ["reason": "server-fallback", "at": at], .notice)
-            if let part { session.player.phoneFailures.insert(part.id) }
-            fallback = failure.detail
+            Diag.event(.player, "heal", ["reason": convertsAudio ? "convert-audio" : "server-fallback", "at": at], .notice)
             stopStream()
             enterLoading()
             loadTask = Task { [weak self] in
@@ -2430,6 +2436,12 @@ final class PlayerModel: Identifiable {
                 await startStream(at: at, generation: generation)
             }
         }
+    }
+
+    /// Notes that the route's audio is not to be copied again; false when that is known already.
+    private func refuseAudio(of route: PlaybackRoute) -> Bool {
+        guard let audio = route.audio else { return false }
+        return session.player.refusedAudio.insert(audio.id).inserted
     }
 
     private func fail(_ message: String) {
@@ -3502,7 +3514,7 @@ final class PlayerModel: Identifiable {
     /// M-Ray's pause screen stands in for the usual controls (DESIGN §8.6.2). It appears with M-Ray's first
     /// content after a pause, stays through seeks in that pause, and is gone the moment playback resumes.
     private(set) var showsMRay = false
-    /// The viewer asked for the usual controls; M-Ray waits for the next pause.
+    /// The viewer asked for the usual controls: M-Ray waits behind its button in them, or for the next pause.
     @ObservationIgnored private var mrayLeft = false
     @ObservationIgnored private var mrayMoment: MRayMoment?
     @ObservationIgnored private var mrayWait: Task<Void, Never>?
@@ -3530,7 +3542,7 @@ final class PlayerModel: Identifiable {
         case .playing, .closed:
             setMRay(false)
         case .away:
-            if mrayLeft { setMRay(false) }
+            break
         case .paused:
             mrayWait = Task { [weak self] in
                 try? await Task.sleep(for: Self.mrayPatience)
@@ -3544,7 +3556,7 @@ final class PlayerModel: Identifiable {
         guard !closed, phase == .playing, showsFullPlayer, castDevice == nil, !isExternalPlayback,
               !(pictureInPicture?.isActive ?? false), let title = MRayTitle(item) else { return .closed }
         if isPlaying { return .playing(title) }
-        guard !wantsPlay, !isSeeking, landing == nil, !isScrubbing, !mrayLeft else { return .away }
+        guard !wantsPlay, !isSeeking, landing == nil, !isScrubbing else { return .away }
         let position = backend.itemTime + (origin ?? 0)
         return .paused(title, positionMs: Int(max(0, position.isFinite ? position : time) * 1000), ownCast: mrayCast())
     }
@@ -3565,8 +3577,8 @@ final class PlayerModel: Identifiable {
         return cast
     }
 
-    func mrayChanged(_ state: MRayState) {
-        guard state.phase != .hidden, case .paused? = mrayMoment else { return }
+    func mrayChanged() {
+        guard mrayHasContent, !mrayLeft else { return }
         if !showsMRay {
             if case .upNext? = offer { return }
             guard menusOpen == 0, !showsStats, !showsTiming else { return }
@@ -3574,15 +3586,31 @@ final class PlayerModel: Identifiable {
         setMRay(true)
     }
 
-    /// ⋯ or a tap on the picture: the usual controls, until the next pause.
+    private var mrayHasContent: Bool {
+        guard session.mray.state.phase != .hidden, case .paused? = mrayMoment else { return false }
+        return true
+    }
+
+    /// The usual controls carry the way back while M-Ray has something to show behind them.
+    var offersMRay: Bool { !showsMRay && mrayHasContent }
+
+    /// ⋯ or a tap on the picture, and a menu opened before M-Ray shows: the usual controls.
     func leaveMRay() {
-        guard !isPlaying, session.mray.isActive else { return }
+        guard !isPlaying, session.mray.isActive, !mrayLeft else { return }
+        Diag.event(.integration, "mray.left", ["shown": showsMRay])
         mrayLeft = true
-        reportMRay()
+        setMRay(false)
+    }
+
+    func returnToMRay() {
+        guard offersMRay else { return }
+        mrayLeft = false
+        setMRay(true)
     }
 
     private func setMRay(_ on: Bool) {
         guard on != showsMRay else { return }
+        Diag.event(.integration, "mray.screen", ["on": on])
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
         withAnimation(on ? Motion.spring(reduceMotion: reduceMotion) : .easeOut(duration: reduceMotion ? 0.12 : 0.18)) { showsMRay = on }
         if on { setChrome(false) } else if !closed, !isPlaying || assistiveTechnologyRuns { showChrome() }
@@ -3755,6 +3783,8 @@ final class PlayerCenter {
     let capabilities = PlaybackCapabilities()
     /// Parts that failed to play on the phone in this run; reopening one goes straight to the server.
     @ObservationIgnored var phoneFailures: Set<Int> = []
+    /// Audio streams the phone's decoder refused when copied (`DeviceCapabilities.refusedAudio`).
+    @ObservationIgnored var refusedAudio: Set<Int> = []
     /// What this run's streams measured of each link to a server (`LinkMemory`).
     @ObservationIgnored var links = LinkMemory()
     /// The XR glasses show the player in place of the phone (DESIGN §8.9). When they go, what played

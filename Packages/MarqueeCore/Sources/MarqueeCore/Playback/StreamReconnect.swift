@@ -65,18 +65,25 @@ public struct StreamReconnect: Sendable, Equatable {
 
     /// The same for AVPlayer's error: its domain and code, and the comment it logged.
     public static func isRetryable(domain: String?, code: Int, comment: String? = nil) -> Bool {
-        if ConversionWatch.isNotFound(domain: domain, code: code, comment: comment) { return false }
+        if ConversionWatch.isNotFound(domain: domain, code: code, comment: comment) || isUndecodable(code: code) { return false }
         switch (domain, code) {
         // No permission, authentication required.
         case ("NSURLErrorDomain", -1102), ("NSURLErrorDomain", -1013), ("NSURLErrorDomain", -1012): return false
         // CoreMedia's HTTP 403 and 401.
         case ("CoreMediaErrorDomain", -12660), ("CoreMediaErrorDomain", -12661): return false
-        // The file cannot be opened or decoded: a new try says the same.
-        case ("AVFoundationErrorDomain", -11828), ("AVFoundationErrorDomain", -11821): return false
+        // The file cannot be opened: a new try says the same.
+        case ("AVFoundationErrorDomain", -11828): return false
         default: break
         }
         guard let comment else { return true }
         for status in [401, 403, 410] where comment.localizedCaseInsensitiveContains("HTTP \(status)") { return false }
         return true
+    }
+
+    /// The phone's decoder refuses the stream, so the same bytes fail the same way: AVFoundation's decode failed,
+    /// decoder not found and undecodable media, and the audio decoder's own `!dat` (unsupported format), which
+    /// arrives under different domains.
+    public static func isUndecodable(code: Int) -> Bool {
+        [-11821, -11833, -11855, 560_226_676].contains(code)
     }
 }

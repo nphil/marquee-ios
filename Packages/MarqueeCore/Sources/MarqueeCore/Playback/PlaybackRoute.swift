@@ -285,7 +285,7 @@ public enum PlaybackRouteDecider {
         var playedAudio = audio
         var audioIsStandIn = false
         var audioNeedsConversion = false
-        if let audio, !capabilities.nativeAudioCodecs.contains(audio.codec) {
+        if let audio, !capabilities.plays(audio) {
             if let standIn = standIn(for: audio, in: tracks, capabilities) {
                 playedAudio = standIn
                 audioIsStandIn = true
@@ -468,7 +468,7 @@ public enum PlaybackRouteDecider {
     private static func standIn(for audio: AudioTrack, in tracks: MediaTracks, _ capabilities: DeviceCapabilities) -> AudioTrack? {
         guard !audio.isCommentary, audio.language.isKnown else { return nil }
         let candidates = tracks.audio.filter {
-            $0.id != audio.id && capabilities.nativeAudioCodecs.contains($0.codec) && $0.language.matches(audio.language)
+            $0.id != audio.id && capabilities.plays($0) && $0.language.matches(audio.language)
                 && !$0.isCommentary && $0.isDub == audio.isDub && $0.isAudioDescription == audio.isAudioDescription
         }
         let most = candidates.map { $0.channels ?? 0 }.max()

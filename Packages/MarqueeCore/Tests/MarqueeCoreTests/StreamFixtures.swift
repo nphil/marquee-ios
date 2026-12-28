@@ -33,6 +33,7 @@ enum Fixture {
         title: String? = nil,
         codec: String = "aac",
         channels: Int = 2,
+        bitrate: Int? = nil,
         isDefault: Bool = false,
         selected: Bool = false,
         visualImpaired: Bool = false
@@ -41,6 +42,7 @@ enum Fixture {
             "id": id, "streamType": 2, "codec": codec, "channels": channels,
             "default": isDefault, "selected": selected, "visualImpaired": visualImpaired,
         ]
+        if let bitrate { stream["bitrate"] = bitrate }
         if let language { stream["languageCode"] = language }
         if let tag { stream["languageTag"] = tag }
         if let title { stream["title"] = title }

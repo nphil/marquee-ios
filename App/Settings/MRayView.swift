@@ -128,7 +128,7 @@ final class MRayCenter {
 
     private func show(_ state: MRayState) {
         self.state = state
-        player?.mrayChanged(state)
+        player?.mrayChanged()
     }
 }
 
@@ -206,6 +206,13 @@ struct MRayView: View {
                                 .accessibilityIdentifier("mray.usage")
                         }
                     }
+                }
+                .listRowBackground(theme.sheet)
+            } else if mray.isOn {
+                Section {
+                    Text(MRayWording.needsServer)
+                        .foregroundStyle(theme.ink2)
+                        .accessibilityIdentifier("mray.needsServer")
                 }
                 .listRowBackground(theme.sheet)
             }

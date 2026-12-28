@@ -58,7 +58,9 @@ struct MRaySession {
     static let prepareAfterMs = 5000
 
     enum Effect: Equatable {
-        case scene(id: Int, MRayTitle, positionMs: Int, MRayKeyframe?)
+        /// `waitMs`: how long the server may hold the answer for the faces. The first request of a pause does not
+        /// wait, so the cast and the trivia it already has are there when the screen appears.
+        case scene(id: Int, MRayTitle, positionMs: Int, MRayKeyframe?, waitMs: Int)
         /// The scene request in flight is no longer wanted.
         case cancelScene
         case prepare(MRayTitle, MRayKeyframe?)
@@ -75,6 +77,8 @@ struct MRaySession {
         var showAt: Int?
         var giveUpAt: Int?
         var inFlight: Int?
+        /// Requests sent for this frame.
+        var asked = 0
 
         var isFinding: Bool { requestAt != nil || inFlight != nil }
     }
@@ -164,7 +168,11 @@ struct MRaySession {
             current.requestAt = nil
             lastID += 1
             current.inFlight = lastID
-            effects.append(.scene(id: lastID, current.title, positionMs: current.positionMs, current.keyframe))
+            effects.append(.scene(
+                id: lastID, current.title, positionMs: current.positionMs, current.keyframe,
+                waitMs: current.asked == 0 ? 0 : MRayClient.sceneWaitMs
+            ))
+            current.asked += 1
         }
         pause = current
         return effects
@@ -176,7 +184,7 @@ struct MRaySession {
         current.inFlight = nil
         if let scene, hasContent(scene) || current.scene == nil { current.scene = scene }
         if scene?.status == .loading {
-            current.requestAt = now + Self.pollMs
+            current.requestAt = current.asked == 1 ? now : now + Self.pollMs
         } else {
             current.giveUpAt = nil
         }

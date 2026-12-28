@@ -174,7 +174,7 @@ How to read this: plain-English behaviour only. Plex endpoint names and query te
 
 **Audio language list:** 190 languages, from Plex Web 4.160.0. Regional codes are not rewritten.
 
-**Playback codecs:** direct play for H.264 and HEVC (up to 4K, 10-bit, Dolby Vision profiles 5 and 8, E-AC-3 Atmos). AV1 and VP9 where the TV's table lists them. Anything else is transcoded.
+**Playback codecs:** direct play for H.264 and HEVC (up to 4K, 10-bit, Dolby Vision profiles 5 and 8, E-AC-3 Atmos). AV1 and VP9 where the TV's table lists them. Anything else is transcoded. On the iPhone, E-AC-3 5.1 above 1,024 kbit/s is converted to AAC 5.1 beside the untouched picture: it comes in frames of fewer than six blocks, which Apple's decoder refuses. A stream the decoder refuses for any other reason plays again once with its audio converted, then from the server.
 
 **Playback speed:** seven speeds from 0.5× to 2× in the More menu, Normal in the middle; a new item starts at Normal and live TV has no speed control.
 

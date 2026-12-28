@@ -26,7 +26,12 @@ final class MRayScreenshotTests: XCTestCase {
     @MainActor
     func testVoiceCastFindingAndFailure() throws {
         var app = openPaused("110", at: 61, frame: "sprite-fright", sideways: true)
+        waitFor("mray.trivia", in: app)
+        try snap("mray-voices-trivia-sideways-rose-pine")
+        // Without faces the cast stands where the trivia was once that is closed.
+        tap("mray.castPill", in: app)
         waitFor("mray.cast.tmdb:9011", in: app)
+        XCTAssertFalse(element("mray.castPill", in: app).exists, "The cast's button shows beside the open cast")
         try snap("mray-voices-sideways-rose-pine")
         XCUIDevice.shared.orientation = .portrait
         waitFor("mray.trivia", in: app)
@@ -144,6 +149,8 @@ private extension XCTestCase {
         let face = element("mray.tag.tmdb:9001", in: app).waitForExistence(timeout: 3) ? "mray.tag.tmdb:9001" : "mray.cast.tmdb:9001"
         waitFor(face, in: app)
         XCTAssertFalse(element("player.more", in: app).exists, "The usual controls show under M-Ray")
+        // The trivia opens by itself, but for the accessibility text sizes.
+        XCTAssertEqual(element("mray.trivia", in: app).waitForExistence(timeout: 3), suffix != "ax", "The trivia on a new pause")
         try snap("mray-ready-sideways-\(suffix)")
 
         tap("mray.castPill", in: app)
@@ -170,16 +177,25 @@ private extension XCTestCase {
         XCTAssertTrue(probe(in: app).contains("time=61.0;playing=0"), "Not at the paused spot: \(probe(in: app))")
         tap("mray.card.close", in: app)
 
-        // ⋯ brings the usual controls until the next pause.
+        // ⋯ brings the usual controls, which carry the way back.
         tap("mray.more", in: app)
         waitFor("player.more", in: app)
         XCTAssertFalse(element(face, in: app).exists, "Names stay under the usual controls")
+        try snap("mray-left-sideways-\(suffix)")
+        tap("player.mray", in: app)
+        waitFor(face, in: app)
+        XCTAssertFalse(element("player.more", in: app).exists, "The usual controls stay over M-Ray")
+        tap("mray.more", in: app)
+        waitFor("player.more", in: app)
         tap("player.playPause", in: app)
         waitForProbe("playing=1", in: app)
         // The controls fade a few seconds after Play: a tap in that moment finds no button. Wait for it, then bring them back.
         XCTAssertTrue(element("player.playPause", in: app).waitForNonExistence(timeout: 10), "The controls stay while playing")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).tap()
         tap("player.playPause", in: app)
+        // A tap on the picture right after the pause is no refusal: before M-Ray shows it is about the controls, and
+        // after that it closes the trivia, which the accessibility text sizes do not open.
+        if suffix != "ax" { app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).tap() }
         waitFor(face, in: app)
         tap("player.playPause", in: app)
         waitForProbe("playing=1", in: app)

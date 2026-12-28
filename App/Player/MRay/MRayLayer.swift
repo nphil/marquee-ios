@@ -8,6 +8,8 @@ struct MRayStage: Equatable {
     var person: MRayPerson?
     /// Sideways only: upright, the cast and the trivia are in the list under the picture.
     var panel: Panel?
+    /// The trivia opened by itself; closed, it stays closed for this pause.
+    var offeredTrivia = false
     /// A page of the app opened from the person card covers the player.
     var browsing = false
 }
@@ -111,6 +113,7 @@ struct MRayLayer: View {
             if let shift { shiftedPlay = min(shift, shiftedPlay ?? shift) }
         }
         .onChange(of: geometry.screen) { shiftedPlay = nil }
+        .onChange(of: sideways && !state.trivia.isEmpty, initial: true) { offerTrivia() }
         .onAppear { withAnimation(spring) { settled = true } }
         // One group for VoiceOver, Play first.
         .accessibilityElement(children: .contain)
@@ -344,6 +347,14 @@ struct MRayLayer: View {
             .frame(width: geometry.screen.width, height: PauseSize.shade)
             .position(x: geometry.screen.width / 2, y: geometry.screen.height - PauseSize.shade / 2)
             .allowsHitTesting(false)
+        if plate == .trivia, state.phase == .finding, !large {
+            // The open trivia takes the cast's place, which carries this note otherwise.
+            let width = bar.width - triviaWidth - Space.s4
+            castPlate(castHeading, [], finding: true)
+                .frame(width: width, height: bar.minY - Space.s1, alignment: .bottomLeading)
+                .position(x: bar.minX + width / 2, y: (bar.minY - Space.s1) / 2)
+                .transition(.opacity)
+        }
         if let plate {
             let width = plate == .trivia ? triviaWidth : bar.width
             Group {
@@ -363,7 +374,7 @@ struct MRayLayer: View {
         }
         HStack(spacing: Space.s2) {
             Scrubber(model: model, frames: frames, slim: true)
-            if stage.person == nil, state.phase == .ready, !state.cast.isEmpty { castPill }
+            if stage.person == nil, state.phase == .ready || stage.panel == .trivia, !state.cast.isEmpty { castPill }
             if stage.person == nil, !state.trivia.isEmpty {
                 Button { toggle(.trivia) } label: { Image(systemName: stage.panel == .trivia ? "lightbulb.fill" : "lightbulb") }
                     .buttonStyle(PlayerButtonStyle(size: Size.target))
@@ -379,7 +390,16 @@ struct MRayLayer: View {
 
     private func toggle(_ panel: MRayStage.Panel) {
         Haptics.selection()
-        stage.panel = stage.panel == panel ? nil : panel
+        // Without faces the cast is what shows when nothing is open.
+        stage.panel = stage.panel == panel || (panel == .cast && state.phase != .ready) ? nil : panel
+    }
+
+    /// The first fact opens by itself, once per pause. The accessibility text sizes leave it to the button: there it
+    /// takes the whole width.
+    private func offerTrivia() {
+        guard sideways, !large, !state.trivia.isEmpty, !stage.offeredTrivia else { return }
+        stage.offeredTrivia = true
+        if stage.panel == nil { stage.panel = .trivia }
     }
 
     private var castPill: some View {
@@ -413,7 +433,7 @@ struct MRayLayer: View {
         .accessibilityIdentifier("mray.castPill")
     }
 
-    /// ⋯ brings the usual controls, with everything they hold, until the next pause.
+    /// ⋯ brings the usual controls, with everything they hold and a way back.
     private var moreButton: some View {
         Button { model.leaveMRay() } label: { Image(systemName: "ellipsis") }
             .buttonStyle(PlayerButtonStyle(size: Size.target))
