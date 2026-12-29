@@ -211,7 +211,7 @@ final class GlassesScreenshotTests: XCTestCase {
         tap("glasses.button", in: app)
         waitFor("glasses.remote", in: app)
         tap("glasses.settings", in: app)
-        waitFor("settings.done", in: app)
+        waitFor("settings.close", in: app)
         XCTAssertFalse(element("glasses.remote", in: app).exists, "The remote stayed up over Settings")
     }
 

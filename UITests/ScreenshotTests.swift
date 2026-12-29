@@ -44,7 +44,7 @@ final class ScreenshotTests: XCTestCase {
         app.navigationBars["Appearance"].buttons.element(boundBy: 0).tap()
         waitForBar("Settings", in: app)
         try snap("09-settings-paper")
-        tap("settings.done", in: app)
+        tap("settings.close", in: app)
         waitForBar("Home", in: app)
         try snap("10-home-paper")
     }

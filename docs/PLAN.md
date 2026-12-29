@@ -4,7 +4,6 @@ What is still to build or to check for the iPhone, XR glasses, wired TV and link
 
 ## To build
 
-- **Profile Settings close button.** See HANDOFF.
 - **Streaming quality presets.** Auto already streams a measured title by HomeLabber's quality curve ([adaptive-playback.md](adaptive-playback.md)). Open: High, Medium and Low choices for streaming as downloads have them, keeping Auto, Original, fixed qualities and Force Direct Play; showing the desired tier, the resolution actually played and whether it is measured or estimated, and saying so when the link cannot carry it. The tier is a goal: brief dips are absorbed by the buffer, only a sustained deficit reduces it, by as little as possible, and Wi-Fi and cellular are judged by what is measured, not by their names. No second download or streaming engine.
 - **Captions and audio tracks on direct Live TV** ([LIVE-TV.md](LIVE-TV.md), LT17 and LT18).
 - **Remux Picture in Picture shows LIVE.** Needs a finite playlist from VideoEngine, then a new pin here ([adaptive-playback.md](adaptive-playback.md)).

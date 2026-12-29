@@ -53,6 +53,33 @@ struct ProfileButton: View {
     }
 }
 
+/// Closes Settings from the profile button's corner and at its size, so the sheet shrinks back into the round photo.
+struct SettingsCloseButton: View {
+    let close: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button(action: close) {
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(theme.ink)
+                .frame(width: Size.barButton, height: Size.barButton)
+                .background(theme.glassRaised, in: Circle())
+                .overlay(Circle().strokeBorder(theme.edge, lineWidth: 1))
+                // 44 pt to touch.
+                .contentShape(Circle().inset(by: -Space.s1))
+        }
+        .buttonStyle(PressButtonStyle(cornerRadius: Size.barButton / 2))
+        // The profile button is a menu, which the bar sets this much further in.
+        .padding(.trailing, Space.s2)
+        .accessibilityLabel("Close")
+        .accessibilityShowsLargeContentViewer {
+            Label("Close", systemImage: "xmark")
+        }
+        .accessibilityIdentifier("settings.close")
+    }
+}
+
 /// The Plex Home's profiles in a sheet (DESIGN §7). A protected profile asks for its PIN on a page
 /// pushed inside the sheet; the sheet closes once the switch is done.
 struct ProfileSwitcher: View {

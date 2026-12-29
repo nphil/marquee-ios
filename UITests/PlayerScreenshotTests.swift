@@ -157,12 +157,7 @@ final class PlayerScreenshotTests: XCTestCase {
     @MainActor
     func testSkipCreditsInstantly() throws {
         let app = launchPlayer(at: 132, paused: false, mode: "dark", instantCredits: true)
-        let title = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == 'player.title' AND label CONTAINS 'Llamigos'")).firstMatch
-        if !title.waitForExistence(timeout: 8), !element("player.playPause", in: app).exists {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        }
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "Episode 3 is not playing")
+        expectEpisodeThree(in: app)
         XCTAssertFalse(element("player.playNext", in: app).exists, "The Up Next card showed")
         try snap("player-22-skip-credits-instantly-rose-pine")
     }
@@ -640,15 +635,20 @@ private extension XCTestCase {
         }
         try snap("player-11-up-next-\(suffix)")
         XCTAssertTrue(next.waitForNonExistence(timeout: 8), "Up Next did not move on")
+        expectEpisodeThree(in: app)
+        try snap("player-12-next-episode-\(suffix)")
+    }
 
+    /// Its title stands in the controls, which fade while it plays: seen once is enough, and a tap brings them back.
+    @MainActor
+    func expectEpisodeThree(in app: XCUIApplication) {
         let title = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == 'player.title' AND label CONTAINS 'Llamigos'")).firstMatch
-        if !title.waitForExistence(timeout: 6), !element("player.playPause", in: app).exists {
-            // The controls hide while playing; a tap brings them back.
+        if title.waitForExistence(timeout: 8) { return }
+        if !element("player.playPause", in: app).exists {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         XCTAssertTrue(title.waitForExistence(timeout: 5), "Episode 3 is not playing")
-        try snap("player-12-next-episode-\(suffix)")
     }
 
     /// Find English Subtitles, under the tracks menu's Advanced row, with Bazarr set up: the file's other tracks

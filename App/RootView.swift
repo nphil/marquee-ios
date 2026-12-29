@@ -76,10 +76,8 @@ struct RootView: View {
             NavigationStack {
                 SettingsView()
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { session.showsSettings = false }
-                                .accessibilityIdentifier("settings.done")
-                        }
+                        ToolbarItem(placement: .topBarTrailing) { SettingsCloseButton { session.showsSettings = false } }
+                            .sharedBackgroundVisibility(.hidden)
                     }
             }
             .preferredColorScheme(scheme)

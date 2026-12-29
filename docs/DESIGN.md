@@ -516,7 +516,7 @@ With M-Ray on (§8.7), a pause names the faces on screen. Off, the paused player
 
 ### 8.7 Settings and the theme picker
 
-Settings opens from Home's profile button in a sheet with Done (§7). It is a system inset-grouped list (`I:40`), rows 56 pt minimum. Top to bottom:
+Settings opens from Home's profile button in a sheet that closes with an X of the same size in the same corner (§7). It is a system inset-grouped list (`I:40`), rows 56 pt minimum. Top to bottom:
 
 1. **Account:** profile name and server name; opens the profile switcher, as the profile's menu does.
 2. **Appearance:** one row reading the active theme's name, opening a short list: Theme, Tab Bar, Header Style, each a row with its current value that opens its own page, and Scroll Indicators as a switch (below).
@@ -656,7 +656,7 @@ Motion tokens come from Lucent (`T:motion`, `L:214-227`); native adapters use th
 | Programmatic scroll (A–Z jump, "go to current episode") | scroll | 300 ms at most; a drag follows the finger without easing (`L:222`) |
 | Shelf posters first appear | stagger | 30 ms apart, at most 6 |
 | Zoom to detail; a card that grows | spring | response 260 ms, critically damped, no overshoot (`T:motion.spring`) |
-| Settings opens from the profile button on Home (§7) | system | the system's zoom transition grows the sheet out of the button; Done or a swipe down shrinks it back into it; Reduce Motion keeps the plain sheet |
+| Settings opens from the profile button on Home (§7) | system | the system's zoom transition grows the sheet out of the button; the X in the same corner or a swipe down shrinks it back into it; Reduce Motion keeps the plain sheet |
 | The TV remote opens from its button on Home (§8.9 remote) | system | as Settings: the zoom transition grows the sheet out of the button; Close or a swipe down shrinks it back; from the Mini Bar or a link it is the plain sheet |
 | The player minimises to the bar, and opens from it (§8.6.1) | system | the system's zoom transition grows the player out of the bar's picture and shrinks it back into it; a playback's first minimise slides down like any cover; Reduce Motion keeps the plain cover |
 | Tab bar slides away or back (Hide, §7) | tabBar | spring, response 300 ms, critically damped; under Reduce Motion it goes and comes without sliding |
