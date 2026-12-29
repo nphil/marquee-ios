@@ -1,6 +1,6 @@
 # Live TV design
 
-Status: decided. Built: L1, L2, L3, L4a, L4b and L6, and of L5 the player gestures, channel card, Quick Guide, last channel and Picture in Picture on leaving the app, on both paths (no Now Playing or AirPlay switch yet). At home the player reads the tuner directly and carries on through Plex when that fails (§2.2). The Plex path is timed against the home server (§1.3) and the direct path on BeastNAS (§4.1); L0, the direct path's phone receipt (L4b), the §7.1 test sheet and the L2 scroll trace have not been run on a phone. Scope: the Live TV tab of Marquee for iPhone (iOS 27): guide, channel surfing, live playback and DVR. It works with any source Plex Live TV supports and is tuned first for LumaTuner, the LumaTV plugin that shares the LG TV's antenna tuner as a one-tuner HDHomeRun on port 5004.
+Status: decided. Built: L1, L2, L3, L4a, L4b and L6, and of L5 the player gestures, channel card, Quick Guide, last channel and Picture in Picture on leaving the app, on both paths (no Now Playing or AirPlay switch yet). At home the player reads the tuner directly and carries on through Plex when that fails (§2.2). The Plex path is timed against the home server (§1.3) and the direct path on a Linux machine beside it (§4.1); L0, the direct path's phone receipt (L4b), the §7.1 test sheet and the L2 scroll trace have not been run on a phone. Scope: the Live TV tab of Marquee for iPhone (iOS 27): guide, channel surfing, live playback and DVR. It works with any source Plex Live TV supports and is tuned first for LumaTuner, the LumaTV plugin that shares the LG TV's antenna tuner as a one-tuner HDHomeRun on port 5004.
 
 Source key used in citations:
 
@@ -140,10 +140,10 @@ The engine's `ByteRangeSource`/`HTTPRangeSource` need 206 range responses (E ENG
 3. **Video.** MPEG-2 in software with slice threads (count set by L0); H.264 and HEVC through VideoToolbox. Decoding starts at a sequence header and intra picture; leading open-GOP pictures (T tuner-slates.md:28-29) and frames flagged corrupt are dropped.
 4. **Deinterlace.** SD stations are 720×480i, HD 1280×720p59.94, the fallback slate 1080i (T tuner-slates.md:12-13, 41-43). Interlaced frames go through `bwdif` (CPU) or `hwupload` + `yadif_videotoolbox` (Metal; both are in the engine's FFmpeg build, E build-ffmpeg.sh:37-57); L0 picks one. Output 59.94 fields-as-frames for sports-grade motion unless L0 shows the cost is too high, then 29.97. The filter graph is rebuilt when the picture's size, rate or scan changes (slate to station). Frames leave as IOSurface-backed NV12 `CVPixelBuffer`s in `CMSampleBuffer`s.
 5. **Audio.** AC-3 and E-AC-3 (E-AC-3 untested on the tuner, T tuner-slates.md:56-57), AAC and MPEG audio decode, then `swresample` to stereo Float32 48 kHz. The fixed output format means a station switching between 5.1 and 2.0 never flushes the renderer. Extra audio PIDs (second language, description) become an audio menu.
-6. **Captions.** EIA-608 pairs from the MPEG-2 picture user data (A/53, exposed by libavcodec as frame side data) through FFmpeg's `ccaption` decoder into the player's existing `TextCue` overlay (PB PlaybackSupport.swift:45-49).
+6. **Captions.** EIA-608 pairs from the MPEG-2 picture user data (A/53, exposed by libavcodec as frame side data) through FFmpeg's closed-caption decoder into the player's existing `TextCue` overlay (PB PlaybackSupport.swift:45-49).
 7. **Jitter buffer.** Compressed packets wait in a buffer; video decodes about 100 ms ahead of display. Target depth J starts at 0.30 s, grows ×1.5 on every underrun up to 1.5 s, and shrinks 10 % a minute without underruns back to 0.30 s. This follows SiliconDust's client rules: time-based initial buffering from the first data, a jitter buffer larger than the initial buffer, clock adjusted to the stream (https://info.hdhomerun.com/info/http_api).
 8. **Start.** The first decoded picture is enqueued at once with `DisplayImmediately`, so the slate (or the station's first frame) appears as a still. In the stream the station's video leads its own presentation time by 0.46-1.0 s and audio by 0.2-0.3 s (T tuner-slates.md:28-29), so audio for the first picture arrives later than the picture. The synchronizer starts at rate 1 when buffered audio reaches the first picture's time plus J; motion and sound start together [INFERENCE: 0.5-1.0 s after the first still]. A stream with no audio within 0.5 s (slates may be silent [INFERENCE]) runs on the video clock alone.
-9. **Clock.** `LiveClockServo` compares buffered seconds with J: rate 0.995-1.005 for small errors, 0.98-1.02 beyond 0.5 s, with the audio renderer's time-pitch algorithm keeping voices natural. More than 2 s off re-anchors (drop to the newest picture and restart the clock). An underrun sets rate 0, keeps the picture, and resumes at J.
+9. **Clock.** `ClockServo` compares buffered seconds with J: rate 0.995-1.005 for small errors, 0.98-1.02 beyond 0.5 s, with the audio renderer's time-pitch algorithm keeping voices natural. More than 2 s off re-anchors (drop to the newest picture and restart the clock). An underrun sets rate 0, keeps the picture, and resumes at J.
 10. **Channel change.** The new request goes out first (same-client takeover, T stream.rs:409); the old task is cancelled when the new response's headers arrive. Decoders are flushed, not closed; the filter graph stays if the shape matches; renderers flush while keeping the displayed image, so the old channel's last frame stays until the slate replaces it.
 11. **Background.** With PiP: unchanged. Without PiP: audio continues, video packets are dropped, and decoding resumes at the next intra picture on return.
 12. **End of input.** Queued pictures and sound finish before the stream reports ended. Finite input starts or resumes with the data remaining rather than waiting for the jitter target; natural completion is not an underrun. Paused playback waits for resume before ending.
@@ -212,7 +212,6 @@ public struct HDHomeRunClient: Sendable {           // discover.json, lineup.jso
 public enum LiveRoute: Sendable { case direct(URL), plex }
 public struct LiveRouteDecider { public func route(_ channel: LiveChannel, _ context: RouteContext) -> LiveRoute }
 public actor GuideCache { /* disk JSON per DVR; 3 h window first, then 24 h; re-anchored to now on read */ }
-public struct LiveClockServo { public mutating func rate(buffered: Double, target: Double) -> Double }
 
 // Packages/MarqueeLive — depends on the engine's FFmpeg product
 @MainActor public final class LiveStreamPlayer {
@@ -268,7 +267,7 @@ Direct path on LumaTuner; targets are from tap, measured times from the request.
 | Never-seen channel | Slate held up to 4 s | 30.1: slate at 3.35 s, no station within 20 s | `shape_wait` (T stream.rs:264-268); R4 removes it |
 | Plex path, for comparison | 2.95 s to playing; change 2.9-3.1 s | | O |
 
-The measured column is LiveEngine on BeastNAS (Linux) with a clock-only output in place of the phone's layers, on the live tuner and on its captures replayed at their recorded arrival times; the phone's own numbers are L4b's receipt. Station picture and playing per channel: 2.1 2.60 / 3.67 s, 5.1 1.92 / 2.81, 11.11 3.65 / 4.28 (1080i), 46.1 2.10 / 3.32 (1080i), 34.4 2.40 / 2.61 (H.264 640×480i, no slate), 2.2 3.60 / 4.56, 36.1 3.16 / 3.95, 69.1 5.31 / 6.12 (1080i), 17.1 2.47 / 3.62, 63.1 1.53 / 2.52. Live change 2.1 → 5.1: connected 0.39 s, slate 1.04 s, picture 3.54 s, playing 4.67 s, no drops.
+The measured column is LiveEngine on a Linux machine with a clock-only output in place of the phone's layers, on the live tuner and on its captures replayed at their recorded arrival times; the phone's own numbers are L4b's receipt. Station picture and playing per channel: 2.1 2.60 / 3.67 s, 5.1 1.92 / 2.81, 11.11 3.65 / 4.28 (1080i), 46.1 2.10 / 3.32 (1080i), 34.4 2.40 / 2.61 (H.264 640×480i, no slate), 2.2 3.60 / 4.56, 36.1 3.16 / 3.95, 69.1 5.31 / 6.12 (1080i), 17.1 2.47 / 3.62, 63.1 1.53 / 2.52. Live change 2.1 → 5.1: connected 0.39 s, slate 1.04 s, picture 3.54 s, playing 4.67 s, no drops.
 
 Soak, 30 min live on 2.1 (MPEG-2 1280×720p, AC-3 5.1 mixed to stereo): no underruns or re-anchors, J held at 0.30 s, buffer 0.29-0.37 s, rate 1.000-1.001, 29 of 107,011 pictures dropped (0.03 %), resident memory 56 MB after the first minute, 60 MB at most, 38 MB at the end.
 
@@ -311,7 +310,7 @@ The app works without any of these; each makes it faster or clearer.
 - **R7 Slate PES length.** Set `PES_packet_length` on the slate's video PES packets. With 0 (unbounded), FFmpeg's mpegts demuxer releases a picture only when the next PES starts, and the slate sends two pictures a second, so its first picture shows at 0.61-0.79 s although its bytes arrive by about 0.2 s (O).
 
 - **Q1** Does any station broadcast E-AC-3? The tuner's E-AC-3 path is untested (T tuner-slates.md:56-57); the app decodes both. Answer: none seen; the 10 stations measured all send AC-3 (O).
-- **Q2** The tuner tells clients apart by address (`take(peer: IpAddr)`, T stream.rs:409). A phone on Tailscale reaching the LAN through BeastNAS's subnet route may arrive with BeastNAS's address, the same as the Plex server's, and take over a Plex recording instead of being refused [INFERENCE: depends on the subnet router's address translation]. Direct is used on the home network only (§2.2 rule 2).
+- **Q2** The tuner tells clients apart by address (`take(peer: IpAddr)`, T stream.rs:409). A phone on Tailscale reaching the LAN through a home server's subnet route may arrive with that server's address, the same as the Plex server's, and take over a Plex recording instead of being refused [INFERENCE: depends on the subnet router's address translation]. Direct is used on the home network only (§2.2 rule 2).
 - **Q3** Does any station broadcast 1080i? Only the fallback slate is 1080i (T tuner-slates.md:41-43); 1080i MPEG-2 is the expensive software case, and L0 tests it either way (E ENGINE.md:186). Answer: yes, 11.11, 46.1 and 69.1 (O).
 - **Q4** Should the TV go back to its previous channel after a phone stream? Streaming moves the TV's last channel (T capture.md:115), so the TV's own Live TV later opens on what the phone watched.
 
@@ -455,21 +454,9 @@ Per M DESIGN.md:444-458:
 - Away from home: plays through Plex; the status label says so once.
 - Loading: skeleton rows in list and grid, never a full-screen spinner.
 
-## 7. Slices
+## 7. Acceptance
 
-Order: L0 → L1 → L2 ∥ L3 ∥ L4a → L4b → L5 ∥ L6 ∥ L7. Each slice carries tests for what it changes.
-
-| Slice | Owns | Acceptance |
-|---|---|---|
-| L0 Measure | `Packages/MarqueeLive/Bench` (spike, not shipped) | On the oldest supported iPhone: MPEG-2 720×480i and 1080i decode with `bwdif` and with `yadif_videotoolbox`, at 59.94 and 29.97 output; frame rate, CPU and energy from Instruments; the choice written into §3.2. Uses a recorded TS sample; a new capture from the TV takes its only tuner and needs nphil's OK |
-| L1 Core | `Packages/MarqueeCore/Sources/MarqueeCore/Live/*` and tests; Live fixtures in `App/Testing/FakePlex.swift` | Anonymised fixtures of every §1.1 response parse; §1.2 joins hold; one decider test per §2.2 rule; servo and guide-cache re-anchoring tested with a fake clock |
-| L2 Guide | `App/Screens/LiveTV/*` (list, time strip, grid layout, cells, programme sheet); tab entry in `RootView` with that file's owner | No hitches in an Instruments scroll trace over a 24 h guide; AX sizes switch to the list; VoiceOver labels; theme switch recolours live |
-| L3 Plex path | `App/Player/Live/LiveSource.swift`, `PlexLiveSource.swift`, live chrome | Every channel plays through Plex; channel change works; closing sends the stopped timeline and `/livetv/sessions` empties |
-| L4a Renderer | `Packages/MarqueeLive/*` | Plays a recorded LumaTuner TS fixture with slates and a slate-to-station shape change; servo test with a fake clock; flat memory over 30 min |
-| L4b Direct | `App/Player/Live/DirectLiveSource.swift`, decider wiring, refusals, recording guard | §4.1 budget met on the phone (diagnostics lines in the receipt); refusal messages; guard releases before a recording |
-| L5 Surfing | Player gestures, channel card, Quick Guide, last channel, PiP, Now Playing, AirPlay switch | LT4-LT11 |
-| L6 DVR | Programme sheet actions, `App/Screens/LiveTV/Recordings*` | LT15-LT16; record glyphs follow the server |
-| L7 Captions and audio | 608 overlay, audio track menu | LT17-LT18 |
+Captions and the audio track menu on the direct path (LT17, LT18) are not built; neither are the controls for them in §5.
 
 ### 7.1 On-phone test sheet
 

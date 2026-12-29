@@ -3,12 +3,12 @@
 Behaviour only (clean room): TV-side rows come from the TV app's user-facing strings and docs, never its code.
 
 ## Legend
-- **Done**: implemented in the iPhone app; hardware acceptance is recorded separately in `docs/DEVICE-TEST.md` and the request backlog in `docs/PLAN.md`.
+- **Done**: implemented in the iPhone app; hardware acceptance is recorded separately in `docs/DEVICE-TEST.md` and open work is in `docs/PLAN.md`.
 - **Partial**: some of it exists; the gap is named.
 - **Missing**: no iPhone code found.
 - **N/A**: does not apply on a phone (D-pad navigation etc.).
 
-Plex/Bazarr API column: Plex endpoints marked `[code]` are already used by the iPhone app. Endpoints marked `[INFERENCE]` are not yet used in the iPhone code and must be checked against the Plex or Bazarr API docs before building.
+API column: endpoints marked `[code]` are used by the iPhone app.
 
 ## 1. Browse
 | Feature | Status | Behaviour (plain English) | API |
@@ -56,9 +56,10 @@ Plex/Bazarr API column: Plex endpoints marked `[code]` are already used by the i
 | Scrub speed (fine/half/quarter) | Done | Drag up or down to scrub slower. | local |
 | Scrub preview thumbnails | Done | Thumbnail while scrubbing. | BIF trickplay [code] |
 | Playback speed 0.5x–2x | Done | More menu › Speed: 0.5×, 0.75×, Normal, 1.25×, 1.5×, 1.75×, 2×; back to Normal for each new item; pitch kept. | local (`AVPlayer.defaultRate`) |
-| Quality picker in player | Done | More menu › Quality (Original, 20, 12, 8, 4, 2 Mbps); "Original · Converted" while the server re-encodes. Picking one also sets the default. | `maxVideoBitrate`, `videoResolution` on transcode |
+| Quality picker in player | Done | More menu › Quality (Auto, the default, then Original, 20, 12, 8, 4, 2 Mbps); Auto adapts to the measured link (`docs/adaptive-playback.md`); "Original · Converted" while the server re-encodes. Picking one also sets the default. | `maxVideoBitrate`, `videoResolution` on transcode |
 | Default quality ceiling (Settings) | Done | Video & Playback › Default Quality; Forced Direct Play reads "original quality". | local setting |
 | Normalize loudness / Boost dialog (Plex Pass) | Done | More › Audio Enhancements toggles, shown only for a Plex Pass server; each reason they cannot apply is shown. The server reworks the sound on a copy of the video; on-device processing is not used because AVPlayer gives no audio tap on HLS streams. | `boostDialog=1`, `normalizeLoudness=1` on transcode; `Stream.canNormalizeLoudness` |
+| Mini player | Done | A film, episode or live channel minimises to a bar above the tab bar and keeps playing (DESIGN §8.6.1). | local |
 | Stats for Nerds | Done | Route, stream and bitrate overlay. | local [code] |
 | Playback Info sheet | Done | Route, subtitle track, bitrate, frame rate. | local [code] |
 | AirPlay / Picture in Picture | Done | AirPlay in the top row, with the PiP button beside it where the row is wide enough and in More upright; leaving the app while a film or a live channel plays starts PiP; AirPlay stream handling. | AVKit [code] |
@@ -120,6 +121,7 @@ Plex/Bazarr API column: Plex endpoints marked `[code]` are already used by the i
 | Trailers auto-play | Done | Settings › Video & Playback › Play Trailers Automatically, on by default, per profile. After 2 s on a movie's or show's page its trailer plays in the hero with sound, once, from a file the iPhone plays untouched; no watch state is written. Titles in Discover play one too. Without a trailer in the library, Plex's online one plays, else one from YouTube (below). A mute button and full screen on a tap. It waits in Low Power Mode, with Reduce Motion, on cellular or in Low Data Mode, while the app is inactive, the hero is scrolled off or the player is open; the sound follows the silent switch and mixes with other apps, and a trailer is silent over audio already playing. | `/library/metadata/{key}/extras`, part file [code] |
 | Favourite libraries | Done | Settings › Favorite Libraries: switched-off libraries leave Home's shelves and the Library title menu; one always stays on. | local |
 | Privacy / consent (crash, product reports) | N/A | Nothing goes to Plex or a third party, so there is no consent to ask for. Diagnostic Logs sends only to the owner's own ntfy server and is off until set up; Delete All Local Data covers what is stored on the phone. | none (local) |
+| Backup & Sync | Done | An encrypted backup file of settings and integrations, by hand or automatically, restorable on an iPhone or the Android app. | local [code] |
 | Delete all local data | Done | Settings › Delete All Local Data, after a confirmation: signs out and removes Keychain items, preferences, themes, cached artwork and guide data; the sign-in screen says what happened. | local |
 | Appearance | Done | Settings › Appearance: Theme (theme picker), Tab Bar, Header Style, Scroll Indicators. | local [code] |
 | Diagnostic logs | Done | Settings › Integrations › Diagnostic Logs: the app's log to the owner's ntfy topic, live or as Report a Problem with a screenshot and the journal; off until a server and topic are set. | ntfy `POST /<topic>`, `PUT` attachment [code] |
@@ -158,7 +160,5 @@ Plex/Bazarr API column: Plex endpoints marked `[code]` are already used by the i
 ## Summary counts
 Count the status column: `grep -c '| Done |' docs/PARITY.md` (likewise `Partial`, `Missing`, `N/A`).
 
-## Gaps
-- The TV's docs/ folder, CHANGELOG and player-submenus doc were not read. Rows rest on the locale strings and the iPhone's own spec. Mark rows as Unverified until those are read.
-- The Plex and Bazarr endpoints marked [INFERENCE] are not confirmed against their API docs. Check them before build work.
-- SpeechDock's API is read from the service's own source: `POST /api/alignment/windows`, protocol 1.
+## Sources
+Rows rest on the TV app's user-facing strings and the iPhone's own spec. SpeechDock's API is read from the service's own source: `POST /api/alignment/windows`, protocol 1.
