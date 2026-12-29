@@ -21,7 +21,7 @@ struct DiagnosticsView: View {
         List {
             Section {
                 LabeledContent("Server") {
-                    TextField("Server", text: $server, prompt: Text(verbatim: "https://ntfy.nateshome.net").foregroundStyle(theme.ink3))
+                    TextField("Server", text: $server, prompt: Text(verbatim: "https://ntfy.example.com").foregroundStyle(theme.ink3))
                         .keyboardType(.URL)
                         .textContentType(.URL)
                         .textInputAutocapitalization(.never)

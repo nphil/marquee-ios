@@ -105,6 +105,8 @@ struct MRayTriviaCard: View {
     let surface: Color
     /// It stands in a list, which may have it below the fold.
     var scrolls = false
+    /// A person's sheet stands over it.
+    var covered = false
     @Environment(AppSession.self) private var session
     @Environment(\.theme) private var theme
     @State private var index = 0
@@ -114,6 +116,8 @@ struct MRayTriviaCard: View {
         let fact: MRayTrivia
         let inView: Bool
     }
+
+    private var inView: Bool { (scrolledIn || !scrolls) && !covered }
 
     var body: some View {
         let shown = min(index, facts.count - 1)
@@ -169,8 +173,8 @@ struct MRayTriviaCard: View {
             .accessibilityIdentifier("mray.trivia")
             .onScrollVisibilityChange(threshold: 0.8) { scrolledIn = $0 }
             .onChange(of: facts) { index = 0 }
-            .task(id: Reading(fact: fact, inView: scrolledIn || !scrolls)) {
-                guard scrolledIn || !scrolls, (try? await Task.sleep(for: MRayTrivia.readingTime)) != nil else { return }
+            .task(id: Reading(fact: fact, inView: inView)) {
+                guard inView, (try? await Task.sleep(for: MRayTrivia.readingTime)) != nil else { return }
                 session.mray.read(fact)
             }
         }
