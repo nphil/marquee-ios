@@ -140,7 +140,6 @@ SECONDS = {
     "RemoteScreenshotTests/testMiniBarSwipe": 45,
     "RemoteScreenshotTests/testMiniBarTap": 49,
     "RemoteScreenshotTests/testRemoteDawn": 44,
-    "RemoteScreenshotTests/testRemoteHiddenAwayAndWhenPresenceUnknown": 83,
     "RemoteScreenshotTests/testRemoteRosePine": 43,
     "RemoteScreenshotTests/testSettingsSwitch": 49,
     "ScreenshotTests/testAccessibilitySettings": 34,

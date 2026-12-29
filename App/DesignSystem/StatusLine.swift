@@ -21,6 +21,25 @@ struct StatusLine: View {
     }
 }
 
+/// The panel of a notice that stands over a list, pinned to its top edge.
+private struct BannerPanel: ViewModifier {
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        content
+            .background(theme.glass, in: shape)
+            .overlay { shape.strokeBorder(theme.edge, lineWidth: 1) }
+            .shadow(color: theme.mode == .light ? theme.ink.opacity(0.08) : .clear, radius: 2, y: 2)
+            .padding(.horizontal, Space.inset)
+            .padding(.vertical, Space.s2)
+    }
+}
+
+extension View {
+    func bannerPanel() -> some View { modifier(BannerPanel()) }
+}
+
 struct ProblemLine: View {
     let text: String
     @Environment(\.theme) private var theme

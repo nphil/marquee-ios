@@ -266,7 +266,6 @@ struct OfflineBanner: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
         HStack(spacing: Space.s3) {
             Image(systemName: "wifi.slash")
                 .foregroundStyle(theme.ink2)
@@ -290,11 +289,7 @@ struct OfflineBanner: View {
         .padding(.leading, Space.s4)
         .padding(.trailing, Space.s2)
         .padding(.vertical, Space.s1)
-        .background(theme.glass, in: shape)
-        .overlay { shape.strokeBorder(theme.edge, lineWidth: 1) }
-        .shadow(color: theme.mode == .light ? theme.ink.opacity(0.08) : .clear, radius: 2, y: 2)
-        .padding(.horizontal, Space.inset)
-        .padding(.vertical, Space.s2)
+        .bannerPanel()
     }
 
     /// "just now", "12 min ago", "3 h ago".

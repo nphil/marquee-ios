@@ -15,6 +15,21 @@ final class DiagnosticsScreenshotTests: XCTestCase {
         XCTAssertTrue(label(containing: "with the log attached", in: app).waitForExistence(timeout: 15))
     }
 
+    /// A report that did not go out says so in sight, and can be sent again.
+    @MainActor
+    func testReportThatFailsSaysSo() throws {
+        let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine",
+                         arguments: ["-marquee.fakeServerList", "YES", "-marquee.uitest.emptyDirectory", "YES",
+                                     "-marquee.uitest.ntfy", "https://ntfy.local/down"], waitingFor: "Servers")
+        tap("discovery.sendLogs", in: app)
+        tap("report.send", in: app)
+        let problem = label(containing: "The server answered with an error (500)", in: app)
+        XCTAssertTrue(problem.waitForExistence(timeout: 15), "The failure is not shown")
+        XCTAssertTrue(problem.isHittable, "The failure is out of sight")
+        XCTAssertTrue(element("report.send", in: app).isEnabled, "The report cannot be sent again")
+        try snap("diagnostics-06-failed-rose-pine")
+    }
+
     @MainActor
     func testDiagnosticLogsAndReport() throws {
         let app = try diagnosticsSetUp(mode: "dark", suffix: "rose-pine")
@@ -28,7 +43,9 @@ final class DiagnosticsScreenshotTests: XCTestCase {
         enter("The intro kept playing after the countdown.", into: note)
         try snap("diagnostics-04-report-rose-pine")
         tap("report.send", in: app)
-        XCTAssertTrue(label(containing: "Sent as report", in: app).waitForExistence(timeout: 15), "The report was not sent")
+        let sent = label(containing: "Sent as report", in: app)
+        XCTAssertTrue(sent.waitForExistence(timeout: 15), "The report was not sent")
+        XCTAssertTrue(sent.isHittable, "The result is out of sight")
         try snap("diagnostics-05-sent-rose-pine")
     }
 }

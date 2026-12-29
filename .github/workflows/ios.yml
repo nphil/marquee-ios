@@ -596,7 +596,7 @@ jobs:
               -only-testing:MarqueeUITests/PlayerScreenshotTests/testFindSubtitlesFromBazarr \
               -only-testing:MarqueeUITests/PlayerScreenshotTests/testFindSubtitlesFromBazarrInLightTheme \
               -only-testing:MarqueeUITests/PlayerAccessibilityScreenshots/testFindSubtitles \
-              -only-testing:MarqueeUITests/SubtitleStyleMenuScreenshots \
+              -only-testing:MarqueeUITests/SubtitleStylePlayerScreenshots \
               -only-testing:MarqueeUITests/SubtitleAppearanceScreenshots \
               -only-testing:MarqueeUITests/AccountAccessibilityScreenshots/testSubtitleAppearance \
               -only-testing:MarqueeUITests/HeaderScreenshotTests/testAlphabetRailRosePine \

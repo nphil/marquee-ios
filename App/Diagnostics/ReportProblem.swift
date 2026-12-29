@@ -115,9 +115,11 @@ struct ReportProblemView: View {
 
     @Environment(AppSession.self) private var session
     @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var note = ""
     @State private var includesScreenshot = true
     @State private var phase = Reporter.Phase.idle
+    @FocusState private var writing: Bool
 
     var body: some View {
         NavigationStack {
@@ -125,6 +127,7 @@ struct ReportProblemView: View {
                 Section {
                     TextField("Note", text: $note, prompt: Text("What went wrong? (optional)").foregroundStyle(theme.ink3), axis: .vertical)
                         .lineLimit(3...8)
+                        .focused($writing)
                         .accessibilityIdentifier("report.note")
                 } footer: {
                     Text("A few words on what happened, and roughly when, help most.")
@@ -160,12 +163,14 @@ struct ReportProblemView: View {
                 } header: {
                     Text("Sent with the report")
                 } footer: {
-                    status
-                        .accessibilityIdentifier("report.status")
+                    Text(destination)
+                        .foregroundStyle(theme.ink2)
                 }
                 .listRowBackground(theme.sheet)
             }
             .themedList(theme)
+            .safeAreaInset(edge: .top, spacing: 0) { outcome }
+            .animation(Motion.spring(reduceMotion: reduceMotion), value: phase)
             .navigationTitle("Report a Problem")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -185,22 +190,36 @@ struct ReportProblemView: View {
         .interactiveDismissDisabled(phase == .sending)
     }
 
+    /// What becomes of the report stands over the list, not at its end: there the screenshot pushed it out of sight, and
+    /// a report that did not go out looked like one that did.
     @ViewBuilder
-    private var status: some View {
-        switch phase {
-        case .idle:
-            Text(destination)
-                .foregroundStyle(theme.ink2)
-        case .sending:
-            Text("Sending…")
-                .foregroundStyle(theme.ink2)
-        case .sent(let id, let attached):
-            StatusLine(
-                symbol: "checkmark.circle.fill", tint: theme.positive,
-                text: attached ? "Sent as report \(id), with the log attached." : "Sent as report \(id). The server takes no attachments, so the log's last part went as messages."
-            )
-        case .failed(let text):
-            ProblemLine(text: text)
+    private var outcome: some View {
+        if phase != .idle {
+            Group {
+                switch phase {
+                case .idle:
+                    EmptyView()
+                case .sending:
+                    HStack(spacing: Space.s2) {
+                        ProgressView()
+                        Text("Sending…")
+                            .foregroundStyle(theme.ink2)
+                    }
+                case .sent(let id, let attached):
+                    StatusLine(
+                        symbol: "checkmark.circle.fill", tint: theme.positive,
+                        text: attached ? "Sent as report \(id), with the log attached." : "Sent as report \(id). The server takes no attachments, so the log's last part went as messages."
+                    )
+                case .failed(let text):
+                    ProblemLine(text: text)
+                }
+            }
+            .textRole(.label)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Space.s4)
+            .padding(.vertical, Space.s3)
+            .bannerPanel()
+            .accessibilityIdentifier("report.status")
         }
     }
 
@@ -210,6 +229,7 @@ struct ReportProblemView: View {
     }
 
     private func send() {
+        writing = false
         phase = .sending
         let shot = includesScreenshot ? screenshot : nil
         let note = note
