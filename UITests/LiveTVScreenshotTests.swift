@@ -195,20 +195,17 @@ extension XCTestCase {
         }
         try snap("livetv-13-player-\(suffix)")
 
-        raiseLiveControls(in: app)
-        tap("liveplayer.guide", in: app)
+        tapLiveControl("liveplayer.guide", in: app)
         waitFor("liveplayer.quickguide", in: app)
         try snap("livetv-14-quickguide-\(suffix)")
         tap("liveplayer.recent.ch-0701", in: app)
         XCTAssertTrue(element("liveplayer.quickguide", in: app).waitForNonExistence(timeout: 5), "The Quick Guide stayed open")
 
-        raiseLiveControls(in: app)
-        tap("liveplayer.next", in: app)
+        tapLiveControl("liveplayer.next", in: app)
         XCTAssertTrue(pause.waitForExistence(timeout: 10), "The next channel did not play")
         try snap("livetv-15-next-\(suffix)")
 
-        raiseLiveControls(in: app)
-        pause.tap()
+        tapLiveControl("liveplayer.playPause", in: app)
         let play = app.buttons.matching(NSPredicate(format: "identifier == 'liveplayer.playPause' AND label == 'Play'")).firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 5), "The stream did not pause")
         XCTAssertTrue(element("liveplayer.goLive", in: app).exists, "LIVE did not offer the way back to live")
@@ -235,5 +232,17 @@ extension XCTestCase {
         XCTAssertTrue(pause.waitForNonExistence(timeout: 6), "The live player's controls did not fade")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
         XCTAssertTrue(pause.waitForExistence(timeout: 3), "The live player's controls did not come back")
+    }
+
+    /// Taps a control of the playing live player. Finding one takes one of the 3 s the controls stay, or more at the
+    /// large text sizes, and a tap after them lands on the picture. So this sees where it stands, lets the controls
+    /// fade, and taps there as soon as they are back.
+    @MainActor
+    func tapLiveControl(_ identifier: String, in app: XCUIApplication) {
+        raiseLiveControls(in: app)
+        let place = element(identifier, in: app).frame
+        XCTAssertTrue(element("liveplayer.playPause", in: app).waitForNonExistence(timeout: 6), "The live player's controls did not fade")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX, dy: place.midY)).tap()
     }
 }

@@ -46,10 +46,7 @@ final class MiniPlayerTests: XCTestCase {
         open(tab: "Live TV", title: "Live TV", in: app)
         tap("livetv.row.ch-0201", in: app)
         waitFor("liveplayer", in: app)
-        // The controls fade 3 s after the channel plays and a tap on the picture toggles them, so a tap
-        // guessed from a missed wait can hide them. This waits for them to fade and brings them back.
-        raiseLiveControls(in: app)
-        tap("liveplayer.minimise", in: app)
+        tapLiveControl("liveplayer.minimise", in: app)
         let bar = element("miniplayer", in: app)
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "Minimising left no bar")
         XCTAssertTrue(element("liveplayer", in: app).waitForNonExistence(timeout: 10), "The live player stayed on screen")

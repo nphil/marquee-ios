@@ -29,8 +29,6 @@ final class LiveDirectScreenshotTests: XCTestCase {
         pause.tap()
         let goLive = element("liveplayer.goLive", in: app)
         XCTAssertTrue(goLive.waitForExistence(timeout: 3), "Pause did not leave live")
-        // The controls stay up while paused: the time to see where skip back stands.
-        let skipBack = element("liveplayer.skipBack", in: app).frame
         try snap("livetv-direct-03-paused-rose-pine")
         goLive.tap()
         // LIVE has to go while the controls are still up, and one snapshot of the screen answers for both.
@@ -39,11 +37,7 @@ final class LiveDirectScreenshotTests: XCTestCase {
         while frame(of: "liveplayer.goLive", in: screen) != nil, Date() < deadline { screen = try app.snapshot() }
         XCTAssertNil(frame(of: "liveplayer.goLive", in: screen), "LIVE did not go back to live")
         XCTAssertNotNil(frame(of: "liveplayer.playPause", in: screen), "LIVE did not go back to live")
-        // Brought back, the controls fade after 3 s. A lookup takes one of them or more, so skip back is tapped where
-        // it stood.
-        XCTAssertTrue(pause.waitForNonExistence(timeout: 6), "The live player's controls did not fade")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: skipBack.midX, dy: skipBack.midY)).tap()
+        tapLiveControl("liveplayer.skipBack", in: app)
         XCTAssertTrue(goLive.waitForExistence(timeout: 5), "Skip back did not go back in the buffer")
         try snap("livetv-direct-04-behind-rose-pine")
     }
