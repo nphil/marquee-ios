@@ -142,6 +142,8 @@ extension XCTestCase {
         pop(to: "Movies", in: app)
         let field = openSearch(in: app)
         field.typeText("Camin")
+        // Search opened from Movies looks among the movies; this is a show.
+        app.segmentedControls.buttons["All"].firstMatch.tap()
         waitFor("search.result.201", in: app)
         tap("search.result.201", in: app)
         waitFor("detail.title", in: app)
