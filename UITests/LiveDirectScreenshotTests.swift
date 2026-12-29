@@ -29,19 +29,20 @@ final class LiveDirectScreenshotTests: XCTestCase {
         pause.tap()
         let goLive = element("liveplayer.goLive", in: app)
         XCTAssertTrue(goLive.waitForExistence(timeout: 3), "Pause did not leave live")
+        // The controls stay up while paused: the time to see where skip back stands.
+        let skipBack = element("liveplayer.skipBack", in: app).frame
         try snap("livetv-direct-03-paused-rose-pine")
         goLive.tap()
-        XCTAssertTrue(goLive.waitForNonExistence(timeout: 5), "LIVE did not go back to live")
-        // LIVE rearms the 3 s fade, so the controls are left to fade and brought back. One snapshot of the
-        // screen then answers for skip back and LIVE together, and skip back is tapped where it stood: each
-        // further lookup takes over a second of the 3 s on the CI runner.
+        // LIVE has to go while the controls are still up, and one snapshot of the screen answers for both.
+        var screen = try app.snapshot()
+        let deadline = Date().addingTimeInterval(10)
+        while frame(of: "liveplayer.goLive", in: screen) != nil, Date() < deadline { screen = try app.snapshot() }
+        XCTAssertNil(frame(of: "liveplayer.goLive", in: screen), "LIVE did not go back to live")
+        XCTAssertNotNil(frame(of: "liveplayer.playPause", in: screen), "LIVE did not go back to live")
+        // Brought back, the controls fade after 3 s. A lookup takes one of them or more, so skip back is tapped where
+        // it stood.
         XCTAssertTrue(pause.waitForNonExistence(timeout: 6), "The live player's controls did not fade")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        // The tap counts once the double-tap window has passed.
-        XCTAssertTrue(pause.waitForExistence(timeout: 3), "The live player's controls did not come back")
-        let controls = try app.snapshot()
-        let skipBack = try XCTUnwrap(frame(of: "liveplayer.skipBack", in: controls), "The live player's controls did not come back")
-        XCTAssertNil(frame(of: "liveplayer.goLive", in: controls), "LIVE did not go back to live")
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: skipBack.midX, dy: skipBack.midY)).tap()
         XCTAssertTrue(goLive.waitForExistence(timeout: 5), "Skip back did not go back in the buffer")
         try snap("livetv-direct-04-behind-rose-pine")
