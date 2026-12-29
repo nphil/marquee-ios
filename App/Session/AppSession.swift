@@ -148,7 +148,10 @@ final class AppSession {
         bazarr = BazarrSettings(storage: storage, transport: transport)
         arr = ArrSettings(storage: storage, transport: transport)
         homelabber = HomeLabberSettings(storage: storage, transport: transport, downloads: downloads)
-        mray = MRayCenter(storage: storage, transport: transport)
+        mray = MRayCenter(
+            storage: storage, transport: transport,
+            readFile: FakePlex.isActive ? nil : .applicationSupportDirectory.appending(path: "mray-read.json")
+        )
         trailers = TrailerCenter(storage: storage, transport: transport)
         seerr = SeerrSettings(storage: storage)
         nzbget = NZBGetSettings(storage: storage, transport: transport)
@@ -366,8 +369,7 @@ final class AppSession {
     /// artwork, the guide cache and URL caches. Themes are reset by the caller, which owns them.
     func deleteAllLocalData() async {
         signOut()
-        mray.setOn(false)
-        mray.save(nil)
+        mray.eraseAll()
         trailers.setOn(false)
         trailers.save(nil)
         storage.eraseAll()

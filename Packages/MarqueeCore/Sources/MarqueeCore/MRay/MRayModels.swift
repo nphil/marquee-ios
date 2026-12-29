@@ -137,6 +137,11 @@ public struct MRayFace: Sendable, Hashable, Codable, Identifiable {
 }
 
 public struct MRayTrivia: Sendable, Hashable, Codable {
+    /// On screen this long, a fact counts as read.
+    public static let readingTime: Duration = .seconds(3)
+
+    /// The server's number for the fact, to report it as read. Nil from a server that does not number them.
+    public var id: Int?
     public var text: String
     /// `wikipedia`, `fandom`, `reddit`, or `mine` for a line the server's owner wrote.
     public var source: String
@@ -151,10 +156,32 @@ public struct MRayTrivia: Sendable, Hashable, Codable {
         }
     }
 
-    public init(text: String, source: String, url: String? = nil) {
+    public init(id: Int? = nil, text: String, source: String, url: String? = nil) {
+        self.id = id
         self.text = text
         self.source = source
         self.url = url
+    }
+
+    /// A title's list, the best next fact first, without those any screen showed in the last 14 days.
+    static func decode(_ body: Data) throws -> [MRayTrivia] {
+        guard body.count <= MRayScene.maxBytes, let list = try? JSONDecoder().decode(List.self, from: body), list.status != nil else {
+            throw MRayError.notMRay
+        }
+        return Array(list.trivia.filter(\.fresh).compactMap(\.fact).prefix(MRayScene.maxTrivia))
+    }
+
+    private struct List: Decodable {
+        var status: String?
+        var trivia: [MRayScene.Fact]
+
+        enum CodingKeys: String, CodingKey { case status, trivia }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            status = c.string(.status)
+            trivia = c.list(.trivia)
+        }
     }
 }
 
@@ -179,7 +206,7 @@ public struct MRayScene: Sendable, Equatable {
     public static let minConfidence = 0.80
     public static let maxFaces = 5
     public static let maxCast = 40
-    public static let maxTrivia = 2
+    public static let maxTrivia = 12
     public static let maxBytes = 256 * 1024
 
     public init(
@@ -214,16 +241,11 @@ public struct MRayScene: Sendable, Equatable {
         }
         listed.sort { ($0.person.mentioned ? 0 : 1, $0.billing, $0.position) < ($1.person.mentioned ? 0 : 1, $1.billing, $1.position) }
 
-        let trivia = wire.trivia.compactMap { entry -> MRayTrivia? in
-            guard let text = entry.text, !text.isEmpty, let source = entry.source else { return nil }
-            return MRayTrivia(text: text, source: source, url: entry.url)
-        }
-
         var frame = MRaySize(width: 1920, height: 1080)
         if let width = wire.width, let height = wire.height, width > 0, height > 0 { frame = MRaySize(width: width, height: height) }
         return MRayScene(
             status: status, reason: wire.reason, frame: frame, faces: faces,
-            cast: listed.prefix(maxCast).map(\.person), trivia: Array(trivia.prefix(maxTrivia))
+            cast: listed.prefix(maxCast).map(\.person), trivia: Array(wire.trivia.compactMap(\.fact).prefix(maxTrivia))
         )
     }
 
@@ -286,18 +308,19 @@ public struct MRayScene: Sendable, Equatable {
         }
     }
 
-    private struct Fact: Decodable {
-        var text: String?
-        var source: String?
-        var url: String?
+    /// A line of trivia, in a scene or in a title's list; nil when it cannot be shown.
+    fileprivate struct Fact: Decodable {
+        var fact: MRayTrivia?
+        /// No screen showed it in the last 14 days. A scene does not say.
+        var fresh = true
 
-        enum CodingKeys: String, CodingKey { case text, source, url }
+        enum CodingKeys: String, CodingKey { case id, text, source, url, fresh }
 
         init(from decoder: any Decoder) {
             guard let c = try? decoder.container(keyedBy: CodingKeys.self) else { return }
-            text = c.string(.text)
-            source = c.string(.source)
-            url = c.string(.url)
+            fresh = c.bool(.fresh) ?? true
+            guard let text = c.string(.text), !text.isEmpty, let source = c.string(.source) else { return }
+            fact = MRayTrivia(id: c.int(.id), text: text, source: source, url: c.string(.url))
         }
     }
 }

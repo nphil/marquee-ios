@@ -98,12 +98,22 @@ struct MRayTag: View {
     }
 }
 
-/// The trivia, one fact at a time with its source cited under it; a tap shows the next.
+/// The trivia, one fact at a time with its source cited under it; a tap shows the next. A fact that was in view long
+/// enough to read is reported, and does not come back at the next pause.
 struct MRayTriviaCard: View {
     let facts: [MRayTrivia]
     let surface: Color
+    /// It stands in a list, which may have it below the fold.
+    var scrolls = false
+    @Environment(AppSession.self) private var session
     @Environment(\.theme) private var theme
     @State private var index = 0
+    @State private var scrolledIn = false
+
+    private struct Reading: Equatable {
+        let fact: MRayTrivia
+        let inView: Bool
+    }
 
     var body: some View {
         let shown = min(index, facts.count - 1)
@@ -157,6 +167,12 @@ struct MRayTriviaCard: View {
             )
             .accessibilityHint(facts.count > 1 ? "Shows the next one" : "")
             .accessibilityIdentifier("mray.trivia")
+            .onScrollVisibilityChange(threshold: 0.8) { scrolledIn = $0 }
+            .onChange(of: facts) { index = 0 }
+            .task(id: Reading(fact: fact, inView: scrolledIn || !scrolls)) {
+                guard scrolledIn || !scrolls, (try? await Task.sleep(for: MRayTrivia.readingTime)) != nil else { return }
+                session.mray.read(fact)
+            }
         }
     }
 }

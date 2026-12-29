@@ -25,6 +25,8 @@ final class MRayCenter {
     private enum Event {
         case settings(MRaySettings)
         case moment(MRayMoment)
+        case read(Int)
+        case forget
     }
 
     private(set) var settings: MRaySettings
@@ -38,7 +40,8 @@ final class MRayCenter {
     @ObservationIgnored private let events: AsyncStream<Event>.Continuation
     @ObservationIgnored private var checkTask: Task<Void, Never>?
 
-    init(storage: SessionStorage, transport: any PlexTransport) {
+    /// `readFile` keeps which facts were read; nil keeps it until the app ends.
+    init(storage: SessionStorage, transport: any PlexTransport, readFile: URL?) {
         self.storage = storage
         self.transport = transport
         let saved = storage.mray
@@ -49,6 +52,7 @@ final class MRayCenter {
         // One reader each, for the app's life: the moments stay in order, and the engine's updates end for good
         // with their first reader.
         Task {
+            if let readFile { await engine.remember(in: readFile) }
             await engine.apply(saved)
             for await event in stream {
                 switch event {
@@ -58,6 +62,8 @@ final class MRayCenter {
                 case .moment(.paused(let title, let ms, let cast)): await engine.paused(title, positionMs: ms, ownCast: cast)
                 case .moment(.away): await engine.seeking()
                 case .moment(.closed): await engine.closed()
+                case .read(let fact): await engine.read(fact)
+                case .forget: await engine.forget()
                 }
             }
         }
@@ -74,6 +80,19 @@ final class MRayCenter {
     func report(_ moment: MRayMoment) {
         guard isActive else { return }
         events.yield(.moment(moment))
+    }
+
+    /// A fact was on screen for `MRayTrivia.readingTime`.
+    func read(_ fact: MRayTrivia) {
+        guard isActive, let id = fact.id else { return }
+        events.yield(.read(id))
+    }
+
+    /// Drops the server and what was read, for Delete All Local Data.
+    func eraseAll() {
+        setOn(false)
+        save(nil)
+        events.yield(.forget)
     }
 
     func setOn(_ on: Bool) {

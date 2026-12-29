@@ -1,0 +1,33 @@
+{
+  "status": "ready",
+  "trivia": [
+    {
+      "id": 1,
+      "text": "The film was made under the working title Project Mango, with free software from start to finish.",
+      "source": "wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tears_of_Steel",
+      "fresh": true
+    },
+    {
+      "id": 2,
+      "text": "The Oude Kerk in Amsterdam stands in for the crew’s base.",
+      "source": "reddit",
+      "url": "https://www.reddit.com/r/blender/",
+      "fresh": true
+    },
+    {
+      "id": 3,
+      "text": "This fact was on another screen last night.",
+      "source": "fandom",
+      "url": "",
+      "fresh": false
+    },
+    {
+      "id": 4,
+      "text": "It was the fourth short film of the Blender Foundation, after Elephants Dream, Big Buck Bunny and Sintel.",
+      "source": "fandom",
+      "url": "",
+      "fresh": true
+    }
+  ]
+}

@@ -35,8 +35,10 @@ public actor MRayEngine {
     private var session = MRaySession()
     private var sceneTask: Task<Void, Never>?
     private var prepareTask: Task<Void, Never>?
+    private var triviaTask: Task<Void, Never>?
     private var timer: Task<Void, Never>?
     private var timerDue: Int?
+    private var readFile: URL?
 
     public init(transport: any PlexTransport = URLSessionTransport(), clock: MRayClock = .steady()) {
         self.transport = transport
@@ -46,14 +48,29 @@ public actor MRayEngine {
 
     // MARK: Settings
 
+    /// Where the numbers of the facts read on this device are kept between launches. Call it before `apply`.
+    public func remember(in file: URL) {
+        readFile = file
+        session.readIDs = (try? JSONDecoder().decode(Set<Int>.self, from: Data(contentsOf: file))) ?? []
+    }
+
+    /// Forgets which facts were read.
+    public func forget() {
+        session.readIDs = []
+        if let readFile { try? FileManager.default.removeItem(at: readFile) }
+    }
+
     /// The stored settings, at launch and after any change to the address or token. Sends nothing by itself.
     public func apply(_ settings: MRaySettings) {
         let config = settings.activeConfig
         guard config != client?.config else { return }
         sceneTask?.cancel()
         prepareTask?.cancel()
+        triviaTask?.cancel()
         client = config.map { MRayClient(config: $0, transport: transport) }
+        let readIDs = session.readIDs
         session = MRaySession()
+        session.readIDs = readIDs
         settle([])
     }
 
@@ -100,6 +117,12 @@ public actor MRayEngine {
     public func closed() {
         guard client != nil else { return }
         settle(session.closed(now: clock.now()))
+    }
+
+    /// The fact with this number was on screen for `MRayTrivia.readingTime`: it is not shown again.
+    public func read(_ fact: Int) {
+        guard client != nil else { return }
+        settle(session.read(fact))
     }
 
     // MARK: Running the session
@@ -156,7 +179,41 @@ public actor MRayEngine {
                     DiagHub.emit(.integration, "mray.prepare.failed", ["error": error], level: .notice)
                 }
             }
+        case .trivia(let id, let title):
+            triviaTask?.cancel()
+            triviaTask = Task {
+                do {
+                    let facts = try await client.trivia(item: title)
+                    self.replied(trivia: id, facts)
+                } catch is CancellationError {
+                } catch {
+                    DiagHub.emit(.integration, "mray.trivia.failed", ["error": error], level: .notice)
+                    self.replied(trivia: id, nil)
+                }
+            }
+        case .read(let facts):
+            DiagHub.emit(.integration, "mray.trivia.read", ["facts": facts.map(String.init).joined(separator: ",")])
+            keepRead()
+            Task {
+                do {
+                    try await client.shown(facts)
+                    session.told(facts)
+                } catch {
+                    DiagHub.emit(.integration, "mray.shown.failed", ["error": error], level: .notice)
+                }
+            }
         }
+    }
+
+    private func keepRead() {
+        guard let readFile, let data = try? JSONEncoder().encode(session.readIDs.sorted()) else { return }
+        try? FileManager.default.createDirectory(at: readFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: readFile, options: .atomic)
+    }
+
+    private func replied(trivia id: Int, _ facts: [MRayTrivia]?) {
+        session.replied(trivia: id, facts)
+        settle([])
     }
 
     private func replied(_ id: Int, scene: MRayScene?) {

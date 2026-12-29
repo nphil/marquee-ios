@@ -49,16 +49,29 @@ struct MRayDecodingTests {
         let decoded = try scene(reply("ready", faces: [
             face(1, confidence: 0.80), face(2, confidence: 0.79), face(3, x: 0.95, w: 0.1), face(4, y: -0.01),
             face(5, x: 0.9, w: 0.1005),
-        ], cast: [noPhoto, noName, noID, person(23), person(1)], trivia: 3))
+        ], cast: [noPhoto, noName, noID, person(23), person(1)], trivia: 13))
         #expect(decoded.faces.map(\.person.tmdbID) == [1, 5])
         #expect(decoded.cast.map(\.tmdbID) == [23])
-        #expect(decoded.trivia.count == 2)
+        #expect(decoded.trivia.count == 12)
         #expect(decoded.frame == MRaySize(width: 1920, height: 800))
     }
 
     @Test func aFactNamesOnlyASourceItKnows() {
         let names = ["wikipedia", "fandom", "reddit", "mine", "elsewhere"].map { MRayTrivia(text: "A fact.", source: $0).sourceName }
         #expect(names == ["Wikipedia", "Fandom", "Reddit", nil, nil])
+    }
+
+    @Test func aListLeavesOutWhatRests() throws {
+        func list(_ object: Any) throws -> [Int?] {
+            try MRayTrivia.decode(JSONSerialization.data(withJSONObject: object)).map(\.id)
+        }
+        let lines: [[String: Any]] = [
+            ["id": 4, "text": "One.", "source": "wikipedia", "fresh": true], ["id": 5, "text": "Two.", "source": "fandom", "fresh": false],
+            ["id": 6, "text": "", "source": "fandom", "fresh": true], ["id": 7, "text": "Three.", "source": "mine", "fresh": true],
+        ]
+        #expect(try list(["status": "ready", "trivia": lines]) == [4, 7])
+        #expect(try list(["status": "none", "trivia": []]).isEmpty)
+        #expect(throws: MRayError.notMRay) { try list(["hello": "there"]) }
     }
 
     @Test func oneUnreadableEntryLeavesTheOthers() throws {
@@ -125,11 +138,17 @@ struct MRayClientTests {
         let client = MRayClient(config: config, transport: transport)
         _ = try await client.scene(item: title, positionMs: 61_000, keyframe: MRayKeyframe(ms: 60_000, size: 4321))
         try await client.prepare(item: title)
+        _ = try await client.trivia(item: title)
+        try await client.shown([4, 7])
         let sent = await transport.requests
         #expect(sent.allSatisfy { $0.headers["Authorization"] == "Bearer secret-token-value" && $0.restrictToOrigin })
         #expect(sent[0].url.absoluteString == "https://mray.example/v1/scene?item=123&t=61000&wait=1500&kf=60000&kfsize=4321")
         #expect(sent[1].method == .post)
         #expect(sent[1].url.absoluteString == "https://mray.example/v1/prepare?item=123")
+        #expect(sent[2].url.absoluteString == "https://mray.example/v1/trivia?item=123&limit=12")
+        #expect(sent[3].method == .post)
+        #expect(sent[3].url.absoluteString == "https://mray.example/v1/trivia/shown")
+        #expect(sent[3].body == Data(#"{"ids":[4,7]}"#.utf8))
     }
 
     @Test func failuresAreNamedInThePagesWords() async {
@@ -188,6 +207,12 @@ private struct Run {
         advance(to: time)
         session.replied(requests.last!, scene: try object.map(scene), now: time)
     }
+
+    /// The answer to the last request for the title's facts; nil from a server without a list.
+    mutating func list(_ facts: [MRayTrivia]?, at time: Int) {
+        advance(to: time)
+        session.replied(trivia: sent.compactMap { if case .trivia(let id, _) = $0 { id } else { nil } }.last!, facts)
+    }
 }
 
 struct MRaySessionTests {
@@ -216,6 +241,9 @@ struct MRaySessionTests {
         run.advance(to: 1000)
         #expect(run.session.state.phase == .finding)
         #expect(run.session.state.cast.map(\.tmdbID) == [1])
+        // The scene's own fact stands in only once there is no list to wait for.
+        #expect(run.session.state.trivia.isEmpty)
+        run.list(nil, at: 1100)
         #expect(run.session.state.trivia.count == 1)
         #expect(run.requests.count == 2)
         try run.answer(reply("loading", cast: [person(1)], trivia: 1), at: 1900)
@@ -225,6 +253,38 @@ struct MRaySessionTests {
         #expect(run.waits == [0, 1500, 1500])
         try run.answer(reply("ready", faces: [face(2)], cast: [person(1)]), at: 3000)
         #expect(run.session.state.phase == .ready)
+    }
+
+    /// Read facts are gone at the next pause, on the same frame too; until then the page they are on does not change.
+    @Test func aReadFactDoesNotComeBack() throws {
+        let facts = (1...3).map { MRayTrivia(id: $0, text: "Fact \($0).", source: "fandom") }
+        var run = Run()
+        run.pause(5000, at: 0)
+        run.list(facts, at: 300)
+        try run.answer(reply("ready", faces: [face(1)], trivia: 2), at: 500)
+        run.advance(to: 1000)
+        #expect(run.session.state.trivia == facts)
+        #expect(run.session.read(1) == [.read([1])])
+        #expect(run.session.read(1).isEmpty)
+        #expect(run.session.state.trivia == facts)
+
+        _ = run.session.playing(title, keyframe: nil, now: 5000)
+        run.pause(5000, at: 6000)
+        run.list(facts, at: 6300)
+        run.advance(to: 7000)
+        #expect(run.requests.count == 1)
+        #expect(run.session.state.trivia.map(\.id) == [2, 3])
+        // The server has not taken the first report, so it goes along with the next.
+        #expect(run.session.read(2) == [.read([1, 2])])
+        run.session.told([1, 2])
+        #expect(run.session.read(3) == [.read([3])])
+
+        _ = run.session.playing(title, keyframe: nil, now: 9000)
+        run.pause(5000, at: 10_000)
+        run.list(facts, at: 10_300)
+        run.advance(to: 11_000)
+        #expect(run.session.state.phase == .ready)
+        #expect(run.session.state.trivia.isEmpty)
     }
 
     @Test func askingStopsAt45SecondsKeepingWhatIsShown() throws {
@@ -417,6 +477,7 @@ struct MRayEngineTests {
         time.advance(to: 10_000)
         await engine.paused(title, positionMs: 10_000, ownCast: own)
         time.advance(to: 20_000)
+        await engine.read(1)
         await engine.seeking()
         await engine.closed()
     }
@@ -453,9 +514,46 @@ struct MRayEngineTests {
         time.advance(to: 1000)
         for await state in engine.updates where state.phase == .ready { break }
         #expect(await engine.state.faces.map(\.person.tmdbID) == [1])
-        #expect(await transport.requests.map(\.url.path) == ["/v1/scene"])
+        #expect(await transport.requests(to: "/v1/scene").count == 1)
         await engine.playing(title)
         #expect(await engine.state == .hidden)
+    }
+
+    @Test func whatWasReadIsToldAndSurvivesALaunch() async throws {
+        let told = Gate()
+        let transport = FakeTransport { request, _ in
+            switch request.url.path {
+            case "/v1/scene": return json(reply("ready", faces: [face(1)]))
+            case "/v1/trivia":
+                return json(["status": "ready", "trivia": (1...2).map { ["id": $0, "text": "Fact \($0).", "source": "fandom", "fresh": true] }])
+            default:
+                await told.open()
+                return json(["ok": true])
+            }
+        }
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "read.json")
+
+        /// A launch of the app up to its first pause, and the facts it shows.
+        func launch() async -> (MRayEngine, [MRayTrivia]) {
+            let time = ManualClock()
+            let engine = MRayEngine(transport: transport, clock: time.clock)
+            await engine.remember(in: file)
+            await engine.apply(MRaySettings(isOn: true, config: config))
+            await engine.paused(title, positionMs: 10_000)
+            time.advance(to: 1000)
+            for await state in engine.updates where state.phase == .ready && !state.trivia.isEmpty { return (engine, state.trivia) }
+            return (engine, [])
+        }
+        let (first, facts) = await launch()
+        #expect(facts.map(\.id) == [1, 2])
+        await first.read(1)
+        await told.wait()
+        #expect(await transport.requests(to: "/v1/trivia/shown").map(\.body) == [Data(#"{"ids":[1]}"#.utf8)])
+        #expect(await launch().1.map(\.id) == [2])
+        await first.forget()
+        #expect(await launch().1.map(\.id) == [1, 2])
     }
 
     @Test func theSettingsTravelInABackup() {

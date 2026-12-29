@@ -55,6 +55,34 @@ final class MRayScreenshotTests: XCTestCase {
         try snap("mray-own-cast-upright-rose-pine")
     }
 
+    /// A fact that was read is gone at the next pause, and with the last one the trivia and its button.
+    @MainActor
+    func testReadFactsDoNotComeBack() throws {
+        let app = openPaused("111", at: 61, frame: "tears-of-steel", sideways: true)
+        let card = element("mray.trivia", in: app)
+        let facts = ["Project Mango", "Oude Kerk", "Blender Foundation"]
+        for (index, fact) in facts.enumerated() {
+            waitFor("mray.trivia", in: app)
+            XCTAssertTrue(card.label.contains(fact), "Pause \(index + 1) shows \(card.label)")
+            let left = facts.count - index
+            if left > 1 {
+                XCTAssertTrue((card.value as? String ?? "").contains("1 of \(left)"), "Pause \(index + 1) counts \(card.value ?? "-")")
+            }
+            try snap("mray-facts-\(index + 1)-sideways-rose-pine")
+            Thread.sleep(forTimeInterval: 4)
+            tap("player.playPause", in: app)
+            waitForProbe("playing=1", in: app)
+            // The controls fade a few seconds after Play: a tap in that moment finds no button.
+            XCTAssertTrue(element("player.playPause", in: app).waitForNonExistence(timeout: 10), "The controls stay while playing")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).tap()
+            tap("player.playPause", in: app)
+        }
+        waitFor("mray.tag.tmdb:9001", in: app)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(element("mray.triviaButton", in: app).exists, "Trivia after the last fact was read")
+        try snap("mray-facts-none-sideways-rose-pine")
+    }
+
     /// Play is where it was whatever stands at the foot: names, the cast, or a server still looking.
     @MainActor
     func testPlayKeepsItsPlace() throws {

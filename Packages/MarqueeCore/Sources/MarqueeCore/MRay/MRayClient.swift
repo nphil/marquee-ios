@@ -30,6 +30,17 @@ public struct MRayClient: Sendable {
         _ = try await send(.post, "/v1/prepare", query: query, body: Data("{}".utf8), timeout: 10)
     }
 
+    /// The title's trivia that is left to read. A server without this list answers 404.
+    public func trivia(item: MRayTitle) async throws -> [MRayTrivia] {
+        let query = [URLQueryItem(name: "item", value: item.ratingKey), URLQueryItem(name: "limit", value: String(MRayScene.maxTrivia))]
+        return try MRayTrivia.decode(try await send(.get, "/v1/trivia", query: query, timeout: 10))
+    }
+
+    /// Tells the server which facts were read. It lets them rest for 14 days, on every screen.
+    public func shown(_ facts: [Int]) async throws {
+        _ = try await send(.post, "/v1/trivia/shown", body: try JSONEncoder().encode(["ids": facts]), timeout: 10)
+    }
+
     /// A person's photos as far as the server has them now; `PersonPage` asks again while it is building.
     func photos(_ person: MRayPhotoQuery) async throws -> MRayPhotoReply {
         try MRayPhotoReply.decode(try await send(.get, "/v1/photos", query: person.items + [URLQueryItem(name: "limit", value: "60")], timeout: 10))

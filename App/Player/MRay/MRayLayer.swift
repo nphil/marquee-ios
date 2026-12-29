@@ -601,7 +601,7 @@ struct MRayLayer: View {
                 .padding(.horizontal, Space.inset)
             }
             if !state.trivia.isEmpty {
-                MRayTriviaCard(facts: state.trivia, surface: theme.glassRaised)
+                MRayTriviaCard(facts: state.trivia, surface: theme.glassRaised, scrolls: true)
                     .modifier(MRayRise(index: state.faces.count))
                     .padding(.horizontal, Space.inset)
             }
