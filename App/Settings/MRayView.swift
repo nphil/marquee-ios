@@ -206,6 +206,7 @@ struct MRayView: View {
                 }
             }
             .listRowBackground(theme.sheet)
+            .labeledContentStyle(.field)
 
             if mray.isActive {
                 Section {

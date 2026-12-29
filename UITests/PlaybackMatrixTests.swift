@@ -458,6 +458,8 @@ final class PlaybackMatrixTests: XCTestCase {
     /// Presses an offer's button.
     @MainActor
     private func pressOffer(_ identifier: String, in app: XCUIApplication, moved: (Playback) -> Bool) {
+        // The button moves down when the controls fade: a press in that moment lands on the picture.
+        XCTAssertTrue(element("player.playPause", in: app).waitForNonExistence(timeout: 10), "The controls stay while playing")
         let button = app.buttons.matching(identifier: identifier).firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), "No button \(identifier)")
         // The accessibility frame is the pill: VoiceOver and Voice Control activate at its centre.

@@ -130,6 +130,7 @@ struct MDBListView: View {
                 }
             }
             .listRowBackground(theme.sheet)
+            .labeledContentStyle(.field)
 
             if mdblist.isActive {
                 Section {

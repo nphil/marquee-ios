@@ -152,7 +152,7 @@ extension XCTestCase {
                 withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         func isWhole() -> Bool { app.frame.contains(tile.frame) && tile.isHittable }
-        for _ in 0..<8 where !isWhole() {
+        for _ in 0..<16 where !isWhole() {
             let isAhead = tile.frame.midX > app.frame.midX
             let row = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: tile.frame.midY / app.frame.height))
             let from = row.withOffset(CGVector(dx: app.frame.width * (isAhead ? 0.85 : 0.15), dy: 0))

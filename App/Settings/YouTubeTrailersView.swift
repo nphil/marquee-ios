@@ -41,6 +41,7 @@ struct YouTubeTrailersView: View {
                 }
             }
             .listRowBackground(theme.sheet)
+            .labeledContentStyle(.field)
 
             if trailers.settings.activeConfig != nil {
                 Section {

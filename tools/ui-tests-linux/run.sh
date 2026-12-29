@@ -103,12 +103,13 @@ rsync -a --delete -e 'ssh -o BatchMode=yes' "$runner" "$host:$folder/"
 [ -z "${LARGE_TEXT:-}" ] || "$tools/ios-sim" x ui increase_contrast enabled >/dev/null
 
 # The terminal (-tt) ends the run over there when this script ends: one left over blocks the next for good.
+# Without --timeout the simulator drops whatever has not run after half an hour, about 28 tests.
 echo "Running"
 code=0
 ssh -tt -o BatchMode=yes "$host" "cd $folder && PATH=\$PWD/bin:\$HOME/bin:\$PATH XDG_RUNTIME_DIR=/run/user/\$(id -u) TEST_RUNNER_SCREENS_DIR=\$PWD/screens
     export PATH XDG_RUNTIME_DIR TEST_RUNNER_SCREENS_DIR
     rm -rf out screens; mkdir screens
-    exec x86sim --phone iphone test --platform $host_platforms --app ../apps/Marquee.app --ui-test-runner MarqueeUITests-Runner.app$only --out out" \
+    exec x86sim --phone iphone test --platform $host_platforms --app ../apps/Marquee.app --ui-test-runner MarqueeUITests-Runner.app$only --timeout 7200 --out out" \
     2>/dev/null </dev/null | tr -d '\r' >"$out/log" || code=$?
 [ -z "${LARGE_TEXT:-}" ] || "$tools/ios-sim" x ui increase_contrast disabled >/dev/null
 rsync -a --delete -e 'ssh -o BatchMode=yes' "$host:$folder/screens" "$host:$folder/out" "$out/"

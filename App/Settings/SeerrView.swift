@@ -169,6 +169,7 @@ struct SeerrView: View {
                 }
             }
             .listRowBackground(theme.sheet)
+            .labeledContentStyle(.field)
 
             Section {
                 Picker("Sign In With", selection: $method) {
@@ -187,6 +188,7 @@ struct SeerrView: View {
                             .onSubmit(test)
                             .accessibilityIdentifier("seerr.key")
                     }
+                    .labeledContentStyle(.field)
                 }
             } footer: {
                 if shownProblem == .key {

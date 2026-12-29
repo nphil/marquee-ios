@@ -117,6 +117,7 @@ struct ArrView: View {
                 }
             }
             .listRowBackground(theme.sheet)
+            .labeledContentStyle(.field)
 
             Section {
                 Button(action: test) {

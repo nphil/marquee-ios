@@ -142,12 +142,16 @@ final class DiscoverTests: XCTestCase {
         for title in ["Download", "Add to Watchlist"] { XCTAssertTrue(app.buttons[title].firstMatch.exists, "No \(title) in the menu") }
         try snap("discover-33-hold-rose-pine")
         hide.tap()
+        // Undo leaves after eight seconds, which a slow simulator needs for a check and a picture: those come after it.
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "No Undo")
-        XCTAssertTrue(poster.waitForNonExistence(timeout: 5), "The poster stayed")
-        try snap("discover-34-undo-rose-pine")
         undo.tap()
         XCTAssertTrue(poster.waitForExistence(timeout: 5), "Undo did not bring the poster back")
+        poster.press(forDuration: 1.2)
+        XCTAssertTrue(hide.waitForExistence(timeout: 5), "No Not Interested after Undo")
+        hide.tap()
+        XCTAssertTrue(poster.waitForNonExistence(timeout: 5), "The poster stayed")
+        try snap("discover-34-undo-rose-pine")
     }
 
     /// The library's titles, then what Seerr can download, for the same words.

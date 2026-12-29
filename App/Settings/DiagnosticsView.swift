@@ -61,6 +61,7 @@ struct DiagnosticsView: View {
                 }
             }
             .listRowBackground(theme.sheet)
+            .labeledContentStyle(.field)
 
             Section {
                 LabeledContent("Name") {
@@ -71,6 +72,7 @@ struct DiagnosticsView: View {
                         .onSubmit { diagnostics.setName(name) }
                         .accessibilityIdentifier("diagnostics.name")
                 }
+                .labeledContentStyle(.field)
                 Toggle("Send Live Logs", isOn: Binding(get: { diagnostics.sendsLive }, set: { diagnostics.setLive($0) }))
                     .accessibilityIdentifier("diagnostics.live")
                 Picker("Detail", selection: Binding(get: { diagnostics.detailed }, set: { diagnostics.setDetailed($0) })) {

@@ -105,6 +105,7 @@ struct HomeLabberView: View {
                 }
             }
             .listRowBackground(theme.sheet)
+            .labeledContentStyle(.field)
 
             Section {
                 Button(action: test) {
