@@ -213,6 +213,49 @@ final class PlayerScreenshotTests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [drawn], timeout: 20), .completed, "No frame decoded from the unindexed MKV")
     }
 
+    /// A converted film left paused lets go of its stream. Back in the app the stream is made again under the picture,
+    /// without a loading ring, and play goes on from where it stood.
+    @MainActor
+    func testAFilmLeftPausedLetsGoAndPlaysOn() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock {
+            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
+        }
+        let app = launch(matchSystem: false, fixedMode: "dark", dark: "rose-pine", arguments: [
+            "-marquee.fakeSignedIn", "YES",
+            "-marquee.uitest.play", "9901",
+            "-marquee.uitest.playerTime", "8",
+            "-marquee.uitest.directPlay", "force",
+            "-marquee.uitest.paused", "YES",
+            "-marquee.uitest.stats", "YES",
+            "-marquee.uitest.restSeconds", "8",
+            "-marquee.uitest.frame", "art/caminandes-backdrop.jpg",
+        ], waitingFor: nil)
+        let stats = element("player.stats", in: app)
+        func waitForStream(held: Bool, _ message: String) {
+            let format = held ? "label CONTAINS 'in memory' AND NOT label CONTAINS 'Zero kB in memory'" : "label CONTAINS 'Zero kB in memory'"
+            let reached = XCTNSPredicateExpectation(predicate: NSPredicate(format: format), object: stats)
+            XCTAssertEqual(XCTWaiter().wait(for: [reached], timeout: 25), .completed, "\(message): \(stats.label)")
+        }
+        waitForStream(held: true, "The film was not converted")
+        waitForStream(held: false, "The paused film kept its stream")
+        try snap("player-36-left-paused-rose-pine")
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        waitForStream(held: true, "The stream was not made again")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Loading'")).firstMatch.exists, "A ring over the paused picture")
+        waitForStream(held: false, "The film did not rest again")
+
+        let play = element("player.playPause", in: app)
+        if !play.isHittable { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap() }
+        play.tap()
+        waitForStream(held: true, "Play did not make the stream again")
+        let position = element("player.scrubber", in: app)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value MATCHES '(9|1[0-9]) seconds of .*'"), object: position)
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 15), .completed, "The film did not go on from 8 seconds: \(position.value ?? "-")")
+    }
+
     /// The Chromecast plugin's route popover, a hand-off to FakeCast's receiver and back to the phone.
     @MainActor
     func testCastsToAChromecastAndBack() throws {

@@ -65,7 +65,8 @@ actor ImagePipeline {
 
     private let directory: URL
     private let session: URLSession
-    private let maxDiskBytes = 800 * 1024 * 1024
+    /// Some 2,500 posters and backdrops; the server has the rest.
+    private let maxDiskBytes = 256 * 1024 * 1024
     /// Disk use, counted once and then kept up to date on each write.
     private var diskBytes: Int?
     /// Loads under way by cache key. A cell asking twice and a prefetch share one download and decode.

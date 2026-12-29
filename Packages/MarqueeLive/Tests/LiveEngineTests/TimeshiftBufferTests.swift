@@ -11,11 +11,18 @@ final class TimeshiftBufferTests {
 
     private var folder: URL { temporary.appendingPathComponent("buffer") }
 
-    /// Two packets to a segment, so the reads cross segment files.
+    private var files: [String]? { try? FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() }
+
+    /// Two packets to a segment, so the reads cross segments; the limits are in packets, one of which comes each second.
     private func buffer(
-        limits: TimeshiftBuffer.Limits = TimeshiftBuffer.Limits(bytes: 1 << 20, seconds: 3600), onDisk: Bool = true
+        holds packets: Int64 = 5_000, inMemory: Int64 = 5_000, seconds: Double = 3600, window: Double = 120
     ) -> TimeshiftBuffer {
-        TimeshiftBuffer(folder: onDisk ? folder : nil, limits: limits, segmentBytes: 2 * 188) { [clock] in clock.now }
+        let limits = TimeshiftBuffer.Limits(bytes: packets * 188, memoryBytes: inMemory * 188, seconds: seconds, window: window)
+        return TimeshiftBuffer(folder: folder, limits: limits, segmentBytes: 2 * 188) { [clock] in clock.now }
+    }
+
+    private func firstHeld(by buffer: TimeshiftBuffer) -> UInt8? {
+        due(buffer.reader(delay: 3600, preroll: 0)).packets.first
     }
 
     private func write(_ values: ClosedRange<UInt8>, to buffer: TimeshiftBuffer) {
@@ -77,7 +84,7 @@ final class TimeshiftBufferTests {
     }
 
     @Test func theLongestWriteGapIsTakenAndCountsAgain() {
-        let buffer = buffer(onDisk: false)
+        let buffer = buffer()
         write(0...2, to: buffer)
         clock.now = 7
         buffer.write(Data(repeating: 7, count: 188))
@@ -87,22 +94,58 @@ final class TimeshiftBufferTests {
         #expect(buffer.takeLongestWriteGap() == 1)
     }
 
-    @Test func theByteCapDeletesTheOldestSegment() throws {
-        let buffer = buffer(limits: TimeshiftBuffer.Limits(bytes: 4 * 188, seconds: 3600))
-        write(0...5, to: buffer)
-        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
-        #expect(files == ["376.ts", "752.ts"])
-        #expect(due(buffer.reader(delay: 60, preroll: 0)).packets.first == 2)
+    @Test func atLiveTheWindowIsHeldAndNothingGoesToDisk() {
+        let wide = buffer(window: 10)
+        write(0...30, to: wide)
+        #expect(firstHeld(by: wide) == 20)
+        // Less of it where memory is short.
+        let short = buffer(inMemory: 6, window: 10)
+        write(0...30, to: short)
+        #expect(firstHeld(by: short) == 26)
+        #expect(files == nil)
     }
 
-    @Test func theTimeCapDropsWhatCameEarlier() {
-        let buffer = buffer(limits: TimeshiftBuffer.Limits(bytes: 1 << 20, seconds: 3), onDisk: false)
-        write(0...5, to: buffer)
-        #expect(due(buffer.reader(delay: 60, preroll: 0)).packets.first == 2)
+    /// Writes a packet each second and reads what is due after it.
+    private func play(_ seconds: ClosedRange<UInt8>, _ reader: TimeshiftReader, from buffer: TimeshiftBuffer) -> [UInt8] {
+        seconds.flatMap { second in
+            write(second...second, to: buffer)
+            return due(reader).packets
+        }
+    }
+
+    @Test func aPauseFillsMemoryAndTheDiskTakesTheRestOfIt() {
+        let buffer = buffer(inMemory: 60, window: 40)
+        let reader = buffer.reader(delay: 0, preroll: 0)
+        #expect(play(0...40, reader, from: buffer) == Array(0...40))
+        clock.now = 41
+        reader.setPaused(true)
+        // 30 s before the pause stay, so memory has room for 30 s of it.
+        write(41...69, to: buffer)
+        #expect(files == nil)
+        write(70...100, to: buffer)
+        #expect(files?.isEmpty == false)
+        clock.now = 101
+        reader.setPaused(false)
+        #expect(play(101...200, reader, from: buffer) == Array(41...140))
+        // 60 s behind, with the 30 s before that still there to go back to.
+        #expect(firstHeld(by: buffer) == 110)
+        // Back at live the files go with their age.
+        reader.cancel()
+        write(201...240, to: buffer)
+        #expect(files == [])
+    }
+
+    @Test func aDelayThatFitsInMemoryNeverTouchesTheDisk() {
+        let buffer = buffer(inMemory: 100, window: 120)
+        write(0...59, to: buffer)
+        clock.now = 60
+        let reader = buffer.reader(delay: 60, preroll: 0)
+        #expect(play(60...250, reader, from: buffer) == Array(0...190))
+        #expect(files == nil)
     }
 
     @Test func aPauseLongerThanTheBufferPlaysOnFromTheFarthestPointKept() {
-        let buffer = buffer(limits: TimeshiftBuffer.Limits(bytes: 20 * 188, seconds: 3600))
+        let buffer = buffer(holds: 20, inMemory: 4)
         let reader = buffer.reader(delay: 0, preroll: 0)
         write(0...0, to: buffer)
         #expect(due(reader).packets == [0])
@@ -115,11 +158,22 @@ final class TimeshiftBufferTests {
         #expect(reader.delay == 12)
     }
 
-    @Test func discardDeletesTheFolderAndCancelsAWaitingRead() async {
+    @Test func aShortageOfMemoryLetsGoOfWhatWasPlayed() {
         let buffer = buffer()
+        write(0...39, to: buffer)
+        #expect(firstHeld(by: buffer) == 0)
+        buffer.saveMemory(to: 10 * 188)
+        #expect(firstHeld(by: buffer) == 32)
+        write(40...59, to: buffer)
+        #expect(firstHeld(by: buffer) == 50)
+    }
+
+    @Test func discardDeletesTheFolderAndCancelsAWaitingRead() async {
+        let buffer = buffer(inMemory: 2)
         let reader = buffer.reader(delay: 0, preroll: 0)
-        write(0...0, to: buffer)
-        #expect(due(reader).packets == [0])
+        reader.setPaused(true)
+        write(0...9, to: buffer)
+        #expect(files?.isEmpty == false)
         let read = Task.detached {
             var target = [UInt8](repeating: 0, count: 188)
             return target.withUnsafeMutableBytes { reader.read(into: $0) }
@@ -140,22 +194,22 @@ final class TimeshiftBufferTests {
         TimeshiftBuffer.removeLeftovers(in: temporary, on: queue)
         // Made after the folders were listed, before they are deleted.
         let current = root.appendingPathComponent("current")
-        _ = TimeshiftBuffer(folder: current, limits: .inMemory)
+        try FileManager.default.createDirectory(at: current, withIntermediateDirectories: true)
         queue.resume()
         queue.sync {}
         #expect(!FileManager.default.fileExists(atPath: leftover.path))
         #expect(FileManager.default.fileExists(atPath: current.path))
     }
 
-    @Test func aFolderThatCannotBeMadeKeepsTheBytesInMemory() throws {
+    @Test func aFolderThatCannotBeMadeLeavesThePauseWhatMemoryHolds() throws {
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         try Data().write(to: folder)
-        let buffer = TimeshiftBuffer(
-            folder: folder.appendingPathComponent("under a file"), limits: .inMemory, segmentBytes: 2 * 188
-        ) { [clock] in clock.now }
-        #expect(!buffer.isOnDisk)
+        let buffer = buffer(inMemory: 20)
         let reader = buffer.reader(delay: 0, preroll: 0)
-        write(0...2, to: buffer)
-        #expect(due(reader).packets == [0, 1, 2])
+        reader.setPaused(true)
+        write(0...39, to: buffer)
+        #expect(buffer.reach == 12)
+        reader.setPaused(false)
+        #expect(due(reader) == ([27], .wait(until: 40)))
     }
 }

@@ -323,6 +323,7 @@ enum ReportSnapshot {
             "Build: \(AppBuild.version) (\(AppBuild.build)) \(AppBuild.commit) · launch \(DiagLog.shared.launch)",
             "Phone: \(SystemMonitor.shared.summary)",
             "Network: \(SystemMonitor.shared.network)",
+            "Storage: \(await StorageCare.summary())",
             "Note: \(note.isEmpty ? "-" : note)",
             "",
             "Screen: \(DiagScreen.summary)",

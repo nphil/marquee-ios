@@ -266,11 +266,16 @@ jobs:
             echo "::error::The app has no executable '$EXE': the build did not finish."
             exit 1
           fi
-          mkdir Payload
+          mkdir Payload symbols
           cp -R "$APP" Payload/
+          # The names of the app's functions were half of its executable (37 of 75 MB in v0.1.138). Reports give
+          # crashes as offsets; the full executable stays with the release to look them up in.
+          cp "$APP/$EXE" symbols/
+          (cd symbols && zip -q ../Marquee-symbols.zip "$EXE")
+          xcrun strip "Payload/Marquee.app/$EXE"
           zip -qry Marquee.ipa Payload
           BYTES=$(wc -c < Marquee.ipa | tr -d ' ')
-          echo "Executable: $(wc -c < "$APP/$EXE" | tr -d ' ') bytes. IPA: $BYTES bytes."
+          echo "Executable: $(wc -c < "$APP/$EXE" | tr -d ' ') bytes, $(wc -c < "Payload/Marquee.app/$EXE" | tr -d ' ') without names. IPA: $BYTES bytes."
           # The engine's FFmpeg is most of the IPA (12.5 MB in v0.1.7, executable 31.4 MB); one under
           # 6 MB has lost it.
           if [ "$BYTES" -lt 6000000 ]; then
@@ -281,7 +286,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: Marquee-ipa
-          path: Marquee.ipa
+          path: |
+            Marquee.ipa
+            Marquee-symbols.zip
           if-no-files-found: error
 
   # The UI tests are split across a matrix of runners, one simulator each. A runner has 3 cores and 7 GB;
@@ -685,7 +692,7 @@ jobs:
 
       - name: Publish release
         run: |
-          gh release create "v$VERSION" dist/Marquee.ipa \
+          gh release create "v$VERSION" dist/Marquee.ipa dist/Marquee-symbols.zip \
             --target "$GITHUB_SHA" \
             --title "Marquee $VERSION" \
             --notes "Unsigned IPA for Feather or AltStore, built from ${GITHUB_SHA::7}."

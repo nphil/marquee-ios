@@ -1,43 +1,60 @@
 import Foundation
 #if canImport(Darwin)
 import Darwin
+import os
 #elseif canImport(Glibc)
 import Glibc
 #endif
 
 /// A channel's stream as it came from the tuner, kept so playback can pause and go back. One writer, the connection,
-/// and any number of readers, each playing the bytes back a set delay after they came. The bytes go to segment files
-/// in a folder of the buffer's own, so minutes of them cost disk rather than memory; the oldest whole segment goes once
-/// the buffer holds more than `Limits.bytes` or its newest byte is older than `Limits.seconds`. Without a folder, or
-/// once the disk refuses a write, new segments stay in memory under `Limits.memoryBytes`.
+/// and any number of readers, each playing the bytes back a set delay after they came. The bytes sit in segments in
+/// memory, those of the last `Limits.window` seconds before the reader farthest back. A station sends up to 8.7 GB an
+/// hour, so the disk takes only what a pause leaves still to be played and memory has no room for; those segments are
+/// files in a folder of the buffer's own. Without a folder, or once the disk refuses a write, memory is all there is.
 public final class TimeshiftBuffer: @unchecked Sendable {
     public struct Limits: Sendable, Equatable {
+        /// Held in all while a reader is behind live.
         public var bytes: Int64
+        /// Held in memory, which is all that is held at live.
+        public var memoryBytes: Int64
+        /// How long a pause is held.
         public var seconds: Double
+        /// How much is held before the position of the reader farthest back.
+        public var window: Double
 
-        public init(bytes: Int64, seconds: Double) {
+        public init(bytes: Int64, memoryBytes: Int64, seconds: Double = longest, window: Double = 2 * 60) {
             self.bytes = bytes
+            self.memoryBytes = memoryBytes
             self.seconds = seconds
+            self.window = window
         }
 
-        /// How far back playback can go.
         public static let longest = 30.0 * 60
         /// 4 GB holds 27 min of an HD station at its 19.4 Mb/s ceiling.
         public static let diskBytes: Int64 = 4 << 30
+        /// 2 min at 19.4 Mb/s and 16 s to spare.
+        public static let mostMemoryBytes: Int64 = 320 << 20
         /// 26 s at 19.4 Mb/s.
-        public static let memoryBytes: Int64 = 64 << 20
+        public static let leastMemoryBytes: Int64 = 64 << 20
 
-        /// `longest`, within half the volume's free space and at most `diskBytes`.
-        public static func onDisk(freeSpace: Int64) -> Limits {
-            Limits(bytes: min(diskBytes, max(0, freeSpace) / 2), seconds: longest)
+        /// Half the volume's free space, at most `diskBytes`, and in memory a quarter of what the system still allows
+        /// the app; 0 where it sets no limit.
+        public static func onDisk(freeSpace: Int64, availableMemory: Int64) -> Limits {
+            let memory = availableMemory > 0 ? min(max(availableMemory / 4, leastMemoryBytes), mostMemoryBytes) : mostMemoryBytes
+            return Limits(bytes: min(diskBytes, max(0, freeSpace) / 2), memoryBytes: memory)
         }
 
-        public static let inMemory = Limits(bytes: memoryBytes, seconds: longest)
+        public static let inMemory = Limits(bytes: leastMemoryBytes, memoryBytes: leastMemoryBytes)
     }
 
     /// A reader started at the farthest point back has this much of the bit rate rising before the bytes it plays
     /// are evicted.
     static let margin = 5.0
+    /// Seconds before the farthest reader's position that stay when they take room from bytes still to be played: after
+    /// a pause of minutes a viewer skips back to pick up the thread.
+    static let keptBehind = 30.0
+    /// A reader less than this behind plays live, where nothing goes to disk.
+    static let liveSlack = 3.0
     /// Writes within this of the last mark extend it: the pace readers keep needs no finer.
     static let markSpacing = 0.02
 
@@ -46,14 +63,19 @@ public final class TimeshiftBuffer: @unchecked Sendable {
     private let folder: URL?
     // Guarded by `condition`.
     private var limits: Limits
-    private var segmentBytes: Int64
+    private let segmentBytes: Int64
     private var segments: [Segment] = []
+    /// How many of `segments` are in memory.
+    private var inMemory: Int64 = 0
+    private var readers: [WeakReader] = []
     /// Where each run of bytes ends and when it came, in order; those before `head` are evicted and dropped in bulk.
     private var marks: [Mark] = []
     private var head = 0
     fileprivate private(set) var written: Int64 = 0
     /// The newest disk segment's, while it takes writes.
     private var writer: Int32 = -1
+    /// Set by the first segment that goes there.
+    private var folderMade = false
     private var diskFailed = false
     fileprivate private(set) var finished = false
     fileprivate private(set) var discarded = false
@@ -73,17 +95,21 @@ public final class TimeshiftBuffer: @unchecked Sendable {
         let arrival: Double
     }
 
-    /// `folder`: where the segment files go, made if missing; nil keeps them in memory.
+    private struct WeakReader {
+        weak var reader: TimeshiftReader?
+    }
+
+    /// `folder`: where segment files go, made once there is one; nil keeps every segment in memory.
     public convenience init(folder: URL?, limits: Limits) {
         self.init(folder: folder, limits: limits, segmentBytes: nil) { monotonicNow() }
     }
 
     init(folder: URL?, limits: Limits, segmentBytes: Int64?, clock: @escaping @Sendable () -> Double) {
         self.clock = clock
-        let made = folder.flatMap { (try? FileManager.default.createDirectory(at: $0, withIntermediateDirectories: true)) != nil ? $0 : nil }
-        self.folder = made
-        self.limits = made == nil ? Limits(bytes: min(limits.bytes, Limits.memoryBytes), seconds: limits.seconds) : limits
-        self.segmentBytes = segmentBytes ?? Self.segmentBytes(for: self.limits.bytes)
+        self.folder = folder
+        self.limits = limits
+        if folder == nil { self.limits.bytes = min(limits.bytes, limits.memoryBytes) }
+        self.segmentBytes = segmentBytes ?? Self.segmentBytes(for: limits.memoryBytes)
     }
 
     deinit {
@@ -95,14 +121,14 @@ public final class TimeshiftBuffer: @unchecked Sendable {
         temporary.appendingPathComponent("Timeshift", isDirectory: true)
     }
 
-    /// A buffer in a folder of its own under `temporary`, as large as the volume's free space allows, or in memory when
-    /// that is less than `Limits.memoryBytes`.
+    /// A buffer with a folder of its own under `temporary` for long pauses, as large as the volume's free space allows,
+    /// or without one when that is less than memory holds.
     public static func temporary(in temporary: URL = FileManager.default.temporaryDirectory) -> TimeshiftBuffer {
         // The strict figure: the "important usage" one counts purgeable space iOS may never free.
         let free = (try? temporary.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity ?? 0
-        let limits = Limits.onDisk(freeSpace: Int64(free))
-        guard limits.bytes > Limits.memoryBytes else { return TimeshiftBuffer(folder: nil, limits: .inMemory) }
-        return TimeshiftBuffer(folder: root(in: temporary).appendingPathComponent(UUID().uuidString, isDirectory: true), limits: limits)
+        let limits = Limits.onDisk(freeSpace: Int64(free), availableMemory: Int64(availableMemory()))
+        let folder = root(in: temporary).appendingPathComponent(UUID().uuidString, isDirectory: true)
+        return TimeshiftBuffer(folder: limits.bytes > limits.memoryBytes ? folder : nil, limits: limits)
     }
 
     /// Deletes the folders a previous run left: it ended without discarding its buffers (a crash, or the system ending
@@ -117,14 +143,12 @@ public final class TimeshiftBuffer: @unchecked Sendable {
         }
     }
 
-    /// About 1/128 of the cap, in whole TS packets and at most 32 MB, so an eviction gives back little at a time.
-    static func segmentBytes(for cap: Int64) -> Int64 {
-        max(188, min(cap / 128, 32 << 20) / 188 * 188)
+    /// A fortieth of what memory holds, in whole TS packets, so an eviction gives back a few seconds at a time.
+    static func segmentBytes(for memoryBytes: Int64) -> Int64 {
+        max(188, memoryBytes / 40 / 188 * 188)
     }
 
     public var now: Double { clock() }
-
-    public var isOnDisk: Bool { condition.withLock { folder != nil && !diskFailed } }
 
     // MARK: Writer
 
@@ -142,7 +166,7 @@ public final class TimeshiftBuffer: @unchecked Sendable {
         lastWriteAt = now
         var offset = 0
         while offset < bytes.count {
-            if needsSegment { addSegment() }
+            if needsSegment { addSegment(now) }
             let last = segments.count - 1
             let room = Int(segmentBytes - (segments[last].end - segments[last].start))
             let chunk = UnsafeRawBufferPointer(start: base + offset, count: min(room, bytes.count - offset))
@@ -188,10 +212,11 @@ public final class TimeshiftBuffer: @unchecked Sendable {
             if writer >= 0 { closeFile(writer) }
             writer = -1
             segments.removeAll()
+            inMemory = 0
             marks.removeAll()
             head = 0
             condition.broadcast()
-            return discarded ? nil : self.folder
+            return discarded || !folderMade ? nil : self.folder
         }
         if let folder { try? FileManager.default.removeItem(at: folder) }
     }
@@ -204,30 +229,72 @@ public final class TimeshiftBuffer: @unchecked Sendable {
         return last.end - last.start >= segmentBytes || (last.path != nil && writer < 0)
     }
 
-    private func addSegment() {
+    /// Memory takes the segment when it has room or finds some; the disk, only what is still to be played.
+    private func addSegment(_ now: Double) {
         if writer >= 0 { closeFile(writer) }
         writer = -1
-        if let folder, !diskFailed {
-            let path = folder.appendingPathComponent("\(written).ts").path
-            writer = openFile(path, forWriting: true)
-            if writer >= 0 {
-                segments.append(Segment(start: written, end: written, path: path))
-                return
-            }
-            moveToMemory()
+        makeRoom(now)
+        if !hasRoom, isBehindLive(now), let path = openSegmentFile() {
+            segments.append(Segment(start: written, end: written, path: path))
+            return
         }
         segments.append(Segment(start: written, end: written, path: nil, bytes: Data(capacity: Int(segmentBytes))))
+        inMemory += 1
+    }
+
+    private var hasRoom: Bool { (inMemory + 1) * segmentBytes <= limits.memoryBytes }
+
+    /// Lets go of what every reader has played until memory has room for a segment, but behind live not of the last
+    /// `keptBehind` seconds.
+    private func makeRoom(_ now: Double) {
+        let played = isBehindLive(now) ? now - farthestDelay(now) - Self.keptBehind : now
+        while !hasRoom, let index = segments.firstIndex(where: { $0.path == nil }), index < segments.count - 1,
+              (arrival(of: segments[index].end - 1) ?? now) < played {
+            drop(index + 1)
+        }
+    }
+
+    /// The path of a new segment file, opened as `writer`; nil without a disk to put it on.
+    private func openSegmentFile() -> String? {
+        guard let folder, !diskFailed else { return nil }
+        if !folderMade {
+            folderMade = (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil
+        }
+        let path = folder.appendingPathComponent("\(written).ts").path
+        writer = openFile(path, forWriting: true)
+        if writer < 0 { moveToMemory() }
+        return writer < 0 ? nil : path
     }
 
     /// The disk refused a write. What reached it stays readable; new bytes go to memory under its smaller cap, so the
-    /// segments on disk are the next to go.
+    /// oldest segments are the next to go, played or not.
     private func moveToMemory() {
         if writer >= 0 { closeFile(writer) }
         writer = -1
         diskFailed = true
-        limits.bytes = min(limits.bytes, Limits.memoryBytes)
-        segmentBytes = Self.segmentBytes(for: limits.bytes)
+        limits.bytes = min(limits.bytes, limits.memoryBytes)
     }
+
+    /// The system runs short of memory: holds less of it from now on, and lets go of what was played beyond that.
+    public func saveMemory(to bytes: Int64 = Limits.leastMemoryBytes) {
+        condition.withLock {
+            limits.memoryBytes = min(limits.memoryBytes, bytes)
+            if folder == nil || diskFailed { limits.bytes = min(limits.bytes, limits.memoryBytes) }
+            let now = clock()
+            makeRoom(now)
+            evict(now)
+        }
+    }
+
+    /// The longest delay of any reader, counting a pause.
+    private func farthestDelay(_ now: Double) -> Double {
+        readers.removeAll { $0.reader?.cancelled ?? true }
+        return readers.reduce(0) { max($0, $1.reader?.delay(at: now) ?? 0) }
+    }
+
+    private func isBehindLive(_ now: Double) -> Bool { farthestDelay(now) >= Self.liveSlack }
+
+    private func cap(at now: Double) -> Int64 { isBehindLive(now) ? limits.bytes : min(limits.bytes, limits.memoryBytes) }
 
     private func mark(_ now: Double) {
         if marks.count > head, now - marks[marks.count - 1].arrival < Self.markSpacing {
@@ -238,19 +305,23 @@ public final class TimeshiftBuffer: @unchecked Sendable {
     }
 
     private func evict(_ now: Double) {
-        while segments.count > 1 {
-            let first = segments[0]
-            let full = written - first.start > limits.bytes
-            let old = (arrival(of: first.end - 1) ?? now) < now - limits.seconds
-            guard full || old else { break }
-            segments.removeFirst()
-            if let path = first.path { removeFile(path) }
-        }
+        let cap = cap(at: now)
+        let since = now - min(farthestDelay(now) + limits.window, limits.seconds)
+        let kept = segments.dropLast().firstIndex { written - $0.start <= cap && (arrival(of: $0.end - 1) ?? now) >= since }
+        drop(kept ?? max(0, segments.count - 1))
         while head < marks.count, marks[head].end <= oldest { head += 1 }
         if head >= 4096, head * 2 >= marks.count {
             marks.removeFirst(head)
             head = 0
         }
+    }
+
+    /// The `count` oldest segments go.
+    private func drop(_ count: Int) {
+        for segment in segments.prefix(count) {
+            if let path = segment.path { removeFile(path) } else { inMemory -= 1 }
+        }
+        segments.removeFirst(count)
     }
 
     // MARK: Positions. Called with `condition` held.
@@ -288,7 +359,7 @@ public final class TimeshiftBuffer: @unchecked Sendable {
     }
 
     fileprivate func reach(at now: Double) -> Double {
-        let kept = max(oldest, written - (limits.bytes - segmentBytes))
+        let kept = max(oldest, written - (cap(at: now) - segmentBytes))
         guard kept < written, let arrival = arrival(of: kept) else { return 0 }
         return max(0, min(now - arrival, limits.seconds) - Self.margin)
     }
@@ -314,7 +385,9 @@ public final class TimeshiftBuffer: @unchecked Sendable {
             let delay = max(0, delay)
             let start = position(arrivingFrom: now - delay - preroll)
             let shift = min(delay, max(0, now - preroll - (arrival(of: start) ?? now)))
-            return TimeshiftReader(buffer: self, offset: start, shift: shift)
+            let reader = TimeshiftReader(buffer: self, offset: start, shift: shift)
+            readers.append(WeakReader(reader: reader))
+            return reader
         }
     }
 
@@ -410,9 +483,11 @@ public final class TimeshiftReader: @unchecked Sendable {
     public var delay: Double {
         buffer.condition.withLock {
             let now = buffer.clock()
-            return min(shift + (pausedAt.map { now - $0 } ?? 0), buffer.span(at: now))
+            return min(delay(at: now), buffer.span(at: now))
         }
     }
+
+    fileprivate func delay(at now: Double) -> Double { shift + (pausedAt.map { now - $0 } ?? 0) }
 
     public var isPaused: Bool { buffer.condition.withLock { pausedAt != nil } }
 
@@ -504,6 +579,15 @@ public final class TimeshiftReader: @unchecked Sendable {
 }
 
 // Outside the types, where `write` is the system call rather than the buffer's own.
+
+/// What the system still allows the app, 0 where it sets no limit.
+private func availableMemory() -> Int {
+    #if os(iOS)
+    os_proc_available_memory()
+    #else
+    0
+    #endif
+}
 
 private func openFile(_ path: String, forWriting: Bool) -> Int32 {
     forWriting ? open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o600) : open(path, O_RDONLY | O_CLOEXEC)

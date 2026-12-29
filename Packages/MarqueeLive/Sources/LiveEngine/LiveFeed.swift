@@ -48,8 +48,8 @@ public final class LiveFeed: @unchecked Sendable {
         return answered
     }
 
-    /// Leaves a pipeline. The last one frees the tuner and deletes the buffer, off the calling thread: a long session
-    /// leaves a hundred segment files.
+    /// Leaves a pipeline. The last one frees the tuner and deletes the buffer, off the calling thread: a long pause
+    /// leaves hundreds of segment files.
     func detach() {
         let (last, connection) = lock.withLock { () -> (Bool, TunerConnection?) in
             users -= 1

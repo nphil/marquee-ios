@@ -223,6 +223,8 @@ final class PlayerModel: Identifiable {
     /// The full-screen player is up (not the bar, Picture in Picture or the glasses); set by `PlayerCenter`.
     @ObservationIgnored private var showsFullPlayer = false
     @ObservationIgnored private var inBackground = false
+    @ObservationIgnored private var restTask: Task<Void, Never>?
+    @ObservationIgnored private var awake = UIBackgroundTaskIdentifier.invalid
 
     private unowned let session: AppSession
     let library: PlexLibrary
@@ -458,7 +460,11 @@ final class PlayerModel: Identifiable {
         return nil
     }
 
-    var isWaiting: Bool { phase == .loading || isBuffering || landing != nil }
+    var isWaiting: Bool { phase == .loading || (isBuffering || landing != nil) && !wakesQuietly }
+
+    /// The stream is made again under a paused picture the viewer came back to (`wake`): nothing to show until play
+    /// is asked for.
+    private(set) var wakesQuietly = false
 
     /// Paused with the picture on this screen: what may dim when nobody touches it.
     var restsPaused: Bool {
@@ -628,7 +634,8 @@ final class PlayerModel: Identifiable {
         generation += 1
         wordTiming?.stop()
         wordTiming = nil
-        for task in [loadTask, queueTask, seekTask, eventsTask, countdownTask, hideTask, stageTask, stallTask, qualityTask, moveTask, prewarmTask, trickplayLoad?.task] {
+        holdAwake(false)
+        for task in [restTask, loadTask, queueTask, seekTask, eventsTask, countdownTask, hideTask, stageTask, stallTask, qualityTask, moveTask, prewarmTask, trickplayLoad?.task] {
             task?.cancel()
         }
         sideTasks.forEach { $0.cancel() }
@@ -674,6 +681,7 @@ final class PlayerModel: Identifiable {
     func play() {
         Diag.event(.player, "play", ["at": time, "phase": Self.diagPhase(phase)])
         wantsPlay = true
+        wakesQuietly = false
         interruption.userActed()
         if phase == .finished {
             replay()
@@ -687,7 +695,7 @@ final class PlayerModel: Identifiable {
     }
 
     private func playLocal() {
-        guard wantsPlay, !closed, phase == .playing, castDevice == nil, landing == nil else { return }
+        guard wantsPlay, !closed, phase == .playing, castDevice == nil, landing == nil, !wake() else { return }
         guard interruption.needsActivation else { backend.play(); return }
         guard audioWork == nil else { return }
         audioWork = Task { [weak self] in
@@ -823,13 +831,15 @@ final class PlayerModel: Identifiable {
         let local = target - origin
         switch stream {
         case .remux(let remux):
-            let written = remux.progress.mediaSeconds
+            let progress = remux.progress
+            let written = progress.mediaSeconds
             // AVPlayer seeks only inside the item's seekable range. The remux's playlist is live until the whole
             // file is written, and a live range stops three target durations short of the playlist's end: with
             // 89.5 s written and 59.1 s seekable, a skip to 88.2 s was refused in 12 ms (0.1.51). The UI tests'
-            // still frame has no item and follows what is written.
+            // still frame has no item and follows what is written. What was played a while ago is let go of
+            // (`heldFromSeconds`): the playlist lists it still, but a seek there would wait for good.
             let seekable = itemSeekableEnd
-            if local >= 0, local <= min(written, seekable ?? written) - 1 {
+            if !remux.isResting, local >= progress.heldFromSeconds, local <= min(written, seekable ?? written) - 1 {
                 logged("item", written: written, seekable: seekable)
                 seekItem(local)
             } else {
@@ -2543,7 +2553,8 @@ final class PlayerModel: Identifiable {
                 land()
             }
         case .failed(let failure):
-            if runSeekSerial == seekSerial { return }
+            // At rest the item is only a picture, and `wake` replaces it.
+            if runSeekSerial == seekSerial || streamRests { return }
             if failure.isNotFound, conversionFailed() { return }
             streamFailed(failure)
         case .ended:
@@ -2636,7 +2647,13 @@ final class PlayerModel: Identifiable {
         publishPosition()
         report()
         // A picture left paused, by a call during the load say, keeps its controls.
-        if wantsPlay { scheduleHide() } else { showChrome() }
+        if wantsPlay {
+            scheduleHide()
+        } else {
+            if !wakesQuietly { showChrome() }
+            restLater()
+        }
+        wakesQuietly = false
     }
 
     /// Gives a remux that plays the engine's forward buffer in place of `startBuffer`. Raised at the landing already, it
@@ -2674,9 +2691,10 @@ final class PlayerModel: Identifiable {
         }
     }
 
-    /// A seek outside what the item holds: the remux keeps its run when the target is already written, else it
-    /// restarts there. Quick repeats wait for the last.
-    private func farSeek(_ remux: RemuxSession, to target: TimeInterval) {
+    /// A seek outside what the item holds: the remux keeps its run when the target is already written and still held,
+    /// else it restarts there. Quick repeats wait for the last. `waking` keeps the picture up until the new item's.
+    private func farSeek(_ remux: RemuxSession, to target: TimeInterval, waking: Bool = false) {
+        wakesQuietly = waking && !wantsPlay
         landing = target
         farSeeking = true
         reportMRay()
@@ -2687,7 +2705,7 @@ final class PlayerModel: Identifiable {
         // An in-buffer seek this one overtakes never reports back: its serial is stale.
         isSeeking = false
         seekTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(350))
+            if !waking { try? await Task.sleep(for: .milliseconds(350)) }
             guard let self, serial == seekSerial, !Task.isCancelled, case .remux(let current) = stream, current === remux else { return }
             Diag.event(.player, "far.seek", ["to": target, "written": remux.progress.mediaSeconds])
             // The item stays up while the engine decides, and a replaced run ends it: that end is not a failure.
@@ -2707,7 +2725,7 @@ final class PlayerModel: Identifiable {
                     return
                 }
                 // The old item is let go first, so its end does not count as a failure.
-                releaseItem()
+                if waking { backend.hold() } else { releaseItem() }
                 itemReady = false
                 // The new run's timeline can arrive before this resumes, while the old origin still stood.
                 origin = remux.timelineOrigin
@@ -2771,6 +2789,16 @@ final class PlayerModel: Identifiable {
         raiseBuffer()
         if case .remux(let remux) = stream { remux.setPlayerWaiting(buffering) }
         if playing, buffering { watchStall() } else { endStall() }
+        if !playing {
+            restLater()
+        } else if streamRests {
+            // Picture in Picture's own button starts the item, not the app.
+            wantsPlay = true
+            playLocal()
+        } else {
+            restTask?.cancel()
+            holdAwake(false)
+        }
         if !playing || buffering {
             if case .upNext? = offer { interruptCountdown() } else { cancelCountdown(playing ? "buffering" : "paused") }
         } else {
@@ -2813,6 +2841,11 @@ final class PlayerModel: Identifiable {
 
     private func checkStall() {
         guard !closed, phase == .playing, castDevice == nil, isPlaying, isBuffering else { return endStall() }
+        // Picture in Picture skips back by itself, and can end up before what the remux still holds.
+        if landing == nil, case .remux(let remux) = stream, remux.progress.wantsReleased {
+            Diag.event(.player, "seek.released", ["to": time], .notice)
+            farSeek(remux, to: time)
+        }
         // A seek's own wait is the user's doing; the watch starts again once it is over. Past 2 s the
         // controls come back all the same, with the loading ring.
         guard landing == nil, !isSeeking else {
@@ -3565,9 +3598,13 @@ final class PlayerModel: Identifiable {
         guard !closed, phase == .playing, showsFullPlayer, castDevice == nil, !isExternalPlayback,
               !(pictureInPicture?.isActive ?? false), let title = MRayTitle(item) else { return .closed }
         if isPlaying { return .playing(title) }
+        if wakesQuietly, let mrayMoment { return mrayMoment }
         guard !wantsPlay, !isSeeking, landing == nil, !isScrubbing else { return .away }
         let position = backend.itemTime + (origin ?? 0)
-        return .paused(title, positionMs: Int(max(0, position.isFinite ? position : time) * 1000), ownCast: mrayCast())
+        var milliseconds = Int(max(0, position.isFinite ? position : time) * 1000)
+        // The same picture on a stream made again stands within a frame of where it stood.
+        if case .paused(_, let before, _)? = mrayMoment, abs(before - milliseconds) < 20 { milliseconds = before }
+        return .paused(title, positionMs: milliseconds, ownCast: mrayCast())
     }
 
     /// The title's own cast, or its show's, which is asked for once.
@@ -3670,6 +3707,7 @@ final class PlayerModel: Identifiable {
         inBackground = true
         refreshEnhance()
         controlsReachChanged()
+        if !isPlaying { restLater() }
         guard !(pictureInPicture?.isActive ?? false), !isExternalPlayback else { return }
         layerView.playerLayer.player = nil
     }
@@ -3692,6 +3730,69 @@ final class PlayerModel: Identifiable {
         inBackground = false
         refreshEnhance()
         controlsReachChanged()
+        guard !isPlaying, landing == nil else { return }
+        if !streamRests {
+            restLater()
+        } else if showsFullPlayer {
+            // Made ready again under its picture, so play starts at once. In the bar it waits for play.
+            wantsPlay = false
+            wake()
+        }
+    }
+
+    // MARK: Rest
+
+    /// Left paused this long, a remux lets go of its stream (`RemuxSession.rest`). On screen, since each half minute of
+    /// a pause costs another segment; in the background sooner, since iOS suspends the app within half a minute and ends
+    /// first those that hold much memory.
+    private static var restDelay: Duration {
+        #if DEBUG
+        // A UI test cannot wait five minutes.
+        let override = UserDefaults.standard.double(forKey: "marquee.uitest.restSeconds")
+        if override > 0 { return .seconds(override) }
+        #endif
+        return .seconds(5 * 60)
+    }
+    private static let backgroundRestDelay: Duration = .seconds(20)
+
+    private var streamRests: Bool {
+        if case .remux(let remux) = stream { remux.isResting } else { false }
+    }
+
+    private func restLater() {
+        restTask?.cancel()
+        guard !closed, phase == .playing, landing == nil, castDevice == nil, case .remux(let remux) = stream, !remux.isResting else { return }
+        holdAwake(inBackground)
+        let delay = inBackground ? Self.backgroundRestDelay : Self.restDelay
+        restTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled, phase == .playing, !isPlaying, landing == nil,
+                  case .remux(let current) = stream, current === remux else { return }
+            Diag.event(.player, "rest", ["at": time, "background": inBackground, "heldMB": remux.progress.memoryBytes >> 20])
+            remux.rest()
+            holdAwake(false)
+        }
+    }
+
+    /// Makes the stream of a remux at rest again, from where the picture stands; false when it is not at rest.
+    @discardableResult
+    private func wake() -> Bool {
+        guard case .remux(let remux) = stream, remux.isResting else { return false }
+        let position = origin.map { backend.itemTime + $0 } ?? time
+        Diag.event(.player, "rest.over", ["at": position, "play": wantsPlay])
+        holdAwake(inBackground)
+        farSeek(remux, to: position, waking: true)
+        return true
+    }
+
+    /// Keeps the app running in the background for what it has begun there, until told otherwise or iOS takes the time back.
+    private func holdAwake(_ on: Bool) {
+        if awake != .invalid { UIApplication.shared.endBackgroundTask(awake) }
+        awake = .invalid
+        guard on else { return }
+        awake = UIApplication.shared.beginBackgroundTask(withName: "marquee-player") { [weak self] in
+            MainActor.assumeIsolated { self?.holdAwake(false) }
+        }
     }
 
     // MARK: Enhance picture
@@ -3815,7 +3916,6 @@ final class PlayerCenter {
     }
 
     init() {
-        RemuxSession.sweepStaleFiles()
         capabilities.startWatching()
     }
 
@@ -4333,7 +4433,13 @@ extension PlayerModel {
             ("at", movie), ("ahead", backend.bufferedAhead), ("rate", backend.rate), ("stream", diagStream),
             ("estimateKbps", linkEstimateKbps),
         ]
-        if case .remux(let remux) = stream { fields.append(("written", remux.progress.mediaSeconds)) }
+        if case .remux(let remux) = stream {
+            let progress = remux.progress
+            fields.append(("written", progress.mediaSeconds))
+            fields.append(("heldFrom", progress.heldFromSeconds))
+            fields.append(("memoryMB", progress.memoryBytes >> 20))
+            fields.append(("spilledMB", progress.spilledBytes >> 20))
+        }
         if let event = backend.player?.currentItem?.accessLog()?.events.last {
             fields.append(("dropped", event.numberOfDroppedVideoFrames))
             let observed = event.observedBitrate

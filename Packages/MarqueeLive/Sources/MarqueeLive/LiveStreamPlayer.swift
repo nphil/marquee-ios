@@ -95,6 +95,9 @@ public final class LiveStreamPlayer {
             center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.setInBackground(false) }
             },
+            center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.pipeline?.feed.buffer.saveMemory() }
+            },
         ])
     }
 

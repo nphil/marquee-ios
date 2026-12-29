@@ -7,11 +7,12 @@
 # Pictures, logs and recordings land in $OUT (default: build/ui-tests). Exit codes: 0 passed, 1 a test failed,
 # 3 the simulator is not free now.
 #
+# APP=path/Marquee.app takes an app that was built for the simulator elsewhere, as on a build machine.
 # LARGE_TEXT=1 does what CI's accessibility pass does (accessibility-large text and Increase Contrast).
 # RemoteScreenshotTests are left out: they need the LumaRemoteFakeTV package, which is not built here.
 # BackupPickerTests need a Mac (`ios.yml` with `tests`): the Files screens crash in this simulator.
 set -euo pipefail
-[ $# -gt 0 ] || { sed -n '2,12p' "$0"; exit 2; }
+[ $# -gt 0 ] || { sed -n '2,13p' "$0"; exit 2; }
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 tools=${IOS_TOOLCHAIN:-/data/home/toolchains/ios}
@@ -83,14 +84,16 @@ plist "$bundle/Info.plist" com.nphil.marquee.uitests MarqueeUITests '{"CFBundleP
 rsync -a --delete UITests/FakePlex "$bundle/"
 
 # Built before the queue, so a waiting checkout has its app ready.
-echo "Building the app"
-"$tools/ios-check" --simulator "$root" >"$work/app.log" 2>&1 || { code=$?; tail -5 "$work/app.log"; exit $code; }
+if [ -z "${APP:-}" ]; then
+    echo "Building the app"
+    "$tools/ios-check" --simulator "$root" >"$work/app.log" 2>&1 || { code=$?; tail -5 "$work/app.log"; exit $code; }
+fi
 
 # There is one simulator, and opening another checkout's app replaces this one: everything from here on is one at a time.
 exec 9>/tmp/marquee-ui-tests.lock
 flock -n 9 || { echo "Waiting for another checkout's tests to end"; flock 9; }
 echo "Opening the simulator"
-"$tools/ios-sim" open "$root" >"$work/app.log" 2>&1 || { code=$?; tail -5 "$work/app.log"; exit $code; }
+"$tools/ios-sim" open "${APP:-$root}" >"$work/app.log" 2>&1 || { code=$?; tail -5 "$work/app.log"; exit $code; }
 
 only=
 for test in "$@"; do only+=" --only-testing $(printf '%q' "MarqueeUITests/$test")"; done

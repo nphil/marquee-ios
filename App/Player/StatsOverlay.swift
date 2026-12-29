@@ -227,6 +227,8 @@ enum PlayerStats {
             let parts = [
                 "lead \(lead.formatted(.number.precision(.fractionLength(1)))) s",
                 progress.bytesWritten.formatted(.byteCount(style: .file)),
+                "\(Int64(progress.memoryBytes).formatted(.byteCount(style: .memory))) in memory",
+                progress.spilledBytes > 0 ? "\(progress.spilledBytes.formatted(.byteCount(style: .file))) through storage" : nil,
                 "\(progress.packets.formatted()) packets",
                 progress.isPaced ? "paced" : nil,
             ].compactMap { $0 }

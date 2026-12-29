@@ -1,5 +1,4 @@
 import MarqueeCore
-import LiveEngine
 import SwiftUI
 
 @main
@@ -12,8 +11,9 @@ struct MarqueeApp: App {
     init() {
         // First, so the session's own start is in the log.
         Diag.start()
-        // Live TV's timeshift buffers go with their stream; a run that crashed or that the system ended left its own.
-        TimeshiftBuffer.removeLeftovers()
+        // Before the first request, which would open the cache.
+        StorageCare.keepAnswersOffDisk()
+        StorageCare.sweep()
         #if DEBUG
         StackWatch.install()
         #endif

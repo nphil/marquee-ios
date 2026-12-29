@@ -91,9 +91,9 @@ Other: `UITests/` (UI tests; `UITests/FakePlex/` fixtures and rules in its `READ
 
 ## FakePlex and UI tests
 
-Debug builds only (`#if DEBUG`). The UI tests set `MARQUEE_FAKE_PLEX` to `UITests/FakePlex/` and a request reads the matching JSON fixture (rules in `UITests/FakePlex/README.md`). Launch arguments such as `-marquee.fakeSignedIn YES`, `-marquee.fakeServerList`, `-marquee.uitest.play`, `-marquee.uitest.fakeTuner` set up a screen directly; `StillFrameBackend` stands in for AVPlayer because the simulator decodes no video. A new behaviour needs a fixture and a screenshot or assertion there, and an Increase Contrast / accessibility-size variant when it adds a screen.
+Debug builds only (`#if DEBUG`). The UI tests set `MARQUEE_FAKE_PLEX` to `UITests/FakePlex/` and a request reads the matching JSON fixture (rules in `UITests/FakePlex/README.md`). Launch arguments such as `-marquee.fakeSignedIn YES`, `-marquee.fakeServerList`, `-marquee.uitest.play`, `-marquee.uitest.fakeTuner` set up a screen directly, and `-marquee.uitest.restSeconds` lets a paused film rest sooner; `StillFrameBackend` stands in for AVPlayer because the simulator decodes no video. A new behaviour needs a fixture and a screenshot or assertion there, and an Increase Contrast / accessibility-size variant when it adds a screen.
 
-**One class or test without a Mac, before pushing:** `tools/ui-tests-linux/run.sh PersonScreenshotTests MRayScreenshotTests/testNamesOnFacesDawn` builds the checkout it stands in, compiles the UI tests on Linux and runs the named ones in the iPhone simulator of a Linux PC, at 40 to 100 s per test. `LARGE_TEXT=1` in front does CI's accessibility pass; use it for the `…AccessibilityScreenshots` classes. Pictures, the log and a recording of each failed test land in `build/ui-tests/`.
+**One class or test without a Mac, before pushing:** `tools/ui-tests-linux/run.sh PersonScreenshotTests MRayScreenshotTests/testNamesOnFacesDawn` builds the checkout it stands in, compiles the UI tests on Linux and runs the named ones in the iPhone simulator of a Linux PC, at 40 to 100 s per test. `LARGE_TEXT=1` in front does CI's accessibility pass; use it for the `…AccessibilityScreenshots` classes. `APP=path/Marquee.app` takes an app a build machine made (`ios-check --simulator` there). Pictures, the log and a recording of each failed test land in `build/ui-tests/`.
 
 - There is one simulator. The script queues behind another checkout's run; `ios-sim open` by hand does not, and replaces the app under a running test. Exit code 3 means the PC is in use: try later or use CI.
 - `RemoteScreenshotTests` and `RemoteAccessibilityScreenshots` do not run there (no `LumaRemoteFakeTV`). Video, symbols the app draws itself and frame rates are judged in CI or on a phone.
@@ -106,7 +106,9 @@ Settings › Integrations › Diagnostic Logs sends the app's log to an ntfy top
 
 ## Release flow
 
-Push to `main`. When `core` and `app` pass, and `live` where the Live engine changed, `release` publishes `Marquee.ipa` as the next patch GitHub release and commits the new version to `apps.json`; full UI acceptance continues independently. Sideloaders update from `https://raw.githubusercontent.com/nphil/marquee-ios/main/apps.json`. There is no changelog file; each release’s notes name the commit it was built from, and `git log` is the history. Installing on the iPhone is nphil’s action; state which release to install.
+Push to `main`. When `core` and `app` pass, and `live` where the Live engine changed, `release` publishes `Marquee.ipa` as the next patch GitHub release, with `Marquee-symbols.zip` beside it, and commits the new version to `apps.json`; full UI acceptance continues independently. Sideloaders update from `https://raw.githubusercontent.com/nphil/marquee-ios/main/apps.json`. There is no changelog file; each release’s notes name the commit it was built from, and `git log` is the history. Installing on the iPhone is nphil’s action; state which release to install.
+
+The app is published without the names of its functions, half of its executable. Logs give a crash as offsets (`Marquee+0x1a2b3c`): the full executable of that release is in its `Marquee-symbols.zip`, for `atos -o Marquee -offset 0x1a2b3c` on a Mac or `llvm-symbolizer --obj=Marquee --relative-address 0x1a2b3c`.
 
 ### TestFlight
 
