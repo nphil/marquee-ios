@@ -108,7 +108,7 @@ Settings › Integrations › Diagnostic Logs sends the app's log to an ntfy top
 
 Push to `main`. When `core` and `app` pass, and `live` where the Live engine changed, `release` publishes `Marquee.ipa` as the next patch GitHub release, with `Marquee-symbols.zip` beside it, and commits the new version to `apps.json`; full UI acceptance continues independently. Sideloaders update from `https://raw.githubusercontent.com/nphil/marquee-ios/main/apps.json`. There is no changelog file; each release’s notes name the commit it was built from, and `git log` is the history. Installing on the iPhone is nphil’s action; state which release to install.
 
-The app is published without the names of its functions, half of its executable. Logs give a crash as offsets (`Marquee+0x1a2b3c`): the full executable of that release is in its `Marquee-symbols.zip`, for `atos -o Marquee -offset 0x1a2b3c` on a Mac or `llvm-symbolizer --obj=Marquee --relative-address 0x1a2b3c`.
+The app is published without the names of its functions, half of its executable. Logs give a crash as offsets (`Marquee+0x1a2b3c`): the full executable of that release is in its `Marquee-symbols.zip`, for `atos -o Marquee -offset 0x1a2b3c` on a Mac, or here `llvm-symbolizer --obj=Marquee 0x1001a2b3c | swift demangle`, the offset plus 0x100000000 (`llvm-symbolizer` is in the Android NDK's `toolchains/llvm/prebuilt/linux-x86_64/bin`).
 
 ### TestFlight
 
