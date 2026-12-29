@@ -6,7 +6,8 @@ usage: stall_guard.py SECONDS [--stdout-only] -- COMMAND...
 The command's output passes through; test starts are also written to stderr at once, so the log names the
 last one. It exits with the command's own code. A command still running after SECONDS is killed, with the
 simulators and processes written to the log first, and the exit code is 124 (worth another attempt), or 1
-if a test had failed and not passed since (a failure, never retried).
+if a test had failed and not passed since (a failure, never retried). One that ends by itself meanwhile
+counts as if it had been in time.
 """
 
 import collections
@@ -92,13 +93,18 @@ def main():
         say("last output:")
         print("\n".join(tail), file=sys.stderr, flush=True)
         diagnose()
-        os.killpg(child.pid, signal.SIGKILL)
-        child.wait()
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except (PermissionError, ProcessLookupError):
+            pass  # It has ended: macOS answers a signal to such a group with "not permitted".
+        code = child.wait()
         reader.join(timeout=10)
-        if failed:
-            say("failed before the stall: " + ", ".join(sorted(failed)))
-            os._exit(1)
-        os._exit(124)
+        if code == -signal.SIGKILL:
+            if failed:
+                say("failed before the stall: " + ", ".join(sorted(failed)))
+                os._exit(1)
+            os._exit(124)
+        say("it ended by itself after all")
     reader.join(timeout=10)
     os._exit(code if code >= 0 else 128 - code)
 
