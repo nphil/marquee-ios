@@ -102,10 +102,14 @@ Debug builds only (`#if DEBUG`). The UI tests set `MARQUEE_FAKE_PLEX` to `UITest
 
 **One class or test without a Mac, before pushing:** `tools/ui-tests-linux/run.sh PersonScreenshotTests MRayScreenshotTests/testNamesOnFacesDawn` builds the checkout it stands in, compiles the UI tests on Linux and runs the named ones in the iPhone simulator of a Linux PC, at 40 to 100 s per test. `LARGE_TEXT=1` in front does CI's accessibility pass; use it for the `…AccessibilityScreenshots` classes. `APP=path/Marquee.app` takes an app a build machine made (`ios-check --simulator` there). Pictures, the log and a recording of each failed test land in `build/ui-tests/`.
 
+**All of them without a Mac:** `tools/ui-tests-linux/all.sh` takes about 3.5 hours, in portions, and goes on where it stopped. Run it before a release that changes the player, navigation or a layout. Read a failure's recording before calling it a flake.
+
 - There is one simulator. The script queues behind another checkout's run; `ios-sim open` by hand does not, and replaces the app under a running test. Exit code 3 means the PC is in use: try later or use CI.
-- `RemoteScreenshotTests` and `RemoteAccessibilityScreenshots` do not run there (no `LumaRemoteFakeTV`). Video, symbols the app draws itself and frame rates are judged in CI or on a phone.
+- `RemoteScreenshotTests`, `RemoteAccessibilityScreenshots` (no `LumaRemoteFakeTV`) and `BackupPickerTests` (the Files screens crash) do not run there. Video, symbols the app draws itself and frame rates are judged in CI or on a phone.
 - A test here finds elements that are only invisible (opacity 0); ask for `hittable`, and tap the coordinate of a control that is still fading in.
-- `uitest.playback` (`PlaybackProbe`) is not found there, so tests that read it run in CI. A page whose title is a menu has no named navigation bar: wait for `title.menu`. A disabled control is never hittable.
+- A page whose title is a menu has no named navigation bar: wait for `title.menu`. A disabled control is never hittable.
+- Finding an element takes 0.3 to 1 s, longer at large text, and the controls over a picture fade after 3 s. A button found and then tapped can be gone, and the tap lands on the picture: use `tapLiveControl` in the live player, and wait until the controls are gone before a Skip button (`pressOffer`), which moves down with them. Undo leaves after 8 s: tap it first, check and take pictures after.
+- A row further down a list does not exist until it is scrolled in, and at large text that is most of them: `reveal` or `scrollList`, not `tap`.
 
 ## Reading a phone's log
 

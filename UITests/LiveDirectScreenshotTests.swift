@@ -17,7 +17,7 @@ final class LiveDirectScreenshotTests: XCTestCase {
         waitFor("liveplayer", in: app)
         XCUIDevice.shared.orientation = .landscapeLeft
         let pause = element("liveplayer.playPause", in: app)
-        XCTAssertTrue(pause.waitForExistence(timeout: 10), "Channel 2.1 did not play from the tuner")
+        waitForLivePicture(in: app)
         try snap("livetv-direct-01-playing-rose-pine")
         XCTAssertTrue(pause.waitForNonExistence(timeout: 6), "The live player's controls did not fade")
         try snap("livetv-direct-02-picture-rose-pine")

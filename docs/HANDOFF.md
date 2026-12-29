@@ -12,7 +12,7 @@ The current state of unfinished work, for an agent picking it up without the con
 
 ## UI tests
 
-The recent release pushes carried `[skip ui]`, so the four UI shards have not proved the released code. Next: before or with the next change to the player, navigation or a layout, run them (`gh workflow run iOS --ref main -f tests='.*'`) and read each failure's artifacts before calling it a flake.
+The 242 UI tests that run without a Mac passed on 29 December (`tools/ui-tests-linux/all.sh`), about 70 of them on 0.1.140, which differs from 0.1.141 only in the settings rows with a text field. The other 16, `Remote…` and `BackupPickerTests`, have not run on either: release pushes carry `[skip ui]`. Next: run those with the next change to the TV remote or the backup (`gh workflow run iOS --ref main -f tests='Remote|BackupPicker'`).
 
 ## Delivery
 

@@ -185,14 +185,7 @@ extension XCTestCase {
         // The player opens the way the phone is held; its first shots are on its side.
         XCUIDevice.shared.orientation = .landscapeLeft
         let pause = element("liveplayer.playPause", in: app)
-        // Pause shows once the channel plays and fades with the controls 3 s later. At accessibility sizes
-        // turning the screen took most of that window (Pause on screen 16.8-19.0 s, first check at 19.4 s),
-        // so a missed Pause is raised again with a tap on the picture. A wait's first check lands about 1 s
-        // in, so Pause found on the first wait is not waited for again: by then it had faded.
-        if !pause.waitForExistence(timeout: 10) {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-            XCTAssertTrue(pause.waitForExistence(timeout: 5), "Channel 2.1 did not play")
-        }
+        waitForLivePicture(in: app)
         try snap("livetv-13-player-\(suffix)")
 
         tapLiveControl("liveplayer.guide", in: app)
@@ -219,6 +212,19 @@ extension XCTestCase {
         tap("liveplayer.close", in: app)
         XCTAssertTrue(element("liveplayer", in: app).waitForNonExistence(timeout: 5), "The live player stayed open")
         waitFor("livetv.row.ch-0201", in: app)
+    }
+
+    /// Pause shows once the channel plays and fades with the controls 3 s later. Opening the player and turning the
+    /// screen can take that long (Pause on screen 16.8-19.0 s, first check at 19.4 s), so a missed Pause is raised
+    /// again with a tap on the picture. A wait's first check lands about 1 s in, so Pause found on the first wait is
+    /// not waited for again: by then it had faded.
+    @MainActor
+    func waitForLivePicture(in app: XCUIApplication) {
+        let pause = element("liveplayer.playPause", in: app)
+        if !pause.waitForExistence(timeout: 10) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+            XCTAssertTrue(pause.waitForExistence(timeout: 5), "Channel 2.1 did not play")
+        }
     }
 
     /// While a channel plays, the controls fade 3 s after the last touch and a tap on the picture
